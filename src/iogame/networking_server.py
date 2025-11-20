@@ -44,10 +44,12 @@ async def handle_client(reader: asyncio.StreamReader, writer: asyncio.StreamWrit
 
 
 async def main() -> None:
-    """Startet den Server auf localhost:8765."""
-    server = await asyncio.start_server(handle_client, 'localhost', 8765)
+    """Startet den Server auf localhost."""
+    # '127.0.0.1' bindet nur an localhost (sicherer für lokale Entwicklung)
+    server = await asyncio.start_server(handle_client, '127.0.0.1', 8765) # oder '0.0.0.0'
     addr = server.sockets[0].getsockname()
     print(f'Server läuft auf {addr}')
+    print('Clients können sich verbinden mit: <deine-IP>:8765')
     async with server:
         await server.serve_forever()
 
