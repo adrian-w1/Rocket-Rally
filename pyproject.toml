@@ -25,7 +25,9 @@ classifiers = [
 ]
 description = "An IO-style game."
 dependencies = [
+    "asyncio>=4.0.0",
     "pygame>=2.6.1",
+    "sockets>=1.0.0",
 ]
 dynamic = ["version"]
 keywords = []
