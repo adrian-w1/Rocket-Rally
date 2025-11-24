@@ -1,5 +1,5 @@
 version = 1
-SPDX-PackageName = "iogame"
+SPDX-PackageName = "RocketRally"
 SPDX-PackageSupplier = "Projectpraktikum Python <python.ldv@xcit.tum.de>"
 SPDX-PackageDownloadLocation = "https://gitlab.lrz.de/ldv/teaching/python/2024"
 

@@ -4,7 +4,7 @@
 
 # ruff: noqa: INP001
 
-project = 'iogame'
+project = 'RocketRally'
 copyright = '2025, Projektpraktikum Python'  # noqa: A001
 author = 'Projectpraktikum Python'
 

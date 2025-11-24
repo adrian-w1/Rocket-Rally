@@ -1,5 +1,5 @@
 ======
-iogame
+RocketRally
 ======
 
 This is the project documentation.

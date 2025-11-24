@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 
 [project]
-name = "iogame"
+name = "RocketRally"
 authors = [
   { name = "Projectpraktikum Python", email = "python.ldv@xcit.tum.de" },
 ]
@@ -36,8 +36,8 @@ requires-python = ">=3.12"
 [project.optional-dependencies]
 
 [project.scripts]
-iogame-client = "iogame.client:run"
-iogame-server = "iogame.server:run"
+RocketRally-client = "RocketRally.client:run"
+RocketRally-server = "RocketRally.server:run"
 
 
 [dependency-groups]
