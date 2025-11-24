@@ -1,5 +1,5 @@
 ======
-RocketRally
+rocket_rally
 ======
 
 This is the project documentation.

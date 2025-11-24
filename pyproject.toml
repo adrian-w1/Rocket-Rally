@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 
 [project]
-name = "RocketRally"
+name = "rocket_rally"
 authors = [
   { name = "Projectpraktikum Python", email = "python.ldv@xcit.tum.de" },
 ]
@@ -36,8 +36,8 @@ requires-python = ">=3.12"
 [project.optional-dependencies]
 
 [project.scripts]
-RocketRally-client = "RocketRally.client:run"
-RocketRally-server = "RocketRally.server:run"
+rocket_rally-client = "rocket_rally.client:run"
+rocket_rally-server = "rocket_rally.server:run"
 
 
 [dependency-groups]

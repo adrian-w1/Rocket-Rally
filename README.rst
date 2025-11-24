@@ -8,7 +8,7 @@
 
 
 ======
-RocketRally
+rocket_rally
 ======
 
 An IO-style game.
@@ -33,8 +33,8 @@ The configuration in ``pyproject.toml`` defines two entrypoints, one for server 
 
 .. code-block:: bash
 
-   uv run RocketRally-server
-   uv run RocketRally-client
+   uv run rocket_rally-server
+   uv run rocket_rally-client
 
 Run tests
 ---------

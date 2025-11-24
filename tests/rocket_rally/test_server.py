@@ -1,12 +1,12 @@
 # Copyright 2025 Projektpraktikum Python.
 # SPDX-License-Identifier: Apache-2.0
-"""Client Executable Tests."""
+"""Server Executable Tests."""
 
 from __future__ import annotations
 
 from unittest.mock import patch
 
-from RocketRally.client import run
+from rocket_rally.server import run
 
 
 def test_entrypoint() -> None:
