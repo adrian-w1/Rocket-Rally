@@ -3,14 +3,8 @@
 """Gamestate definitions and json utilities."""
 
 import json
-from dataclasses import dataclass
-
-# Typing for JSON so that mypy doesn't complain
-# Source - https://stackoverflow.com/questions/51291722/define-a-jsonable-type-using-mypy-pep-526
-# Posted by rrauenza, modified by community. See post 'Timeline' for change history
-# Retrieved 2025-11-25, License - CC BY-SA 4.0
-
-type JSON = dict[str, 'JSON'] | list['JSON'] | str | int | float | bool | None
+from dataclasses import asdict, dataclass
+from typing import TypedDict
 
 default_x: int = 200
 default_y: int = 200
@@ -19,6 +13,13 @@ default_y: int = 200
 @dataclass
 class Vec:
     """Tuple."""
+
+    x: float
+    y: float
+
+
+class VecDict(TypedDict):
+    """Vector dictionary type."""
 
     x: float
     y: float
@@ -33,12 +34,27 @@ class Player:
     vel: Vec
 
 
+class PlayerDict(TypedDict):
+    """Player dictionary type."""
+
+    id: str
+    pos: VecDict
+    vel: VecDict
+
+
 @dataclass
 class Ball:
     """Ball class."""
 
     pos: Vec
     vel: Vec
+
+
+class BallDict(TypedDict):
+    """Ball dictionary type."""
+
+    pos: VecDict
+    vel: VecDict
 
 
 @dataclass
@@ -50,12 +66,20 @@ class Gamestate:
     tick: int = 0
 
 
+class GamestateDict(TypedDict):
+    """Gamestate dictionary type."""
+
+    players: dict[str, PlayerDict]
+    ball: BallDict
+    tick: int
+
+
 state = Gamestate(
     players={
-        'p1': Player('p1', Vec(100, 200), Vec(0, 0)),
-        'p2': Player('p2', Vec(100, 200), Vec(0, 0)),
-        'p3': Player('p3', Vec(100, 200), Vec(0, 0)),
-        'p4': Player('p4', Vec(100, 200), Vec(0, 0)),
+        'p1': Player('p1', Vec(default_x, default_y), Vec(0, 0)),
+        'p2': Player('p2', Vec(default_x, default_y), Vec(0, 0)),
+        'p3': Player('p3', Vec(default_x, default_y), Vec(0, 0)),
+        'p4': Player('p4', Vec(default_x, default_y), Vec(0, 0)),
     },
     ball=Ball(Vec(250, 250), Vec(0, 0)),
 )
@@ -81,36 +105,34 @@ def update_ball(b: Ball) -> None:
     state.ball = b
 
 
-# Convert relevant classes to dicts for json dump
-def vec_to_dict(v: Vec) -> dict[str, JSON]:
-    """Write Vec to dictionary."""
-    return {'x': v.x, 'y': v.y}
+def player_to_json(p: Player) -> str:
+    """Generates json dump for player."""
+    return json.dumps(asdict(p))
 
 
-def player_to_dict(p: Player) -> dict[str, JSON]:
-    """Write Player to dictionary."""
-    return {'id': p.id, 'pos': vec_to_dict(p.pos), 'vel': vec_to_dict(p.vel)}
+def gamestate_to_json(g: Gamestate) -> str:
+    """Generates json dump for gamestate."""
+    return json.dumps(asdict(g))
 
 
-def ball_to_dict(b: Ball) -> dict[str, JSON]:
-    """Write Ball to dictionary."""
-    return {'pos': vec_to_dict(b.pos), 'vel': vec_to_dict(b.vel)}
+def vec_from_dict(d: VecDict) -> Vec:
+    """Turns dict into vec."""
+    return Vec(x=d['x'], y=d['y'])
 
 
-def gamestate_to_dict(state: Gamestate) -> dict[str, JSON]:
-    """Write Gamestate to dictionary."""
-    return {
-        'tick': state.tick,
-        'players': {player_id: player_to_dict(p) for player_id, p in state.players.items()},
-        'ball': ball_to_dict(state.ball),
+def ball_from_dict(d: BallDict) -> Ball:
+    """Turns dict into ball."""
+    return Ball(pos=vec_from_dict(d['pos']), vel=vec_from_dict(d['vel']))
+
+
+def player_from_dict(d: PlayerDict) -> Player:
+    """Turns dict into player."""
+    return Player(id=d['id'], pos=vec_from_dict(d['pos']), vel=vec_from_dict(d['vel']))
+
+
+def gamestate_from_dict(d: GamestateDict) -> Gamestate:
+    """Turns dict into gamestate."""
+    players = {
+        player_id: player_from_dict(player_data) for player_id, player_data in d['players'].items()
     }
-
-
-def gamestate_to_json(state: Gamestate) -> str:
-    """Generate json dump of Gamestate."""
-    return json.dumps(gamestate_to_dict(state))
-
-
-def player_to_json(player: Player) -> str:
-    """Generate json dump of Player."""
-    return json.dumps(player_to_dict(player))
+    return Gamestate(players, ball_from_dict(d['ball']), d['tick'])
