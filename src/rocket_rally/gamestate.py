@@ -1,6 +1,15 @@
+# SPDX-FileCopyrightText: 2025 Projektpraktikum Python.
+# SPDX-License-Identifier: Apache-2.0
+"""Gamestate definitions and json utilities."""
 import json
 from dataclasses import dataclass
-from typing import any
+
+#Typing for JSON so that mypy doesn't complain
+# Source - https://stackoverflow.com/a
+# Posted by rrauenza, modified by community. See post 'Timeline' for change history
+# Retrieved 2025-11-25, License - CC BY-SA 4.0
+
+type JSON = dict[str, 'JSON'] | list['JSON'] | str | int | float | bool | None
 
 default_x: int = 200
 default_y: int = 200
@@ -59,11 +68,11 @@ def update_ball(b: Ball) -> None:
     state.ball = b
 
 #Convert relevant classes to dicts for json dump
-def vec_to_dict(v: Vec) -> dict[str, float]:
+def vec_to_dict(v: Vec) -> dict[str, JSON]:
     """Write Vec to dictionary."""
     return {'x': v.x, 'y': v.y}
 
-def player_to_dict(p: Player) -> dict[str, any]:
+def player_to_dict(p: Player) -> dict[str, JSON]:
     """Write Player to dictionary."""
     return{
         'id': p.id,
@@ -71,14 +80,14 @@ def player_to_dict(p: Player) -> dict[str, any]:
         'vel': vec_to_dict(p.vel)
     }
 
-def ball_to_dict(b: Ball) -> dict[str, any]:
+def ball_to_dict(b: Ball) -> dict[str, JSON]:
     """Write Ball to dictionary."""
     return{
         'pos': vec_to_dict(b.pos),
         'vel': vec_to_dict(b.vel)
     }
 
-def gamestate_to_dict(state: Gamestate) -> dict[str, any]:
+def gamestate_to_dict(state: Gamestate) -> dict[str, JSON]:
     """Write Gamestate to dictionary."""
     return{
         'tick': state.tick,
