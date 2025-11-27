@@ -144,6 +144,11 @@ async def main() -> None:
     await server.run()
 
 
-if __name__ == '__main__':
+def run() -> None:
+    """Entry point for the server."""
     with contextlib.suppress(KeyboardInterrupt):
         asyncio.run(main())
+
+
+if __name__ == '__main__':
+    run()

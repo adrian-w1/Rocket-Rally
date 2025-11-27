@@ -165,8 +165,13 @@ async def main() -> None:
     await client.run()
 
 
-if __name__ == '__main__':
+def run() -> None:
+    """Entry point for the client."""
     # this was done by AI to be able to stop the server with CTRL + C
     # apparently the keyboard interrupt was conflicitng with the asyncio loop
     with contextlib.suppress(KeyboardInterrupt):
         asyncio.run(main())
+
+
+if __name__ == '__main__':
+    run()
