@@ -36,7 +36,7 @@ class GameObject:
 class Ball(GameObject):
     """Represents a 2D ball with friction, bouncing, and collisions."""
 
-    radius: int = 15
+    radius: float = 15
     friction: float = 0.99
     bounce: float = 0.9
 

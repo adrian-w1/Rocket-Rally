@@ -1,4 +1,5 @@
 import pygame
+import logic as lg
 
 
 def create_image(image: pygame.image, size: float) -> pygame.Surface:
@@ -16,25 +17,31 @@ def get_image_size(image: pygame.Surface) -> tuple[int, int]:
     return (image.get_width(), image.get_height())
 
 
+def rotate_surface(
+    surface: pygame.Surface, angle: int, pos: tuple[float, float]
+) -> tuple[pygame.Surface, pygame.rect]:
+    """Rotating a surface and return surface and rect."""
+    rotated_surface = pygame.transform.rotate(surface, angle)
+    rotated_rect = rotated_surface.get_rect(center=pos)
+    return rotated_surface, rotated_rect
+
+
 def check_circle_collision(pos: pygame.Vector2, radius: int) -> pygame.Vector2:
     """Checks if a circle is colliding."""
     # asked AI about collision with circles -> have to implement on my own
     return
 
 
-class Ball:
-    def __init__(self, x: float, y: float, vx: float, vy: float, friction: float) -> None:
-        """Initializing the ball."""
-        self.state = (x, y, vx, vy)
-        self.friction = friction
+def update_game(l: list[lg.Car | lg.Ball]) -> None:
+    update_cars(l[0:3])
+    ball = l[4]
 
-    def move(
-        self, state: tuple[float, float, float, float], friction: float
-    ) -> tuple[float, float, float, float]:
-        """Moving the ball."""
-        x = state[0] + state[2] * friction
-        y = state[1] + state[3] * friction
-        return (x, y, state[2], state[3])
+
+def update_cars(l: list[lg.Car]) -> None:
+    pkw = list[0]
+    pkw2 = list[1]
+    pkw3 = list[2]
+    pkw4 = list[3]
 
 
 pygame.init()
@@ -48,9 +55,10 @@ screen = pygame.display.set_mode(size)
 
 clock = pygame.time.Clock()
 running = True
-speed = 0
 pkw = pygame.image.load('assets/cars/red.png')  # https://www.artstation.com/artwork/aeJ59
-pkw_2 = pygame.image.load('assets/cars/yellow.png')
+pkw2 = pygame.image.load('assets/cars/red_2.png')
+pkw3 = pygame.image.load('assets/cars/yellow.png')
+pkw4 = pygame.image.load('assets/cars/white.png')
 ball = pygame.image.load('assets/ball.png')
 
 player_pos = pygame.Vector2(screen_width / 2, screen_height / 2)
@@ -59,11 +67,28 @@ board = pygame.Rect(0, 0, screen_width, screen_height)
 
 # home screen https://www.artstation.com/artwork/YBk0Yd
 
+degree = 0
 pkw = create_image(pkw, 0.05)
 pkw_shape = pkw.get_rect(center=middle)
-pkw_2 = create_image(pkw_2, 0.05)
-pkw_2_shape = pkw_2.get_rect()
-pkw_2_shape.center = car_pos
+myCar = lg.Car(x=middle[0], y=middle[1], width=pkw_shape.width, height=pkw_shape.height)
+myCar2 = lg.Car(0, 0, width=pkw_shape.width, height=pkw_shape.height)
+myCar3 = lg.Car(x=size[0], y=size[1], width=pkw_shape.width, height=pkw_shape.height)
+myCar4 = lg.Car(x=size[0], y=0, width=pkw_shape.width, height=pkw_shape.height)
+myBall = lg.Ball(x=0, y=size[1], radius=screen_height * 0.05)
+ball = create_image(ball, 0.05)
+
+pkw2 = create_image(pkw2, 0.05)
+pkw2_shape = pkw2.get_rect()
+pkw2_shape.center = car_pos
+
+pkw3 = create_image(pkw3, 0.05)
+pkw3_shape = pkw3.get_rect()
+pkw3_shape.center = car_pos
+
+pkw4 = create_image(pkw4, 0.05)
+pkw4_shape = pkw4.get_rect()
+pkw4_shape.center = car_pos
+
 ball = create_image(ball, 0.05)
 ball_size = get_image_size(ball)
 ball_pos = (int(screen_width / 2) + ball_size[0] / 2, int(screen_height / 2 + ball_size[0] / 2))
@@ -75,44 +100,38 @@ while running:
             running = False
 
     screen.fill('purple')
-    screen.blit(pkw, player_pos)
-    screen.blit(pkw_2, car_pos)
-    screen.blit(ball, (screen_width / 2, screen_height / 2))
-
-    pygame.draw.circle(
-        screen,
-        (255, 0, 0),
-        ball_pos,
-        ball_size[0] / 2,
-        1,
-    )
-    pygame.draw.rect(screen, (255, 0, 0), pkw_shape, 1)
-    pygame.draw.rect(screen, (255, 0, 0), pkw_2_shape, 1)
+    # screen.blit(pkw, (myCar.x, myCar.y))
+    screen.blit(pkw2, (0, 0))
+    screen.blit(pkw3, (size[0] / 2, size[1] / 2))
+    screen.blit(pkw4, (size[0] / 2, 0))
+    screen.blit(ball, (myCar.x, myCar.y))
+    rotated_pkw, pkw_shape = rotate_surface(pkw, degree, (myCar.x, myCar.y))
+    screen.blit(rotated_pkw, pkw_shape)
     pygame.draw.rect(screen, (255, 0, 0), board, 1)
 
     keys = pygame.key.get_pressed()
-    if keys[pygame.K_w] and pkw_shape.top > board.top:
-        player_pos.y -= 300 * speed
-    if keys[pygame.K_s] and pkw_shape.bottom < board.bottom:
-        player_pos.y += 300 * speed
-    if keys[pygame.K_a] and pkw_shape.left > board.left:
-        player_pos.x -= 300 * speed
-    if keys[pygame.K_d] and pkw_shape.right < board.right:
-        player_pos.x += 300 * speed
-    pkw_shape.topleft = player_pos
-
-    if keys[pygame.K_UP] and pkw_2_shape.top > board.top:
-        car_pos.y -= 300 * speed
-    if keys[pygame.K_DOWN] and pkw_2_shape.bottom < board.bottom:
-        car_pos.y += 300 * speed
-    if keys[pygame.K_LEFT] and pkw_2_shape.left > board.left:
-        car_pos.x -= 300 * speed
-    if keys[pygame.K_RIGHT] and pkw_2_shape.right < board.right:
-        car_pos.x += 300 * speed
-    pkw_2_shape.topleft = car_pos
+    if keys[pygame.K_w] and myCar.y > board.top:
+        myCar.apply_force(0, -0.5)
+    if keys[pygame.K_s] and myCar.y + pkw_shape.height < board.bottom:
+        myCar.apply_force(0, 0.5)
+    if keys[pygame.K_a] and myCar.x > board.left:
+        degree += 1
+        rotated_pkw, pkw_shape = rotate_surface(pkw, degree, (myCar.x, myCar.y))
+        # myCar.apply_force(-0.5, 0)
+    if keys[pygame.K_d] and myCar.x + pkw_shape.width < board.right:
+        # myCar.apply_force(0.5, 0)
+        degree -= 1
+        rotated_pkw, pkw_shape = rotate_surface(pkw, degree, (myCar.x, myCar.y))
+    myCar.update()
+    pygame.draw.rect(
+        screen,
+        (255, 0, 0),
+        (myCar.x, myCar.y, pkw_shape.width, pkw_shape.height),
+        1,
+    )
+    pkw_shape.x = myCar.x
+    pkw_shape.y = myCar.y
 
     pygame.display.flip()
-
-    speed = clock.tick(60) / 500
 
 pygame.quit()
