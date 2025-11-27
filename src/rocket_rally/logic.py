@@ -66,6 +66,52 @@ class Ball(GameObject):
             self.y = height - self.radius
             self.y_velocity *= -self.bounce
 
+    # Understanding: circle - AABB collision: https://learnopengl.com/In-Practice/2D-Game/Collisions/Collision-detection
+    # Used LLM assistance for implementation
+    def handle_ball_car_collision(self, car: Car) -> None:
+        """Resolve circle - rectangle collision between ball and car.
+
+        Args:
+            car (Car): The car to check collision against.
+        """
+        # 1. Find the closest point on the car to the ball
+        closest_x = max(
+            car.x - car.width / 2,
+            min(self.x, car.x + car.width / 2),
+        )
+        closest_y = max(
+            car.y - car.height / 2,
+            min(self.y, car.y + car.height / 2),
+        )
+
+        # 2. calculate distance from ball to closest point on car
+        x = self.x - closest_x
+        y = self.y - closest_y
+        distance_sq = x * x + y * y
+
+        # 3. CHeck for collision: If distance < radius → collision
+        if distance_sq < self.radius * self.radius:
+            distance = max(distance_sq**0.5, 0.0001)
+
+            # 4. Normalized collision vector
+            nx = x / distance
+            ny = y / distance
+
+            # 5. Push ball out of collision
+            overlap = self.radius - distance
+            self.x += nx * overlap
+            self.y += ny * overlap
+
+            # 6. Bounce / velocity reflection based on car speed
+            force_scale = 1.0
+            self.apply_force(
+                nx * abs(car.x_velocity) * force_scale, ny * abs(car.y_velocity) * force_scale
+            )
+
+            # 7. add bounce
+            self.x_velocity *= 0.9
+            self.y_velocity *= 0.9
+
 
 @dataclass
 class Car(GameObject):
