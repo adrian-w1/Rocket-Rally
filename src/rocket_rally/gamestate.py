@@ -10,15 +10,18 @@ default_x: int = 200
 default_y: int = 200
 
 
+# Each dataclass has a corresponding TypedDict class to specify the parameter type of the
+#  *_from_json functions.
+# See https://mypy.readthedocs.io/en/stable/typed_dict.html for more information.
 @dataclass
-class Vec:
-    """Tuple."""
+class FloatVec:
+    """Float Tuple."""
 
     x: float
     y: float
 
 
-class VecDict(TypedDict):
+class FloatVecDict(TypedDict):
     """Vector dictionary type."""
 
     x: float
@@ -26,35 +29,50 @@ class VecDict(TypedDict):
 
 
 @dataclass
+class IntVec:
+    """Int Tuple."""
+
+    x: int
+    y: int
+
+
+class IntVecDict(TypedDict):
+    """Vector dictionary type."""
+
+    x: int
+    y: int
+
+
+@dataclass
 class Player:
     """Player Class."""
 
     id: str
-    pos: Vec
-    vel: Vec
+    pos: IntVec
+    vel: FloatVec
 
 
 class PlayerDict(TypedDict):
     """Player dictionary type."""
 
     id: str
-    pos: VecDict
-    vel: VecDict
+    pos: IntVecDict
+    vel: FloatVecDict
 
 
 @dataclass
 class Ball:
     """Ball class."""
 
-    pos: Vec
-    vel: Vec
+    pos: IntVec
+    vel: FloatVec
 
 
 class BallDict(TypedDict):
     """Ball dictionary type."""
 
-    pos: VecDict
-    vel: VecDict
+    pos: IntVecDict
+    vel: FloatVecDict
 
 
 @dataclass
@@ -76,12 +94,12 @@ class GamestateDict(TypedDict):
 
 state = Gamestate(
     players={
-        'p1': Player('p1', Vec(default_x, default_y), Vec(0, 0)),
-        'p2': Player('p2', Vec(default_x, default_y), Vec(0, 0)),
-        'p3': Player('p3', Vec(default_x, default_y), Vec(0, 0)),
-        'p4': Player('p4', Vec(default_x, default_y), Vec(0, 0)),
+        'p1': Player('p1', IntVec(default_x, default_y), FloatVec(0, 0)),
+        'p2': Player('p2', IntVec(default_x, default_y), FloatVec(0, 0)),
+        'p3': Player('p3', IntVec(default_x, default_y), FloatVec(0, 0)),
+        'p4': Player('p4', IntVec(default_x, default_y), FloatVec(0, 0)),
     },
-    ball=Ball(Vec(250, 250), Vec(0, 0)),
+    ball=Ball(IntVec(250, 250), FloatVec(0, 0)),
 )
 
 
@@ -90,7 +108,7 @@ def create_player() -> Player:
     new_index = len(state.players) + 1
     new_id = 'p' + str(new_index)
 
-    state.players[new_id] = Player(id=new_id, pos=Vec(default_x, default_y), vel=Vec(0, 0))
+    state.players[new_id] = Player(id=new_id, pos=IntVec(default_x, default_y), vel=FloatVec(0, 0))
 
     return state.players[new_id]
 
@@ -115,19 +133,24 @@ def gamestate_to_json(g: Gamestate) -> str:
     return json.dumps(asdict(g))
 
 
-def vec_from_dict(d: VecDict) -> Vec:
+def intvec_from_dict(d: IntVecDict) -> IntVec:
     """Turns dict into vec."""
-    return Vec(x=d['x'], y=d['y'])
+    return IntVec(x=d['x'], y=d['y'])
+
+
+def floatvec_from_dict(d: FloatVecDict) -> FloatVec:
+    """Turns dict into vec."""
+    return FloatVec(x=d['x'], y=d['y'])
 
 
 def ball_from_dict(d: BallDict) -> Ball:
     """Turns dict into ball."""
-    return Ball(pos=vec_from_dict(d['pos']), vel=vec_from_dict(d['vel']))
+    return Ball(pos=intvec_from_dict(d['pos']), vel=floatvec_from_dict(d['vel']))
 
 
 def player_from_dict(d: PlayerDict) -> Player:
     """Turns dict into player."""
-    return Player(id=d['id'], pos=vec_from_dict(d['pos']), vel=vec_from_dict(d['vel']))
+    return Player(id=d['id'], pos=intvec_from_dict(d['pos']), vel=floatvec_from_dict(d['vel']))
 
 
 def gamestate_from_dict(d: GamestateDict) -> Gamestate:
