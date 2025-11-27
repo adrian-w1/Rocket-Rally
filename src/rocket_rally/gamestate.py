@@ -6,7 +6,7 @@ import json
 from dataclasses import asdict, dataclass
 from typing import TypedDict
 
-from .logic import Ball, Car
+from rocket_rally.logic import Ball, Car
 
 default_x: int = 200
 default_y: int = 200
@@ -162,24 +162,29 @@ def gamestate_from_dict(d: GamestateDict) -> Gamestate:
     }
     return Gamestate(players, ball_from_dict(d['ball']), d['tick'])
 
+
 def car_to_data(c: Car, pid: str) -> str:
     """Turn car into player into json data."""
     p = Player(pid, IntVec(x=c.x, y=c.y), FloatVec(x=c.x_velocity, y=c.y_velocity))
     return player_to_json(p)
 
+
 def player_to_car(p: Player) -> Car:
     """Converts player to car."""
-    return Car(x=Player.pos.x, y=Player.pos.y, x_velocity=Player.vel.x, y_velocity=Player.vel.y)
+    return Car(x=p.pos.x, y=p.pos.y, x_velocity=p.vel.x, y_velocity=p.vel.y)
+
 
 def simpleball_to_ball(s: SimpleBall) -> Ball:
     """Converts simpleball to ball."""
-    return(Ball(s.pos.x, s.pos.y, s.vel.x, s.vel.y))
+    return Ball(s.pos.x, s.pos.y, s.vel.x, s.vel.y)
+
 
 def gamestate_to_lg(g: Gamestate) -> list[Car | Ball]:
     """Generates list of cars and ball from gamestate."""
     return [
-        player_to_car(Gamestate.players['p1']),
-        player_to_car(Gamestate.players['p2']),
-        player_to_car(Gamestate.players['p3']),
-        player_to_car(Gamestate.players['p4']),
-        simpleball_to_ball(Gamestate.ball)]
+        player_to_car(g.players['p1']),
+        player_to_car(g.players['p2']),
+        player_to_car(g.players['p3']),
+        player_to_car(g.players['p4']),
+        simpleball_to_ball(g.ball),
+    ]
