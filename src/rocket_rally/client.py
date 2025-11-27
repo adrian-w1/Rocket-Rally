@@ -28,8 +28,7 @@ class GameClient:
         # that is why we are using normal queues
         self.receive_queue: queue.Queue[dict[str, object]] = queue.Queue()
         self.send_queue: queue.Queue[bytes] = queue.Queue()
-        self.stop_event = threading.Event() # used for graceful shutdown
-
+        self.stop_event = threading.Event()  # used for graceful shutdown
 
     # @philipp: hier müssen wir Datentyp anpassen
     # NOTE: we can put this or some similar function in the game logic file
@@ -44,7 +43,6 @@ class GameClient:
                     self.world_state = msg['players']  # type: ignore[assignment]
         except queue.Empty:
             pass
-
 
     # NOTE: we can put this or some similar function in the game logic file
     def process_input(self) -> None:
@@ -110,7 +108,7 @@ class GameClient:
                     break
                 try:
                     msg = json.loads(data.decode())
-                    self.receive_queue.put_nowait(msg) # put_nowait is non-blocking
+                    self.receive_queue.put_nowait(msg)  # put_nowait is non-blocking
                 except json.JSONDecodeError:
                     pass
         except (asyncio.CancelledError, ConnectionResetError):
