@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2025 Projektpraktikum Python.
+# Copyright 2025 Projektpraktikum Python.
 # SPDX-License-Identifier: Apache-2.0
 """Physics logic for game objects: base class, Ball, and Car."""
 
