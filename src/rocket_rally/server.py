@@ -84,16 +84,15 @@ class Server:
         except asyncio.CancelledError:
             pass
 
-    def _handle_signal(self) -> None:
+    def _handle_signal(self, _signum: int, _frame: object) -> None:
         """Handle shutdown signals."""
         print('\nReceived signal. Shutting down...')
         self.stop_event.set()
 
     async def run(self) -> None:
         """Run the server."""
-        loop = asyncio.get_running_loop()
         for sig in (signal.SIGINT, signal.SIGTERM):
-            loop.add_signal_handler(sig, self._handle_signal)
+            signal.signal(sig, self._handle_signal)
 
         server = await asyncio.start_server(self.handle_client, SERVER_IP, PORT)
         print(f'Server running on {SERVER_IP}:{PORT} (Ctrl+C to quit)')
