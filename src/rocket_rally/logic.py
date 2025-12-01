@@ -11,15 +11,15 @@ from dataclasses import dataclass
 class GameObject:
     """Base class for objects with position, velocity, and basic physics."""
 
-    x: float
-    y: float
+    x: int
+    y: int
     x_velocity: float = 0.0
     y_velocity: float = 0.0
 
     def update(self) -> None:
         """Update position based on velocity."""
-        self.x += self.x_velocity
-        self.y += self.y_velocity
+        self.x = round(self.x + self.x_velocity)
+        self.y = round(self.y + self.y_velocity)
 
     def apply_force(self, fx: float, fy: float) -> None:
         """Apply a force to the object by changing its velocity.
@@ -36,7 +36,7 @@ class GameObject:
 class Ball(GameObject):
     """Represents a 2D ball with friction, bouncing, and collisions."""
 
-    radius: float = 15
+    radius: int = 15
     friction: float = 0.99
     bounce: float = 0.9
 
@@ -141,22 +141,22 @@ class Car(GameObject):
             game_height (int): Height of the game field.
         """
         # left wall
-        limit_left = self.width / 2
+        limit_left = round(self.width / 2)
         self.x = max(self.x, limit_left)
         if self.x == limit_left:
             self.x_velocity = 0
         # right wall
-        limit_right = game_width - self.width / 2
+        limit_right = round(game_width - self.width / 2)
         self.x = min(self.x, limit_right)
         if self.x == limit_right:
             self.x_velocity = 0
         # top wall
-        limit_top = self.height / 2
+        limit_top = round(self.height / 2)
         self.y = max(self.y, limit_top)
         if self.y == limit_top:
             self.y_velocity = 0
         # bottom wall
-        limit_bottom = game_height - self.height / 2
+        limit_bottom = round(game_height - self.height / 2)
         self.y = min(self.y, limit_bottom)
         if self.y == limit_bottom:
             self.y_velocity = 0
