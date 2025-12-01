@@ -20,11 +20,21 @@ class Server:
     def __init__(self) -> None:
         """Initialize the server."""
         self.clients: dict[asyncio.StreamWriter, str] = {}  # writer -> client_id
+        self.client_id_to_writer: dict[str, asyncio.StreamWriter] = {}  # client_id -> writer
         # We are using asyncio queues because we are using no threads on the server
         self.receive_queue: asyncio.Queue[tuple[str, dict[str, object]]] = asyncio.Queue()
-        self.send_queue: asyncio.Queue[bytes] = asyncio.Queue()
+        # send_queue now holds (client_id or None for broadcast, msg)
+        self.send_queue: asyncio.Queue[tuple[str | None, bytes]] = asyncio.Queue()
         self.stop_event = asyncio.Event()
         self.game_logic = ServerGameLogic(self)
+
+    def send_to_client(self, client_id: str, msg: bytes) -> None:
+        """Queue a message to send to a specific client."""
+        self.send_queue.put_nowait((client_id, msg))
+
+    def broadcast(self, msg: bytes) -> None:
+        """Queue a message to broadcast to all clients."""
+        self.send_queue.put_nowait((None, msg))
 
     async def run_logic(self) -> None:
         """Run server logic."""
@@ -38,6 +48,7 @@ class Server:
         client_id = f'{addr[0]}:{addr[1]}'
         print(f'New connection: {client_id}')
         self.clients[writer] = client_id
+        self.client_id_to_writer[client_id] = writer
 
         # Send join event
         self.receive_queue.put_nowait((client_id, {'type': 'join'}))
@@ -61,26 +72,35 @@ class Server:
             print(f'Closing {client_id}')
             self.receive_queue.put_nowait((client_id, {'type': 'leave'}))
             self.clients.pop(writer, None)
+            self.client_id_to_writer.pop(client_id, None)
             writer.close()
             # the following was done with Chat GPT for more graceful shutdown
             with contextlib.suppress(ConnectionResetError, asyncio.TimeoutError):
                 await asyncio.wait_for(writer.wait_closed(), timeout=1.0)
 
-    async def broadcast_sender(self) -> None:
-        """Broadcast messages from send_queue to all clients."""
+    async def message_sender(self) -> None:
+        """Send messages from send_queue to specific clients or broadcast."""
         try:
             while not self.stop_event.is_set():
-                msg = await self.send_queue.get()
+                client_id, msg = await self.send_queue.get()
 
-                disconnected = []
-                for writer in list(self.clients.keys()):
-                    try:
-                        writer.write(msg)
-                        await writer.drain()
-                    except OSError:
-                        disconnected.append(writer)
-
-                # Note: disconnected clients are cleaned up by handle_client finally block
+                if client_id is None:
+                    # Broadcast to all
+                    for writer in list(self.clients.keys()):
+                        try:
+                            writer.write(msg)
+                            await writer.drain()
+                        except OSError:
+                            pass
+                else:
+                    # Send to specific client
+                    target_writer = self.client_id_to_writer.get(client_id)
+                    if target_writer:
+                        try:
+                            target_writer.write(msg)
+                            await target_writer.drain()
+                        except OSError:
+                            pass
         except asyncio.CancelledError:
             pass
 
@@ -100,7 +120,7 @@ class Server:
 
         # Server is single threaded asyncio event loop (client is multi threaded)
         logic_task = asyncio.create_task(self.run_logic())
-        broadcast_task = asyncio.create_task(self.broadcast_sender())
+        sender_task = asyncio.create_task(self.message_sender())
 
         try:
             await self.stop_event.wait()
@@ -112,7 +132,7 @@ class Server:
             self.stop_event.set()
             # Cancel internal tasks first
             logic_task.cancel()
-            broadcast_task.cancel()
+            sender_task.cancel()
             # Cancel all other tasks (client handlers)
             tasks = [t for t in asyncio.all_tasks() if t is not asyncio.current_task()]
             for task in tasks:
