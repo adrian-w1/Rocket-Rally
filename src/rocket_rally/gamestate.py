@@ -45,13 +45,18 @@ class IntVecDict(TypedDict):
     y: int
 
 
+# only temporary
+default_pos = IntVec(default_x, default_y)
+default_vel = FloatVec(0, 0)
+
+
 @dataclass
 class Player:
     """Player Class."""
 
     id: str
-    pos: IntVec
-    vel: FloatVec
+    pos: IntVec = default_pos
+    vel: FloatVec = default_vel
 
 
 class PlayerDict(TypedDict):
@@ -66,8 +71,8 @@ class PlayerDict(TypedDict):
 class SimpleBall:
     """SimpleBall class."""
 
-    pos: IntVec
-    vel: FloatVec
+    pos: IntVec = default_pos
+    vel: FloatVec = default_vel
 
 
 class SimpleBallDict(TypedDict):
@@ -132,7 +137,7 @@ def player_to_json(p: Player) -> str:
 
 def gamestate_to_json(g: Gamestate) -> str:
     """Generates json dump for gamestate."""
-    return json.dumps(asdict(g))
+    return json.dumps({'type': 'state', **asdict(g)}) + '\n'
 
 
 def intvec_from_dict(d: IntVecDict) -> IntVec:

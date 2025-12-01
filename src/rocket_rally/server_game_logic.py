@@ -5,11 +5,12 @@
 from __future__ import annotations
 
 import asyncio
-import json
 from typing import TYPE_CHECKING
 
+from rocket_rally.gamestate import Gamestate, Player, SimpleBall, gamestate_to_json
+
 if TYPE_CHECKING:
-    from .server import Server
+    from rocket_rally.server import Server
 
 
 class ServerGameLogic:
@@ -18,7 +19,9 @@ class ServerGameLogic:
     def __init__(self, server: Server) -> None:
         """Initialize the server game logic."""
         self.server = server
-        self.positions: dict[str, list[int]] = {}
+        self.gamestate = Gamestate(
+            {'p1': Player('p1'), 'p2': Player('p2'), 'p4': Player('p3')}, SimpleBall(), 0
+        )
 
     def process_updates(self) -> None:
         """Process game updates."""
@@ -32,20 +35,21 @@ class ServerGameLogic:
 
                 if msg.get('type') == 'join':
                     print(f'Processing join for {client_id}')
-                    self.positions[client_id] = [400, 300]
+                    self.gamestate.players[client_id].pos.x = 400
+                    self.gamestate.players[client_id].pos.y = 300
                 elif msg.get('type') == 'leave':
-                    self.positions.pop(client_id, None)
-                elif client_id in self.positions:
+                    self.gamestate.players.pop(client_id, None)
+                elif client_id in self.gamestate.players:
                     # NOTE: replace with main logic
                     if 'dx' in msg and isinstance(msg['dx'], (int, float)):
-                        self.positions[client_id][0] += int(msg['dx'] * 5)
+                        self.gamestate.players[client_id].pos.x += int(msg['dx'] * 5)
                     if 'dy' in msg and isinstance(msg['dy'], (int, float)):
-                        self.positions[client_id][1] += int(msg['dy'] * 5)
+                        self.gamestate.players[client_id].pos.y += int(msg['dy'] * 5)
         except asyncio.QueueEmpty:
             pass
 
         # Broadcast state
-        state_msg = json.dumps({'type': 'state', 'players': self.positions}) + '\n'
+        state_msg = gamestate_to_json(self.gamestate)
         self.server.send_queue.put_nowait(state_msg.encode())
 
     async def run_logic_loop(self) -> None:
