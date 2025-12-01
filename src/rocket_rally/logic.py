@@ -53,15 +53,19 @@ class Ball(GameObject):
             width (int): Width of the play area.
             height (int): Height of the play area.
         """
+        # left wall
         if self.x - self.radius < 0:
             self.x = self.radius
             self.x_velocity *= -self.bounce
+        # right wall
         if self.x + self.radius > width:
             self.x = width - self.radius
             self.x_velocity *= -self.bounce
+        # top wall
         if self.y - self.radius < 0:
             self.y = self.radius
             self.y_velocity *= -self.bounce
+        # bottom wall
         if self.y + self.radius > height:
             self.y = height - self.radius
             self.y_velocity *= -self.bounce
@@ -142,21 +146,24 @@ class Car(GameObject):
         """
         # left wall
         limit_left = self.width / 2
-        self.x = max(self.x, limit_left)
-        if self.x == limit_left:
-            self.x_velocity = 0
+        if self.x < limit_left:
+            self.x = limit_left
+            self.x_velocity *= -0.6
+
         # right wall
         limit_right = game_width - self.width / 2
-        self.x = min(self.x, limit_right)
-        if self.x == limit_right:
-            self.x_velocity = 0
+        if self.x > limit_right:
+            self.x = limit_right
+            self.x_velocity *= -0.6
+
         # top wall
         limit_top = self.height / 2
-        self.y = max(self.y, limit_top)
-        if self.y == limit_top:
-            self.y_velocity = 0
+        if self.y < limit_top:
+            self.y = limit_top
+            self.y_velocity *= -0.6
+
         # bottom wall
         limit_bottom = game_height - self.height / 2
-        self.y = min(self.y, limit_bottom)
-        if self.y == limit_bottom:
-            self.y_velocity = 0
+        if self.y > limit_bottom:
+            self.y = limit_bottom
+            self.y_velocity *= -0.6
