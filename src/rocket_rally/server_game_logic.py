@@ -159,6 +159,7 @@ class ServerGameLogic:
         if client_id not in session.players:
             return
 
+        # NOTE: here we should do this in a seperate function later
         if 'dx' in msg and isinstance(msg['dx'], (int, float)):
             session.players[client_id][0] += int(msg['dx'] * 5)
         if 'dy' in msg and isinstance(msg['dy'], (int, float)):

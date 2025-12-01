@@ -30,10 +30,17 @@ class GameClient:
         self.connection_requested = threading.Event()  # signals when user wants to connect
         self.connected = threading.Event()  # tracks if currently connected
         self.game_logic: GameLogic | None = None
+        # asyncio events for non-blocking waits in the event loop
+        self._async_stop_event: asyncio.Event | None = None
+        self._async_connection_requested: asyncio.Event | None = None
+        self._async_disconnected: asyncio.Event | None = None
+        self._loop: asyncio.AbstractEventLoop | None = None
 
     def request_connection(self) -> None:
         """Request connection to server (called from game logic when user presses play)."""
         self.connection_requested.set()
+        if self._loop and self._async_connection_requested:
+            self._loop.call_soon_threadsafe(self._async_connection_requested.set)
 
     def put_to_send_queue(self, data: dict[str, object]) -> None:
         """Put data to the send queue."""
@@ -62,6 +69,8 @@ class GameClient:
             pass
         finally:
             self.connected.clear()
+            if self._async_disconnected:
+                self._async_disconnected.set()
             self.receive_queue.put_nowait({'type': 'disconnected'})
 
     async def network_sender(self, writer: asyncio.StreamWriter) -> None:
@@ -91,8 +100,20 @@ class GameClient:
             self.connected.set()
             return reader, writer
 
+    def _signal_stop(self) -> None:
+        """Signal stop from any thread."""
+        self.stop_event.set()
+        if self._loop and self._async_stop_event:
+            self._loop.call_soon_threadsafe(self._async_stop_event.set)
+
     async def run(self) -> None:
         """Run the client with deferred connection (connects only when user chooses to play)."""
+        # Initialize asyncio events in the running loop
+        self._loop = asyncio.get_running_loop()
+        self._async_stop_event = asyncio.Event()
+        self._async_connection_requested = asyncio.Event()
+        self._async_disconnected = asyncio.Event()
+
         # Start game loop first (shows menu)
         game_task = asyncio.create_task(asyncio.to_thread(self.run_game_loop))
 
@@ -102,14 +123,20 @@ class GameClient:
 
         try:
             while not self.stop_event.is_set():
-                # Wait for connection request or stop
-                while not self.connection_requested.is_set() and not self.stop_event.is_set():
-                    await asyncio.sleep(0.1)
+                # Wait for connection request or stop using asyncio.Event
+                wait_tasks = [
+                    asyncio.create_task(self._async_connection_requested.wait()),
+                    asyncio.create_task(self._async_stop_event.wait()),
+                ]
+                _, pending = await asyncio.wait(wait_tasks, return_when=asyncio.FIRST_COMPLETED)
+                for task in pending:
+                    task.cancel()
 
                 if self.stop_event.is_set():
                     break
 
                 self.connection_requested.clear()
+                self._async_connection_requested.clear()
 
                 # Attempt connection
                 result = await self.connect_to_server()
@@ -117,14 +144,20 @@ class GameClient:
                     continue
 
                 reader, writer = result
+                self._async_disconnected.clear()
 
                 # Start network tasks
                 sender_task = asyncio.create_task(self.network_sender(writer))
                 receiver_task = asyncio.create_task(self.network_receiver(reader))
 
-                # Wait until disconnected or stopped
-                while self.connected.is_set() and not self.stop_event.is_set():
-                    await asyncio.sleep(0.1)
+                # Wait until disconnected or stopped using asyncio.Event
+                wait_tasks = [
+                    asyncio.create_task(self._async_disconnected.wait()),
+                    asyncio.create_task(self._async_stop_event.wait()),
+                ]
+                _, pending = await asyncio.wait(wait_tasks, return_when=asyncio.FIRST_COMPLETED)
+                for task in pending:
+                    task.cancel()
 
                 # Cleanup connection
                 if writer:

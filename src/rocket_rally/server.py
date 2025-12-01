@@ -75,7 +75,8 @@ class Server:
             self.client_id_to_writer.pop(client_id, None)
             writer.close()
             # the following was done with Chat GPT for more graceful shutdown
-            with contextlib.suppress(ConnectionResetError, asyncio.TimeoutError):
+            # See also: https://docs.python.org/3/library/exceptions.html#BrokenPipeError
+            with contextlib.suppress(ConnectionResetError, BrokenPipeError, asyncio.TimeoutError):
                 await asyncio.wait_for(writer.wait_closed(), timeout=1.0)
 
     async def message_sender(self) -> None:
