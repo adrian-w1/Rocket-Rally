@@ -2,9 +2,10 @@
 
 import math
 
-import logic as lg
 import pygame
 import pygame.draw
+
+from . import logic as lg
 
 
 def draw_rectangle(
