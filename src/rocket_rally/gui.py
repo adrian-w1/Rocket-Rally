@@ -1,3 +1,5 @@
+# Copyright 2025 Projektpraktikum Python.
+# SPDX-License-Identifier: Apache-2.0
 """GUI für Rocket Rally Game (Bis jetzt unabhängig von Logik)."""
 
 import math
