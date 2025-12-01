@@ -19,6 +19,7 @@ class ServerGameLogic:
     def __init__(self, server: Server) -> None:
         """Initialize the server game logic."""
         self.server = server
+        self.client_to_player: dict[str, str] = {}
         self.gamestate = Gamestate(
             {'p1': Player('p1'), 'p2': Player('p2'), 'p4': Player('p3')}, SimpleBall(), 0
         )
@@ -35,16 +36,21 @@ class ServerGameLogic:
 
                 if msg.get('type') == 'join':
                     print(f'Processing join for {client_id}')
-                    self.gamestate.players[client_id].pos.x = 400
-                    self.gamestate.players[client_id].pos.y = 300
+                    next_pid = f'p{len(self.client_to_player) + 1}'
+                    self.client_to_player[client_id] = next_pid
+                    self.gamestate.players[next_pid].pos.x = 400
+                    self.gamestate.players[next_pid].pos.y = 300
                 elif msg.get('type') == 'leave':
-                    self.gamestate.players.pop(client_id, None)
+                    pid = self.client_to_player.pop(client_id, None)
+                    if pid:
+                        self.gamestate.players.pop(pid, None)
                 elif client_id in self.gamestate.players:
                     # NOTE: replace with main logic
+                    pid = self.client_to_player[client_id]
                     if 'dx' in msg and isinstance(msg['dx'], (int, float)):
-                        self.gamestate.players[client_id].pos.x += int(msg['dx'] * 5)
+                        self.gamestate.players[pid].pos.x += int(msg['dx'] * 5)
                     if 'dy' in msg and isinstance(msg['dy'], (int, float)):
-                        self.gamestate.players[client_id].pos.y += int(msg['dy'] * 5)
+                        self.gamestate.players[pid].pos.y += int(msg['dy'] * 5)
         except asyncio.QueueEmpty:
             pass
 

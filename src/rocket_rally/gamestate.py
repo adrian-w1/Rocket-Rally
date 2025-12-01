@@ -3,7 +3,7 @@
 """Gamestate definitions and json utilities."""
 
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from typing import TypedDict
 
 from rocket_rally.logic import Ball, Car
@@ -19,8 +19,8 @@ default_y: int = 200
 class FloatVec:
     """Float Tuple."""
 
-    x: float
-    y: float
+    x: float = 0
+    y: float = 0
 
 
 class FloatVecDict(TypedDict):
@@ -34,8 +34,8 @@ class FloatVecDict(TypedDict):
 class IntVec:
     """Int Tuple."""
 
-    x: int
-    y: int
+    x: int = 0
+    y: int = 0
 
 
 class IntVecDict(TypedDict):
@@ -46,8 +46,8 @@ class IntVecDict(TypedDict):
 
 
 # only temporary
-default_pos = IntVec(default_x, default_y)
-default_vel = FloatVec(0, 0)
+default_pos = IntVec()
+default_vel = FloatVec()
 
 
 @dataclass
@@ -55,8 +55,8 @@ class Player:
     """Player Class."""
 
     id: str
-    pos: IntVec = default_pos
-    vel: FloatVec = default_vel
+    pos: IntVec = field(default_factory=IntVec)
+    vel: FloatVec = field(default_factory=FloatVec)
 
 
 class PlayerDict(TypedDict):
@@ -71,8 +71,8 @@ class PlayerDict(TypedDict):
 class SimpleBall:
     """SimpleBall class."""
 
-    pos: IntVec = default_pos
-    vel: FloatVec = default_vel
+    pos: IntVec = field(default_factory=IntVec)
+    vel: FloatVec = field(default_factory=FloatVec)
 
 
 class SimpleBallDict(TypedDict):

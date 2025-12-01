@@ -5,9 +5,11 @@
 from __future__ import annotations
 
 import queue
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import pygame
+
+from rocket_rally.gamestate import Gamestate, GamestateDict, Player, SimpleBall, gamestate_from_dict
 
 if TYPE_CHECKING:
     from .client import GameClient
@@ -19,10 +21,10 @@ class GameLogic:
     def __init__(self, client: GameClient) -> None:
         """Initialize the game logic."""
         self.client = client
-        # @philipp: hier müssen wir den Datentyp anpassen
-        self.world_state: dict[str, list[int]] = {}
+        self.gamestate = Gamestate(
+            {'p1': Player('p1'), 'p2': Player('p2'), 'p4': Player('p3')}, SimpleBall(), 0
+        )
 
-    # @philipp: hier müssen wir Datentyp anpassen
     def process_logic(self) -> None:
         """Process game logic updates. For now this is only processing the state messages."""
         try:
@@ -31,7 +33,9 @@ class GameLogic:
                 # returns an item if one is immediately available, else raises QueueEmpty
                 msg = self.client.receive_queue.get_nowait()
                 if msg.get('type') == 'state' and isinstance(msg.get('players'), dict):
-                    self.world_state = msg['players']  # type: ignore[assignment]
+                    msg_no_type = {k: v for k, v in msg.items() if k != 'type'}
+                    gamestate_dict = cast('GamestateDict', msg_no_type)
+                    self.gamestate = gamestate_from_dict(gamestate_dict)
         except queue.Empty:
             pass
 
@@ -60,9 +64,9 @@ class GameLogic:
     def draw(self, screen: pygame.Surface) -> None:
         """Draw the game state."""
         screen.fill((0, 0, 0))
-        for p_id, pos in self.world_state.items():
+        for p_id, player in self.gamestate.players.items():
             color = (0, 255, 0) if p_id else (255, 0, 0)
-            pygame.draw.circle(screen, color, (int(pos[0]), int(pos[1])), 10)
+            pygame.draw.circle(screen, color, (int(player.pos.x), int(player.pos.y)), 10)
         pygame.display.flip()
 
     def run_game_loop(self) -> None:
