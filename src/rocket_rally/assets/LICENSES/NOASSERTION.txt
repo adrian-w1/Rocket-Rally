@@ -1,0 +1,4 @@
+NOASSERTION - License could not be determined
+
+This file is used without explicit license information.
+It is used solely for educational purposes in an academic project.
