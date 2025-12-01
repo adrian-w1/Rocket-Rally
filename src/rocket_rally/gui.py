@@ -114,17 +114,17 @@ while running:
 
     keys = pygame.key.get_pressed()
 
-    if keys[pygame.K_w] and MyCar.y > board.top:
+    if keys[pygame.K_w] and pkw_shape.top > board.top:
         MyCar.apply_force(0, -0.5)
 
-    if keys[pygame.K_s] and MyCar.y + pkw_shape.height < board.bottom:
+    if keys[pygame.K_s] and pkw_shape.bottom < board.bottom:
         MyCar.apply_force(0, 0.5)
 
-    if keys[pygame.K_a] and MyCar.x > board.left:
+    if keys[pygame.K_a] and pkw_shape.left > board.left:
         MyCar.apply_force(-0.3, 0)
         degree += 1
 
-    if keys[pygame.K_d] and MyCar.x + pkw_shape.width < board.right:
+    if keys[pygame.K_d] and pkw_shape.right < board.right:
         MyCar.apply_force(0.3, 0)
         degree -= 1
 
