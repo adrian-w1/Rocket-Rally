@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, cast
 
 import pygame
 
-from rocket_rally.gamestate import Gamestate, GamestateDict, Player, SimpleBall, gamestate_from_dict
+from rocket_rally.gamestate import Gamestate, GamestateDict, SimpleBall, gamestate_from_dict
 
 if TYPE_CHECKING:
     from .client import GameClient
@@ -21,9 +21,7 @@ class GameLogic:
     def __init__(self, client: GameClient) -> None:
         """Initialize the game logic."""
         self.client = client
-        self.gamestate = Gamestate(
-            {'p1': Player('p1'), 'p2': Player('p2'), 'p4': Player('p3')}, SimpleBall(), 0
-        )
+        self.gamestate = Gamestate({}, SimpleBall(), 0)
 
     def process_logic(self) -> None:
         """Process game logic updates. For now this is only processing the state messages."""
@@ -63,9 +61,15 @@ class GameLogic:
 
     def draw(self, screen: pygame.Surface) -> None:
         """Draw the game state."""
+        player_colors = {
+            'p1': (0, 255, 0),
+            'p2': (255, 0, 0),
+            'p3': (0, 0, 255),
+            'p4': (255, 255, 0),
+        }
         screen.fill((0, 0, 0))
         for p_id, player in self.gamestate.players.items():
-            color = (0, 255, 0) if p_id else (255, 0, 0)
+            color = player_colors.get(p_id, (200, 200, 200))
             pygame.draw.circle(screen, color, (int(player.pos.x), int(player.pos.y)), 10)
         pygame.display.flip()
 

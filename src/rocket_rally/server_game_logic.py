@@ -20,11 +20,7 @@ class ServerGameLogic:
         """Initialize the server game logic."""
         self.server = server
         self.client_to_player: dict[str, str] = {}
-        self.gamestate = Gamestate(
-            {'p1': Player('p1'), 'p2': Player('p2'), 'p3': Player('p3'), 'p4': Player('p4')},
-            SimpleBall(),
-            0,
-        )
+        self.gamestate = Gamestate({}, SimpleBall(), 0)
 
     def process_updates(self) -> None:
         """Process game updates."""
@@ -40,6 +36,7 @@ class ServerGameLogic:
                     print(f'Processing join for {client_id}')
                     next_pid = f'p{len(self.client_to_player) + 1}'
                     self.client_to_player[client_id] = next_pid
+                    self.gamestate.players[next_pid] = Player(next_pid)
                     self.gamestate.players[next_pid].pos.x = 400
                     self.gamestate.players[next_pid].pos.y = 300
                 elif msg.get('type') == 'leave':

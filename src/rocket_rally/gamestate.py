@@ -79,17 +79,6 @@ class GamestateDict(TypedDict):
     tick: int
 
 
-state = Gamestate(
-    players={
-        'p1': Player('p1', FloatVec(default_x, default_y), FloatVec(0, 0)),
-        'p2': Player('p2', FloatVec(default_x, default_y), FloatVec(0, 0)),
-        'p3': Player('p3', FloatVec(default_x, default_y), FloatVec(0, 0)),
-        'p4': Player('p4', FloatVec(default_x, default_y), FloatVec(0, 0)),
-    },
-    ball=SimpleBall(FloatVec(250, 250), FloatVec(0, 0)),
-)
-
-
 def player_to_json(p: Player) -> str:
     """Generates json dump for player."""
     return json.dumps(asdict(p))
