@@ -95,7 +95,7 @@ class Car(GameObject):
             game_height (int): Height of the game field.
         """
         # left wall
-        limit_left = self.width/2
+        limit_left = self.width / 2
         self.x = max(self.x, limit_left)
         if self.x == limit_left:
             self.x_velocity = 0

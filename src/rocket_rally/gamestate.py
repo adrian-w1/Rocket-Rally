@@ -24,14 +24,10 @@ class FloatVec:
 
 
 class FloatVecDict(TypedDict):
-    """Vector dictionary type."""
+    """FloatVec dictionary type."""
 
     x: float
     y: float
-
-# only temporary
-default_pos = FloatVec()
-default_vel = FloatVec()
 
 
 @dataclass
@@ -94,26 +90,6 @@ state = Gamestate(
 )
 
 
-def create_player() -> Player:
-    """Creates Player and returns player."""
-    new_index = len(state.players) + 1
-    new_id = 'p' + str(new_index)
-
-    state.players[new_id] = Player(id=new_id, pos=FloatVec(default_x, default_y), vel=FloatVec(0, 0))
-
-    return state.players[new_id]
-
-
-def update_player(p: Player) -> None:
-    """Updates Player."""
-    state.players[p.id] = p
-
-
-def update_ball(b: SimpleBall) -> None:
-    """Updates SimpleBall."""
-    state.ball = b
-
-
 def player_to_json(p: Player) -> str:
     """Generates json dump for player."""
     return json.dumps(asdict(p))
@@ -122,6 +98,7 @@ def player_to_json(p: Player) -> str:
 def gamestate_to_json(g: Gamestate) -> str:
     """Generates json dump for gamestate."""
     return json.dumps({'type': 'state', **asdict(g)}) + '\n'
+
 
 def floatvec_from_dict(d: FloatVecDict) -> FloatVec:
     """Turns dict into vec."""

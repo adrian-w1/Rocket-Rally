@@ -22,7 +22,9 @@ class ServerGameLogic:
         self.client_to_player: dict[str, str] = {}
         self.gamestate = Gamestate(
             {'p1': Player('p1'), 'p2': Player('p2'), 'p3': Player('p3'), 'p4': Player('p4')},
-            SimpleBall(), 0)
+            SimpleBall(),
+            0,
+        )
 
     def process_updates(self) -> None:
         """Process game updates."""
