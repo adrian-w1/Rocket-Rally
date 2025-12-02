@@ -21,8 +21,8 @@ class ServerGameLogic:
         self.server = server
         self.client_to_player: dict[str, str] = {}
         self.gamestate = Gamestate(
-            {'p1': Player('p1'), 'p2': Player('p2'), 'p4': Player('p3')}, SimpleBall(), 0
-        )
+            {'p1': Player('p1'), 'p2': Player('p2'), 'p3': Player('p3'), 'p4': Player('p4')},
+            SimpleBall(), 0)
 
     def process_updates(self) -> None:
         """Process game updates."""
@@ -44,7 +44,7 @@ class ServerGameLogic:
                     pid = self.client_to_player.pop(client_id, None)
                     if pid:
                         self.gamestate.players.pop(pid, None)
-                elif client_id in self.gamestate.players:
+                elif self.client_to_player[client_id] in self.gamestate.players:
                     # NOTE: replace with main logic
                     pid = self.client_to_player[client_id]
                     if 'dx' in msg and isinstance(msg['dx'], (int, float)):

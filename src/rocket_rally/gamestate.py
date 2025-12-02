@@ -8,8 +8,8 @@ from typing import TypedDict
 
 from rocket_rally.logic import Ball, Car
 
-default_x: int = 200
-default_y: int = 200
+default_x: float = 200
+default_y: float = 200
 
 
 # Each dataclass has a corresponding TypedDict class to specify the parameter type of the
@@ -29,24 +29,8 @@ class FloatVecDict(TypedDict):
     x: float
     y: float
 
-
-@dataclass
-class IntVec:
-    """Int Tuple."""
-
-    x: int = 0
-    y: int = 0
-
-
-class IntVecDict(TypedDict):
-    """Vector dictionary type."""
-
-    x: int
-    y: int
-
-
 # only temporary
-default_pos = IntVec()
+default_pos = FloatVec()
 default_vel = FloatVec()
 
 
@@ -55,7 +39,7 @@ class Player:
     """Player Class."""
 
     id: str
-    pos: IntVec = field(default_factory=IntVec)
+    pos: FloatVec = field(default_factory=FloatVec)
     vel: FloatVec = field(default_factory=FloatVec)
 
 
@@ -63,7 +47,7 @@ class PlayerDict(TypedDict):
     """Player dictionary type."""
 
     id: str
-    pos: IntVecDict
+    pos: FloatVecDict
     vel: FloatVecDict
 
 
@@ -71,14 +55,14 @@ class PlayerDict(TypedDict):
 class SimpleBall:
     """SimpleBall class."""
 
-    pos: IntVec = field(default_factory=IntVec)
+    pos: FloatVec = field(default_factory=FloatVec)
     vel: FloatVec = field(default_factory=FloatVec)
 
 
 class SimpleBallDict(TypedDict):
     """SimpleBall dictionary type."""
 
-    pos: IntVecDict
+    pos: FloatVecDict
     vel: FloatVecDict
 
 
@@ -101,12 +85,12 @@ class GamestateDict(TypedDict):
 
 state = Gamestate(
     players={
-        'p1': Player('p1', IntVec(default_x, default_y), FloatVec(0, 0)),
-        'p2': Player('p2', IntVec(default_x, default_y), FloatVec(0, 0)),
-        'p3': Player('p3', IntVec(default_x, default_y), FloatVec(0, 0)),
-        'p4': Player('p4', IntVec(default_x, default_y), FloatVec(0, 0)),
+        'p1': Player('p1', FloatVec(default_x, default_y), FloatVec(0, 0)),
+        'p2': Player('p2', FloatVec(default_x, default_y), FloatVec(0, 0)),
+        'p3': Player('p3', FloatVec(default_x, default_y), FloatVec(0, 0)),
+        'p4': Player('p4', FloatVec(default_x, default_y), FloatVec(0, 0)),
     },
-    ball=SimpleBall(IntVec(250, 250), FloatVec(0, 0)),
+    ball=SimpleBall(FloatVec(250, 250), FloatVec(0, 0)),
 )
 
 
@@ -115,7 +99,7 @@ def create_player() -> Player:
     new_index = len(state.players) + 1
     new_id = 'p' + str(new_index)
 
-    state.players[new_id] = Player(id=new_id, pos=IntVec(default_x, default_y), vel=FloatVec(0, 0))
+    state.players[new_id] = Player(id=new_id, pos=FloatVec(default_x, default_y), vel=FloatVec(0, 0))
 
     return state.players[new_id]
 
@@ -139,12 +123,6 @@ def gamestate_to_json(g: Gamestate) -> str:
     """Generates json dump for gamestate."""
     return json.dumps({'type': 'state', **asdict(g)}) + '\n'
 
-
-def intvec_from_dict(d: IntVecDict) -> IntVec:
-    """Turns dict into vec."""
-    return IntVec(x=d['x'], y=d['y'])
-
-
 def floatvec_from_dict(d: FloatVecDict) -> FloatVec:
     """Turns dict into vec."""
     return FloatVec(x=d['x'], y=d['y'])
@@ -152,12 +130,12 @@ def floatvec_from_dict(d: FloatVecDict) -> FloatVec:
 
 def ball_from_dict(d: SimpleBallDict) -> SimpleBall:
     """Turns dict into ball."""
-    return SimpleBall(pos=intvec_from_dict(d['pos']), vel=floatvec_from_dict(d['vel']))
+    return SimpleBall(pos=floatvec_from_dict(d['pos']), vel=floatvec_from_dict(d['vel']))
 
 
 def player_from_dict(d: PlayerDict) -> Player:
     """Turns dict into player."""
-    return Player(id=d['id'], pos=intvec_from_dict(d['pos']), vel=floatvec_from_dict(d['vel']))
+    return Player(id=d['id'], pos=floatvec_from_dict(d['pos']), vel=floatvec_from_dict(d['vel']))
 
 
 def gamestate_from_dict(d: GamestateDict) -> Gamestate:
@@ -170,7 +148,7 @@ def gamestate_from_dict(d: GamestateDict) -> Gamestate:
 
 def car_to_data(c: Car, pid: str) -> str:
     """Turn car into player into json data."""
-    p = Player(pid, IntVec(x=c.x, y=c.y), FloatVec(x=c.x_velocity, y=c.y_velocity))
+    p = Player(pid, FloatVec(x=c.x, y=c.y), FloatVec(x=c.x_velocity, y=c.y_velocity))
     return player_to_json(p)
 
 
