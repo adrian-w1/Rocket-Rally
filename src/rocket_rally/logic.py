@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass
@@ -219,10 +219,37 @@ class Car(GameObject):
             other.y_velocity *= -0.3
 
 
-# Call function to handle all car collissions
-def handle_all_car_collisions(cars: list[Car]) -> None:
-    """Check every pair of cars for collisions and resolve them."""
-    n = len(cars)
-    for i in range(n):
-        for j in range(i + 1, n):
-            cars[i].handle_car_car_collision(cars[j])
+@dataclass
+class World:
+    """Encapsulates all game objects and handles physics updates."""
+
+    width: int
+    height: int
+    balls: list[Ball] = field(default_factory=list)
+    cars: list[Car] = field(default_factory=list)
+
+    def update(self) -> None:
+        """Update all objects and handle collisions."""
+        # 1. Update all cars
+        for car in self.cars:
+            car.update()
+            car.handle_car_wall_collision(self.width, self.height)
+
+        # 2. Update all balls
+        for ball in self.balls:
+            ball.update()
+            ball.handle_ball_wall_collision(self.width, self.height)
+            # Check collisions with all cars
+            for car in self.cars:
+                ball.handle_ball_car_collision(car)
+
+        # 3. Handle car-car collisions
+        # Call function to handle all car collissions
+        n = len(self.cars)
+        for i in range(n):
+            for j in range(i + 1, n):
+                self.cars[i].handle_car_car_collision(self.cars[j])
+
+
+# For usage: create ball, cars and world
+# Use method: world.update()
