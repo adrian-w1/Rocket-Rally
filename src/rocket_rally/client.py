@@ -8,6 +8,7 @@ import asyncio
 import contextlib
 import json
 import queue
+import signal
 import threading
 
 from .client_game_logic import GameLogic
@@ -50,8 +51,11 @@ class GameClient:
 
     def run_game_loop(self) -> None:
         """Run the game loop on the main thread."""
+        print('[Client] Creating GameLogic...')
         self.game_logic = GameLogic(self)
+        print('[Client] Starting game loop...')
         self.game_logic.run_game_loop()
+        print('[Client] Game loop ended.')
 
     async def network_receiver(self, reader: asyncio.StreamReader) -> None:
         """Receive messages."""
@@ -100,7 +104,7 @@ class GameClient:
             self.connected.set()
             return reader, writer
 
-    def _signal_stop(self) -> None:
+    def signal_stop(self) -> None:
         """Signal stop from any thread."""
         self.stop_event.set()
         if self._loop and self._async_stop_event:
@@ -108,6 +112,7 @@ class GameClient:
 
     async def run(self) -> None:
         """Run the client with deferred connection (connects only when user chooses to play)."""
+        print('[Client] run() called')
         # Initialize asyncio events in the running loop
         self._loop = asyncio.get_running_loop()
         self._async_stop_event = asyncio.Event()
@@ -115,7 +120,9 @@ class GameClient:
         self._async_disconnected = asyncio.Event()
 
         # Start game loop first (shows menu)
+        print('[Client] Creating game loop task in thread...')
         game_task = asyncio.create_task(asyncio.to_thread(self.run_game_loop))
+        print('[Client] Game loop task created, entering main loop...')
 
         sender_task: asyncio.Task[None] | None = None
         receiver_task: asyncio.Task[None] | None = None
@@ -181,16 +188,32 @@ class GameClient:
 
 async def main() -> None:
     """Run the client."""
+    print('[Main] Creating GameClient...')
     client = GameClient(SERVER_IP, PORT)
-    await client.run()
+
+    # Set up signal handler to trigger graceful shutdown
+    def handle_signal(_signum: int, _frame: object) -> None:
+        print('\n[Main] Signal received, initiating shutdown...')
+        client.signal_stop()
+
+    signal.signal(signal.SIGINT, handle_signal)
+    signal.signal(signal.SIGTERM, handle_signal)
+
+    print('[Main] Starting client.run()...')
+    try:
+        await client.run()
+    except asyncio.CancelledError:
+        pass
+    finally:
+        # Ensure stop_event is set so game loop thread exits
+        client.stop_event.set()
 
 
 def run() -> None:
     """Entry point for the client."""
-    # this was done by AI to be able to stop the server with CTRL + C
-    # apparently the keyboard interrupt was conflicitng with the asyncio loop
-    with contextlib.suppress(KeyboardInterrupt):
-        asyncio.run(main())
+    print('[Entry] Client starting...')
+    asyncio.run(main())
+    print('[Entry] Client exited.')
 
 
 if __name__ == '__main__':

@@ -4,11 +4,14 @@
 
 from __future__ import annotations
 
+import os
 import queue
 from enum import Enum, auto
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Protocol, cast
 
 import pygame
+
+from rocket_rally.gamestate import Gamestate, GamestateDict, SimpleBall, gamestate_from_dict
 
 if TYPE_CHECKING:
     import threading
@@ -44,7 +47,7 @@ class GameLogic:
     def __init__(self, client: GameClientProtocol) -> None:
         """Initialize the game logic."""
         self.client = client
-        self.world_state: dict[str, list[int]] = {}
+        self.gamestate = Gamestate({}, SimpleBall(), 0)
         self.state = ClientState.MENU
         self.player_count = 0
         self.font: pygame.font.Font | None = None
@@ -62,10 +65,12 @@ class GameLogic:
                 elif msg_type == 'game_start':
                     self.state = ClientState.PLAYING
                 elif msg_type == 'state' and isinstance(msg.get('players'), dict):
-                    self.world_state = msg['players']  # type: ignore[assignment]
+                    msg_no_type = {k: v for k, v in msg.items() if k != 'type'}
+                    gamestate_dict = cast('GamestateDict', msg_no_type)
+                    self.gamestate = gamestate_from_dict(gamestate_dict)
                 elif msg_type in ('game_over', 'disconnected'):
                     self.state = ClientState.MENU
-                    self.world_state = {}
+                    self.gamestate = Gamestate({}, SimpleBall(), 0)
         except queue.Empty:
             pass
 
@@ -142,16 +147,36 @@ class GameLogic:
 
     def _draw_game(self, screen: pygame.Surface) -> None:
         """Draw the game state."""
-        for p_id, pos in self.world_state.items():
-            color = (0, 255, 0) if p_id else (255, 0, 0)
-            pygame.draw.circle(screen, color, (int(pos[0]), int(pos[1])), 10)
+        player_colors = {
+            'p1': (0, 255, 0),
+            'p2': (255, 0, 0),
+            'p3': (0, 0, 255),
+            'p4': (255, 255, 0),
+        }
+        # Draw ball
+        pygame.draw.circle(
+            screen,
+            (255, 255, 255),
+            (int(self.gamestate.ball.pos.x), int(self.gamestate.ball.pos.y)),
+            8,
+        )
+        # Draw players
+        for p_id, player in self.gamestate.players.items():
+            color = player_colors.get(p_id, (200, 200, 200))
+            pygame.draw.circle(screen, color, (int(player.pos.x), int(player.pos.y)), 10)
 
     def run_game_loop(self) -> None:
         """Run the game loop on the main thread."""
+        print('[GameLogic] Initializing pygame...')
+        os.environ.setdefault('SDL_VIDEO_CENTERED', '1')  # Center window on screen
         pygame.init()
+        print('[GameLogic] Creating display...')
         screen = pygame.display.set_mode((800, 600))
         pygame.display.set_caption('Rocket Rally Client')
+        pygame.display.flip()
+        pygame.event.pump()
         clock = pygame.time.Clock()
+        print('[GameLogic] Game loop starting...')
 
         try:
             while not self.client.stop_event.is_set():

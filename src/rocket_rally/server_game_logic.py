@@ -10,6 +10,8 @@ from dataclasses import dataclass, field
 from enum import Enum, auto
 from typing import Protocol
 
+from rocket_rally.gamestate import FloatVec, Gamestate, Player, SimpleBall, gamestate_to_json
+
 
 class ServerProtocol(Protocol):
     """Protocol defining the interface ServerGameLogic expects from Server."""
@@ -64,6 +66,10 @@ class ServerGameLogic:
         self.server = server
         self.sessions: dict[int, GameSession] = {}
         self.client_to_session: dict[str, int] = {}
+        self.client_to_player: dict[str, str] = {}  # Maps client_id to player_id (p1, p2, etc.)
+        # Initialize ball at center of screen (800x600)
+        center_ball = SimpleBall(pos=FloatVec(400, 300), vel=FloatVec(0, 0))
+        self.gamestate = Gamestate({}, center_ball, 0)
         self.next_session_id = 0
 
     def _get_or_create_waiting_session(self) -> GameSession:
@@ -86,8 +92,23 @@ class ServerGameLogic:
         session = self._get_or_create_waiting_session()
         session.add_player(client_id)
         self.client_to_session[client_id] = session.session_id
+
+        # Assign player ID (p1, p2, p3, p4)
+        player_id = f'p{len(session.players)}'
+        self.client_to_player[client_id] = player_id
+
+        # Add player to gamestate with starting position
+        start_positions = [(200, 150), (600, 150), (200, 450), (600, 450)]
+        idx = len(session.players) - 1
+        start_pos = start_positions[idx]
+        self.gamestate.players[player_id] = Player(
+            id=player_id,
+            pos=FloatVec(float(start_pos[0]), float(start_pos[1])),
+            vel=FloatVec(0, 0),
+        )
+
         print(
-            f'Player {client_id} joined session {session.session_id} '
+            f'Player {client_id} ({player_id}) joined session {session.session_id} '
             f'({len(session.players)}/{PLAYERS_PER_GAME})'
         )
 
@@ -108,6 +129,11 @@ class ServerGameLogic:
 
     def _handle_leave(self, client_id: str) -> None:
         """Handle a player leaving."""
+        # Remove from gamestate
+        pid = self.client_to_player.pop(client_id, None)
+        if pid:
+            self.gamestate.players.pop(pid, None)
+
         session_id = self.client_to_session.pop(client_id, None)
         if session_id is None:
             return
@@ -156,14 +182,15 @@ class ServerGameLogic:
         if session is None or session.state != GameSessionState.PLAYING:
             return
 
-        if client_id not in session.players:
+        pid = self.client_to_player.get(client_id)
+        if pid is None or pid not in self.gamestate.players:
             return
 
-        # NOTE: here we should do this in a seperate function later
+        # Update gamestate player position
         if 'dx' in msg and isinstance(msg['dx'], (int, float)):
-            session.players[client_id][0] += int(msg['dx'] * 5)
+            self.gamestate.players[pid].pos.x += int(msg['dx'] * 5)
         if 'dy' in msg and isinstance(msg['dy'], (int, float)):
-            session.players[client_id][1] += int(msg['dy'] * 5)
+            self.gamestate.players[pid].pos.y += int(msg['dy'] * 5)
 
     def _broadcast_to_session(
         self, session: GameSession, msg: dict[str, object]
@@ -177,8 +204,9 @@ class ServerGameLogic:
         """Broadcast game state to all playing sessions."""
         for session in self.sessions.values():
             if session.state == GameSessionState.PLAYING:
-                state_msg: dict[str, object] = {'type': 'state', 'players': session.players}
-                self._broadcast_to_session(session, state_msg)
+                state_bytes = gamestate_to_json(self.gamestate).encode()
+                for client_id in session.players:
+                    self.server.send_to_client(client_id, state_bytes)
 
     def process_updates(self) -> None:
         """Process game updates."""
@@ -199,10 +227,10 @@ class ServerGameLogic:
         self._broadcast_game_states()
 
     async def run_logic_loop(self) -> None:
-        """Run the game logic loop."""
+        """Run the game logic loop at ~60 ticks per second."""
         try:
             while not self.server.stop_event.is_set():
                 self.process_updates()
-                await asyncio.sleep(0)  # server does not need to sleep, just give back control
+                await asyncio.sleep(1 / 60)  # ~60 ticks per second
         except asyncio.CancelledError:
             pass
