@@ -46,7 +46,7 @@ class Ball(GameObject):
         self.x_velocity *= self.friction
         self.y_velocity *= self.friction
 
-    def handle_wall_collision(self, width: int, height: int) -> None:
+    def handle_ball_wall_collision(self, width: int, height: int) -> None:
         """Bounce off the boundaries of a rectangular area.
 
         Args:
@@ -78,7 +78,7 @@ class Ball(GameObject):
         Args:
             car (Car): The car to check collision against.
         """
-        # 1. Find the closest point on the car to the ball
+        # Find closest point on the car to the ball
         closest_x = max(
             car.x - car.width / 2,
             min(self.x, car.x + car.width / 2),
@@ -88,31 +88,31 @@ class Ball(GameObject):
             min(self.y, car.y + car.height / 2),
         )
 
-        # 2. calculate distance from ball to closest point on car
+        # Calculate distance from ball to closest point on car
         x = self.x - closest_x
         y = self.y - closest_y
         distance_sq = x * x + y * y
 
-        # 3. CHeck for collision: If distance < radius → collision
+        # Check for collision: If distance < radius → collision
         if distance_sq < self.radius * self.radius:
             distance = max(distance_sq**0.5, 0.0001)
 
-            # 4. Normalized collision vector
+            # Normalize collision vector
             nx = x / distance
             ny = y / distance
 
-            # 5. Push ball out of collision
+            # Push ball out of collision
             overlap = self.radius - distance
             self.x += nx * overlap
             self.y += ny * overlap
 
-            # 6. Bounce / velocity reflection based on car speed
+            # Add velocity reflection based on car speed
             force_scale = 1.0
             self.apply_force(
                 nx * abs(car.x_velocity) * force_scale, ny * abs(car.y_velocity) * force_scale
             )
 
-            # 7. add bounce
+            # Add bounce
             self.x_velocity *= 0.9
             self.y_velocity *= 0.9
 
@@ -131,39 +131,98 @@ class Car(GameObject):
         self.apply_force(dx * self.speed, dy * self.speed)
 
     def update(self) -> None:
-        """Adds friction to velocity."""
+        """Updates position and adds friction to velocity."""
         super().update()
         # apply friction (keeps car from drifting forever)
         self.x_velocity *= self.friction
         self.y_velocity *= self.friction
 
-    def check_wall_collision(self, game_width: int, game_height: int) -> None:
+    def handle_car_wall_collision(self, game_width: int, game_height: int) -> None:
         """Check if car collides with rectangle boundaries and then stop.
 
         Args:
             game_width (int): Width of the game field.
             game_height (int): Height of the game field.
         """
-        # left wall
+        # Left wall
         limit_left = self.width / 2
         if self.x < limit_left:
             self.x = limit_left
             self.x_velocity *= -0.6
 
-        # right wall
+        # Right wall
         limit_right = game_width - self.width / 2
         if self.x > limit_right:
             self.x = limit_right
             self.x_velocity *= -0.6
 
-        # top wall
+        # Top wall
         limit_top = self.height / 2
         if self.y < limit_top:
             self.y = limit_top
             self.y_velocity *= -0.6
 
-        # bottom wall
+        # Bottom wall
         limit_bottom = game_height - self.height / 2
         if self.y > limit_bottom:
             self.y = limit_bottom
             self.y_velocity *= -0.6
+
+    # Used LLM assistance for implementation
+    def handle_car_car_collision(self, other: Car) -> None:
+        """Handles collisions between two cars."""
+        # Half car sizes
+        half_w1, half_h1 = self.width / 2, self.height / 2
+        half_w2, half_h2 = other.width / 2, other.height / 2
+
+        # Distance between centers
+        dx = other.x - self.x
+        dy = other.y - self.y
+
+        # Calculate overlaps
+        overlap_x = half_w1 + half_w2 - abs(dx)
+        overlap_y = half_h1 + half_h2 - abs(dy)
+
+        # No collision
+        if overlap_x <= 0 or overlap_y <= 0:
+            return
+
+        # Choose axis with the least overlap (smallest push)
+        if overlap_x < overlap_y:
+            # Resolve horizontally
+            if dx > 0:
+                push = overlap_x / 2
+                self.x -= push
+                other.x += push
+            else:
+                push = overlap_x / 2
+                self.x += push
+                other.x -= push
+
+            # Add velocity reaction
+            self.x_velocity *= -0.3
+            other.x_velocity *= -0.3
+
+        else:
+            # Resolve vertically
+            if dy > 0:
+                push = overlap_y / 2
+                self.y -= push
+                other.y += push
+            else:
+                push = overlap_y / 2
+                self.y += push
+                other.y -= push
+
+            # Add velocity reaction
+            self.y_velocity *= -0.3
+            other.y_velocity *= -0.3
+
+
+# Call function to handle all car collissions
+def handle_all_car_collisions(cars: list[Car]) -> None:
+    """Check every pair of cars for collisions and resolve them."""
+    n = len(cars)
+    for i in range(n):
+        for j in range(i + 1, n):
+            cars[i].handle_car_car_collision(cars[j])
