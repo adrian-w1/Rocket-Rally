@@ -3,6 +3,8 @@ HEIGHT = 800
 
 # Colors
 BG_COLOR = (255, 255, 255)
+RED = (255, 0, 0)
+GREEN = (0, 255, 0)
 BLACK = (0, 0, 0)
 BUTTON_COLOR = (80, 180, 240)
 BUTTON_HOVER = (100, 200, 255)

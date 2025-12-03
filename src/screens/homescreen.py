@@ -24,6 +24,7 @@ class HomeScreen(Screen):
         ]
 
         self.buttons = []
+
         box_width = 600
         box_height = 400
         self.box_rect = pygame.Rect(
