@@ -3,7 +3,7 @@ import sys
 import constants
 from homescreen import HomeScreen
 from hostscreen import HostScreen
-
+from joinscreen import JoinScreen
 
 class App:
     def __init__(self):
@@ -16,6 +16,7 @@ class App:
         self.screens = {
             "home": HomeScreen(self),
             "host": HostScreen(self),
+            "join": JoinScreen(self),
         }
         self.current = self.screens["home"]
 

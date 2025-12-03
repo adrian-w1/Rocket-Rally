@@ -18,7 +18,7 @@ class HomeScreen(Screen):
 
         self.options = [
             ("Host a game", lambda: app.go_to("host")),
-            ("Join game", lambda: print("Join selected (placeholder)")),
+            ("Join game", lambda: app.go_to("join")),
             ("Settings", lambda: print("Settings selected (placeholder)")),
             ("Quit", self.quit_game),
         ]
@@ -55,7 +55,7 @@ class HomeScreen(Screen):
         # outer box
         pygame.draw.rect(surface, BLACK, self.box_rect, 2)
 
-        title_surf = self.title_font.render("MENU", True, BLACK)
+        title_surf = self.title_font.render("MENU", True, BLACK, )
         title_rect = title_surf.get_rect(center=(self.box_rect.centerx, self.box_rect.y + 60))
         surface.blit(title_surf, title_rect)
 
