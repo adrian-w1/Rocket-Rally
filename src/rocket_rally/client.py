@@ -65,7 +65,8 @@ class GameClient:
         - User closing the pygame window (QUIT event)
         - Network error/disconnection (from asyncio thread)
         """
-        game = GameLogic(self)
+        # we are passing the client into the GameLogic to enable the stop event
+        game = GameLogic(client=self)
         game.run_game_loop()
 
     async def network_receiver(self, reader: asyncio.StreamReader) -> None:
@@ -166,6 +167,7 @@ class GameClient:
         Step 5: Call thread.join() to wait for the asyncio thread to finish cleanly.
         """
         # Step 2: Start asyncio networking in a secondary thread
+        # See: https://stackoverflow.com/questions/2905965/creating-threads-in-python
         # The deamon thread will (force) exit when the main thread (pygame) exits
         # See: https://docs.python.org/3/library/threading.html#threading.Thread.daemon
         network_thread = threading.Thread(target=self._run_asyncio_thread, daemon=True)
