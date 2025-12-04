@@ -20,7 +20,7 @@ class GameLogic:
 
     def __init__(self, client: GameClient) -> None:
         """Initialize the game logic."""
-        self.client = client # this is important for the stop event
+        self.client = client  # this is important for the stop event
         self.gamestate = Gamestate({}, SimpleBall(), 0)
 
     def process_logic(self) -> None:
