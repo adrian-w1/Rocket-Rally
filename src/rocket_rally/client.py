@@ -50,6 +50,10 @@ class GameClient:
         # For typing purposes defined here, usually do not use this directly
         # Stattdessen wie unten: self.asyncio_loop = asyncio.new_event_loop()
         self.asyncio_loop: AbstractEventLoop | None = None
+        # Asyncio events for interrupt-based signaling (set via call_soon_threadsafe)
+        # See: https://stackoverflow.com/questions/66817841/difference-between-asyncio-call-soon-and-call-soon-threadsafe-why-is-call-soon
+        self._async_connect_event: asyncio.Event | None = None
+        self._async_disconnect_event: asyncio.Event | None = None
 
     def put_to_send_queue(self, data: dict[str, object]) -> None:
         """Put data to the send queue."""
@@ -75,20 +79,26 @@ class GameClient:
             while not self.stop_event.is_set():
                 try:
                     # Use wait_for with timeout to periodically check stop_event
-                    data = await asyncio.wait_for(reader.readline(), timeout=0.1)
+                    data = await asyncio.wait_for(reader.readline(), timeout=0.5)
                 except TimeoutError:
                     continue
                 if not data:
+                    # Server closed connection
+                    self.receive_queue.put_nowait({'type': 'disconnected'})
+                    if self._async_disconnect_event:
+                        self._async_disconnect_event.set()
                     break
                 try:
                     msg = json.loads(data.decode())
                     self.receive_queue.put_nowait(msg)  # put_nowait is non-blocking
                 except json.JSONDecodeError:
                     pass
-        except (asyncio.CancelledError, ConnectionResetError):
-            pass
-        finally:
-            self.stop_event.set()
+        except asyncio.CancelledError:
+            pass  # Normal cancellation during shutdown
+        except ConnectionResetError:
+            self.receive_queue.put_nowait({'type': 'disconnected'})
+            if self._async_disconnect_event:
+                self._async_disconnect_event.set()
 
     async def network_sender(self, writer: asyncio.StreamWriter) -> None:
         """Whenever the send queue is not empty, send the message."""
@@ -105,29 +115,77 @@ class GameClient:
             pass
 
     async def run_network(self) -> None:
-        """Run the networking tasks (runs in secondary thread)."""
-        try:
-            reader, writer = await asyncio.open_connection(self.server_ip, self.port)
-        except ConnectionRefusedError:
-            print('Could not connect to server.')
-            self.stop_event.set()
-            return
+        """Run the networking tasks (runs in secondary thread).
 
-        # Network tasks
-        sender_task = asyncio.create_task(self.network_sender(writer))
-        receiver_task = asyncio.create_task(self.network_receiver(reader))
+        This now waits for connect_event before attempting connection.
+        Supports reconnection: after disconnect, waits for next connect_event.
+        """
+        # Create asyncio events for this event loop
+        self._async_connect_event = asyncio.Event()
+        self._async_disconnect_event = asyncio.Event()
 
-        # Wait for stop_event to be set (by game loop or network error)
-        await asyncio.to_thread(self.stop_event.wait)
+        while not self.stop_event.is_set():
+            # Wait for connect signal (interrupt-based, no polling)
+            await self._async_connect_event.wait()
 
-        # Cleanup
-        writer.close()
-        sender_task.cancel()
-        receiver_task.cancel()
-        await asyncio.gather(sender_task, receiver_task, return_exceptions=True)
-        with contextlib.suppress(Exception):
-            await writer.wait_closed()
-        print('Network shutdown gracefully.')
+            if self.stop_event.is_set():
+                break
+
+            # Clear events for this connection attempt
+            self._async_connect_event.clear()
+            self._async_disconnect_event.clear()
+
+            # Attempt connection
+            try:
+                reader, writer = await asyncio.open_connection(self.server_ip, self.port)
+            except (ConnectionRefusedError, OSError):
+                print('Could not connect to server.')
+                # Send disconnected message to game logic
+                self.receive_queue.put_nowait({'type': 'disconnected'})
+                continue
+
+            # Network tasks
+            sender_task = asyncio.create_task(self.network_sender(writer))
+            receiver_task = asyncio.create_task(self.network_receiver(reader))
+
+            # Send join message to server to request joining a session
+            self.put_to_send_queue({'type': 'join'})
+
+            # Wait for disconnect_event or stop_event (interrupt-based)
+            await self._async_disconnect_event.wait()
+
+            # Cleanup this connection
+            writer.close()
+            sender_task.cancel()
+            receiver_task.cancel()
+            await asyncio.gather(sender_task, receiver_task, return_exceptions=True)
+            with contextlib.suppress(Exception):
+                await writer.wait_closed()
+
+            # Clear queues for fresh state
+            while not self.receive_queue.empty():
+                try:
+                    self.receive_queue.get_nowait()
+                except queue.Empty:
+                    break
+            while not self.send_queue.empty():
+                try:
+                    self.send_queue.get_nowait()
+                except queue.Empty:
+                    break
+
+            if not self.stop_event.is_set():
+                print('Disconnected from server.')
+
+    def signal_connect(self) -> None:
+        """Signal the network thread to connect. Thread-safe."""
+        if self.asyncio_loop and self._async_connect_event:
+            self.asyncio_loop.call_soon_threadsafe(self._async_connect_event.set)
+
+    def signal_disconnect(self) -> None:
+        """Signal the network thread to disconnect. Thread-safe."""
+        if self.asyncio_loop and self._async_disconnect_event:
+            self.asyncio_loop.call_soon_threadsafe(self._async_disconnect_event.set)
 
     def _run_asyncio_thread(self) -> None:
         """Entry point for the asyncio thread.
@@ -180,6 +238,8 @@ class GameClient:
         finally:
             # Step 4: Signal asyncio thread to stop if it hasn't already
             self.stop_event.set()
+            self.signal_connect()  # Unblock if waiting for connect
+            self.signal_disconnect()  # Unblock if waiting for disconnect
 
         # Step 5: Wait for asyncio thread to finish cleanly
         network_thread.join(timeout=2.0)

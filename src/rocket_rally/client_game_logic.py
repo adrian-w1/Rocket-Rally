@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import queue
+from enum import Enum, auto
 from typing import TYPE_CHECKING, cast
 
 import pygame
@@ -15,6 +16,15 @@ if TYPE_CHECKING:
     from .client import GameClient
 
 
+class ClientState(Enum):
+    """Client state machine states."""
+
+    MENU = auto()
+    CONNECTING = auto()
+    WAITING_FOR_PLAYERS = auto()
+    PLAYING = auto()
+
+
 class GameLogic:
     """Game Logic class handling the game loop, input, and drawing."""
 
@@ -22,29 +32,90 @@ class GameLogic:
         """Initialize the game logic."""
         self.client = client  # this is important for the stop event
         self.gamestate = Gamestate({}, SimpleBall(), 0)
+        self.state = ClientState.MENU
+        self.player_count = 0  # Number of players in lobby
 
-    def process_logic(self) -> None:
-        """Process game logic updates. For now this is only processing the state messages."""
+    def process_messages(self) -> None:
+        """Process all pending messages from the server."""
         try:
-            # we apply all (new) messages in the queue to the game state
             while True:
-                # returns an item if one is immediately available, else raises QueueEmpty
                 msg = self.client.receive_queue.get_nowait()
-                if msg.get('type') == 'state' and isinstance(msg.get('players'), dict):
-                    msg_no_type = {k: v for k, v in msg.items() if k != 'type'}
-                    gamestate_dict = cast('GamestateDict', msg_no_type)
-                    self.gamestate = gamestate_from_dict(gamestate_dict)
+                self._handle_message(msg)
         except queue.Empty:
             pass
 
+    def _handle_message(self, msg: dict[str, object]) -> None:
+        """Handle a single message based on current state."""
+        msg_type = msg.get('type')
+        if msg_type == 'disconnected':
+            self._reset_to_menu()
+            return
+
+        if self.state == ClientState.CONNECTING:
+            self._handle_connecting_state(msg_type, msg)
+        elif self.state == ClientState.WAITING_FOR_PLAYERS:
+            self._handle_waiting_state(msg_type, msg)
+        elif self.state == ClientState.PLAYING:
+            self._handle_playing_state(msg_type, msg)
+
+    def _reset_to_menu(self) -> None:
+        """Reset client state to menu."""
+        self.state = ClientState.MENU
+        self.player_count = 0
+        self.gamestate = Gamestate({}, SimpleBall(), 0)
+
+    def _handle_connecting_state(self, msg_type: object, msg: dict[str, object]) -> None:
+        """Handle messages in CONNECTING state."""
+        if msg_type == 'waiting':
+            self.state = ClientState.WAITING_FOR_PLAYERS
+            player_count = msg.get('player_count')
+            self.player_count = int(player_count) if isinstance(player_count, (int, float)) else 0
+        elif msg_type == 'game_start':
+            # 4th player joins and game starts immediately
+            self.state = ClientState.PLAYING
+
+    def _handle_waiting_state(self, msg_type: object, msg: dict[str, object]) -> None:
+        """Handle messages in WAITING_FOR_PLAYERS state."""
+        if msg_type == 'waiting':
+            player_count = msg.get('player_count')
+            self.player_count = int(player_count) if isinstance(player_count, (int, float)) else 0
+        elif msg_type == 'game_start':
+            self.state = ClientState.PLAYING
+        elif msg_type == 'game_over':
+            self._reset_to_menu()
+            self.client.signal_disconnect()
+
+    def _handle_playing_state(self, msg_type: object, msg: dict[str, object]) -> None:
+        """Handle messages in PLAYING state."""
+        if msg_type == 'state' and isinstance(msg.get('players'), dict):
+            msg_no_type = {k: v for k, v in msg.items() if k != 'type'}
+            gamestate_dict = cast('GamestateDict', msg_no_type)
+            self.gamestate = gamestate_from_dict(gamestate_dict)
+        elif msg_type == 'game_over':
+            self._reset_to_menu()
+            self.client.signal_disconnect()
+
     def process_input(self) -> None:
-        """Process input events."""
-        dx, dy = 0, 0
+        """Process input events based on current state."""
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 self.client.stop_event.set()
+                return
 
-        # this collects all keys that were pressed between last frame and this frame
+            if (event.type == pygame.KEYDOWN
+                    and self.state == ClientState.MENU
+                    and event.key == pygame.K_RETURN):
+                # Start connecting
+                self.state = ClientState.CONNECTING
+                self.client.signal_connect()
+
+        # Only process movement input during PLAYING state
+        if self.state == ClientState.PLAYING:
+            self._process_movement_input()
+
+    def _process_movement_input(self) -> None:
+        """Process movement input during gameplay."""
+        dx, dy = 0, 0
         keys = pygame.key.get_pressed()
         if keys[pygame.K_LEFT]:
             dx = -1
@@ -55,11 +126,50 @@ class GameLogic:
         if keys[pygame.K_DOWN]:
             dy = 1
 
-        # construct message with deltas if there are changes and put it in the send queue
         if dx != 0 or dy != 0:
-            self.client.put_to_send_queue({'dx': dx, 'dy': dy})
+            self.client.put_to_send_queue({'type': 'input', 'dx': dx, 'dy': dy})
 
     def draw(self, screen: pygame.Surface) -> None:
+        """Draw based on current state."""
+        screen.fill((0, 0, 0))
+
+        if self.state == ClientState.MENU:
+            self._draw_menu(screen)
+        elif self.state == ClientState.CONNECTING:
+            self._draw_connecting(screen)
+        elif self.state == ClientState.WAITING_FOR_PLAYERS:
+            self._draw_waiting(screen)
+        elif self.state == ClientState.PLAYING:
+            self._draw_game(screen)
+
+        pygame.display.flip()
+
+    def _draw_menu(self, screen: pygame.Surface) -> None:
+        """Draw the menu screen."""
+        font_large = pygame.font.Font(None, 74)
+        font_small = pygame.font.Font(None, 36)
+
+        title = font_large.render('Rocket Rally', True, (255, 255, 255))  # noqa: FBT003
+        prompt = font_small.render('Press ENTER to Play', True, (200, 200, 200))  # noqa: FBT003
+
+        screen.blit(title, (400 - title.get_width() // 2, 200))
+        screen.blit(prompt, (400 - prompt.get_width() // 2, 350))
+
+    def _draw_connecting(self, screen: pygame.Surface) -> None:
+        """Draw the connecting screen."""
+        font = pygame.font.Font(None, 48)
+        text = font.render('Connecting...', True, (255, 255, 255))  # noqa: FBT003
+        screen.blit(text, (400 - text.get_width() // 2, 280))
+
+    def _draw_waiting(self, screen: pygame.Surface) -> None:
+        """Draw the waiting for players screen."""
+        font = pygame.font.Font(None, 48)
+        text = font.render(
+            f'Waiting for players... ({self.player_count}/4)', True, (255, 255, 255)  # noqa: FBT003
+        )
+        screen.blit(text, (400 - text.get_width() // 2, 280))
+
+    def _draw_game(self, screen: pygame.Surface) -> None:
         """Draw the game state."""
         player_colors = {
             'p1': (0, 255, 0),
@@ -67,11 +177,9 @@ class GameLogic:
             'p3': (0, 0, 255),
             'p4': (255, 255, 0),
         }
-        screen.fill((0, 0, 0))
         for p_id, player in self.gamestate.players.items():
             color = player_colors.get(p_id, (200, 200, 200))
             pygame.draw.circle(screen, color, (int(player.pos.x), int(player.pos.y)), 10)
-        pygame.display.flip()
 
     def run_game_loop(self) -> None:
         """Run the game loop on the main thread."""
@@ -82,18 +190,14 @@ class GameLogic:
 
         try:
             while not self.client.stop_event.is_set():
-                # NOTE: we could put all the tasks inside here into the different files
-                # NOTE: we can also put the main game state machine in here.
-                self.process_logic()
+                # Process messages and input
+                self.process_messages()
                 self.process_input()
 
-                # Draw
+                # Draw current state
                 self.draw(screen)
 
                 # Maintain 60 FPS
-                # It does not yield control to the asyncio loop because they are in separate threads
-                # Asyncio loop (Main Thread) runs independently of the game loop thread
-                # So, the network tasks run in parallel with the game loop thread (OS handled)
                 clock.tick(60)
         finally:
             pygame.quit()
