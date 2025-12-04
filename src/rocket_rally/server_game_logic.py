@@ -58,10 +58,19 @@ class ServerGameLogic:
         self.server.send_queue.put_nowait(state_msg.encode())
 
     async def run_logic_loop(self) -> None:
-        """Run the game logic loop."""
+        """Run the game logic loop at a fixed tick rate.
+
+        The server runs at 60 ticks per second to match client frame rate.
+        Previously there was no rate limiting, the loop ran thousands of times per second,
+        flooding the network and causing lag with multiple clients.
+        Flo had issues and Daniel did not (probably because Flo uses WSL and has less CPU available
+        which is why it showed up first for him).
+        """
+        tick_rate = 60  # ticks per second (match client FPS)
+        tick_interval = 1.0 / tick_rate
         try:
             while not self.server.stop_event.is_set():
                 self.process_updates()
-                await asyncio.sleep(0)  # server does not need to sleep, just give back control
+                await asyncio.sleep(tick_interval)  # ~16.67ms per tick at 60 TPS
         except asyncio.CancelledError:
             pass
