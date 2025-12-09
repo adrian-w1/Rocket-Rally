@@ -57,6 +57,7 @@ class GameClient:
 
     def put_to_send_queue(self, data: dict[str, object]) -> None:
         """Put data to the send queue."""
+        # we always add a newline to the message as this signals the end
         msg_json = json.dumps(data) + '\n'
         self.send_queue.put_nowait(msg_json.encode())
 
@@ -79,6 +80,7 @@ class GameClient:
             while not self.stop_event.is_set():
                 try:
                     # Use wait_for with timeout to periodically check stop_event
+                    # this was suggested by AI
                     data = await asyncio.wait_for(reader.readline(), timeout=0.5)
                 except TimeoutError:
                     continue
@@ -159,6 +161,7 @@ class GameClient:
             sender_task.cancel()
             receiver_task.cancel()
             await asyncio.gather(sender_task, receiver_task, return_exceptions=True)
+            # suggested by AI
             with contextlib.suppress(Exception):
                 await writer.wait_closed()
 
@@ -179,11 +182,13 @@ class GameClient:
 
     def signal_connect(self) -> None:
         """Signal the network thread to connect. Thread-safe."""
+        # this was suggested by AI
         if self.asyncio_loop and self._async_connect_event:
             self.asyncio_loop.call_soon_threadsafe(self._async_connect_event.set)
 
     def signal_disconnect(self) -> None:
         """Signal the network thread to disconnect. Thread-safe."""
+        # this was suggested by AI
         if self.asyncio_loop and self._async_disconnect_event:
             self.asyncio_loop.call_soon_threadsafe(self._async_disconnect_event.set)
 
@@ -248,6 +253,7 @@ class GameClient:
 
 def run() -> None:
     """Entry point for the client."""
+    # to wrap within Contextlib suppress was suggested by AI
     with contextlib.suppress(KeyboardInterrupt):
         client = GameClient(SERVER_IP, PORT)
         client.run()

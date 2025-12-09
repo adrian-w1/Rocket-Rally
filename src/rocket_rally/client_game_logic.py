@@ -17,8 +17,12 @@ if TYPE_CHECKING:
 
 
 class ClientState(Enum):
-    """Client state machine states."""
+    """Client state machine states.
 
+    According to FSM in Issue #22.
+    """
+    # Using auto as the value does not matter for us
+    # See https://docs.python.org/3/howto/enum.html
     MENU = auto()
     CONNECTING = auto()
     WAITING_FOR_PLAYERS = auto()
@@ -33,7 +37,7 @@ class GameLogic:
         self.client = client  # this is important for the stop event
         self.gamestate = Gamestate({}, SimpleBall(), 0)
         self.state = ClientState.MENU
-        self.player_count = 0  # Number of players in lobby
+        self.player_count = 0  # Current number of players in lobby, initialized to 0
 
     def process_messages(self) -> None:
         """Process all pending messages from the server."""
@@ -47,10 +51,13 @@ class GameLogic:
     def _handle_message(self, msg: dict[str, object]) -> None:
         """Handle a single message based on current state."""
         msg_type = msg.get('type')
+        # if one player disconnects, we will reset EVERYONE to the menu
+        # NOTE: we can change this later to only reset the disconnected player
+        # NOTE: this is only for the MVP
         if msg_type == 'disconnected':
             self._reset_to_menu()
             return
-
+        # Otherwise do different things depending on state
         if self.state == ClientState.CONNECTING:
             self._handle_connecting_state(msg_type, msg)
         elif self.state == ClientState.WAITING_FOR_PLAYERS:
@@ -62,6 +69,7 @@ class GameLogic:
         """Reset client state to menu."""
         self.state = ClientState.MENU
         self.player_count = 0
+        # NOTE: it is important that we reset this here, we have seen otherwise weird behavior
         self.gamestate = Gamestate({}, SimpleBall(), 0)
 
     def _handle_connecting_state(self, msg_type: object, msg: dict[str, object]) -> None:
@@ -77,6 +85,8 @@ class GameLogic:
     def _handle_waiting_state(self, msg_type: object, msg: dict[str, object]) -> None:
         """Handle messages in WAITING_FOR_PLAYERS state."""
         if msg_type == 'waiting':
+            # additionally, we receive the player count with the waiting message
+            # AI suggested this for better UX and we liked the idea
             player_count = msg.get('player_count')
             self.player_count = int(player_count) if isinstance(player_count, (int, float)) else 0
         elif msg_type == 'game_start':
@@ -88,9 +98,9 @@ class GameLogic:
     def _handle_playing_state(self, msg_type: object, msg: dict[str, object]) -> None:
         """Handle messages in PLAYING state."""
         if msg_type == 'state' and isinstance(msg.get('players'), dict):
+            # AI suggested the following lines as the smartest way to do it with the cast function
             msg_no_type = {k: v for k, v in msg.items() if k != 'type'}
-            gamestate_dict = cast('GamestateDict', msg_no_type)
-            self.gamestate = gamestate_from_dict(gamestate_dict)
+            self.gamestate = gamestate_from_dict(cast('GamestateDict', msg_no_type))
         elif msg_type == 'game_over':
             self._reset_to_menu()
             self.client.signal_disconnect()
@@ -98,10 +108,12 @@ class GameLogic:
     def process_input(self) -> None:
         """Process input events based on current state."""
         for event in pygame.event.get():
+            # First check the exit always
             if event.type == pygame.QUIT:
                 self.client.stop_event.set()
                 return
-
+            # Then check for player to press 'Enter' during menu
+            # NOTE: @doruk & @adrian we can later add some menu options here and add states in FSM
             if (event.type == pygame.KEYDOWN
                     and self.state == ClientState.MENU
                     and event.key == pygame.K_RETURN):
@@ -115,6 +127,7 @@ class GameLogic:
 
     def _process_movement_input(self) -> None:
         """Process movement input during gameplay."""
+        # NOTE: @adrian & @daniel, hier könnt ihr das später überarbeiten
         dx, dy = 0, 0
         keys = pygame.key.get_pressed()
         if keys[pygame.K_LEFT]:
@@ -146,6 +159,8 @@ class GameLogic:
 
     def _draw_menu(self, screen: pygame.Surface) -> None:
         """Draw the menu screen."""
+        # THIS WAS DONE BY AI (for now)
+        # NOTE: @doruk & adrian pls improve the design and add some options perhaps
         font_large = pygame.font.Font(None, 74)
         font_small = pygame.font.Font(None, 36)
 
@@ -157,12 +172,16 @@ class GameLogic:
 
     def _draw_connecting(self, screen: pygame.Surface) -> None:
         """Draw the connecting screen."""
+         # THIS WAS DONE BY AI (for now)
+        # NOTE: @doruk & adrian pls improve the design and add some options perhaps
         font = pygame.font.Font(None, 48)
         text = font.render('Connecting...', True, (255, 255, 255))  # noqa: FBT003
         screen.blit(text, (400 - text.get_width() // 2, 280))
 
     def _draw_waiting(self, screen: pygame.Surface) -> None:
         """Draw the waiting for players screen."""
+        # THIS WAS DONE BY AI (for now)
+        # NOTE: @doruk & adrian pls improve the design and add some options perhaps
         font = pygame.font.Font(None, 48)
         text = font.render(
             f'Waiting for players... ({self.player_count}/4)', True, (255, 255, 255)  # noqa: FBT003

@@ -24,8 +24,10 @@ STARTING_POSITIONS = [
 
 
 class SessionState(Enum):
-    """Session state machine states."""
+    """Session state machine states.
 
+    NOTE: this is only for the single Game Session and not the server state machine.
+    """
     WAITING_FOR_PLAYERS = auto()
     PLAYING = auto()
     GAME_OVER = auto()
@@ -38,14 +40,14 @@ class GameSession:
         """Initialize a game session."""
         self.session_id = session_id
         self.state = SessionState.WAITING_FOR_PLAYERS
-        self.client_ids: list[str] = []  # Ordered list of client IDs
+        self.client_ids: list[str] = []  # Ordered list of client IDs (their ips/ports)
         self.client_to_player: dict[str, str] = {}  # client_id -> player_id (p1, p2, etc.)
         self.gamestate = Gamestate({}, SimpleBall(), 0)
 
     def add_player(self, client_id: str) -> str:
         """Add a player to the session. Returns the player ID."""
-        player_index = len(self.client_ids)
-        player_id = f'p{player_index + 1}'
+        player_index = len(self.client_ids) # we are always at the index that gets added next
+        player_id = f'p{player_index + 1}' # like 'p1', 'p2', 'p3', 'p4'
 
         self.client_ids.append(client_id)
         self.client_to_player[client_id] = player_id
@@ -87,7 +89,7 @@ class ServerGameLogic:
         self.server = server
         self.sessions: dict[int, GameSession] = {}  # session_id -> session
         self.client_to_session: dict[str, int] = {}  # client_id -> session_id
-        self.next_session_id = 1
+        self.next_session_id = 1 # we start at 1
 
     def _find_or_create_waiting_session(self) -> GameSession:
         """Find an existing waiting session or create a new one."""
@@ -96,27 +98,30 @@ class ServerGameLogic:
             if session.state == SessionState.WAITING_FOR_PLAYERS and not session.is_full():
                 return session
 
-        # Create new session
+        # Otherwise, create new session
         session = GameSession(self.next_session_id)
         self.sessions[self.next_session_id] = session
-        self.next_session_id += 1
+        self.next_session_id += 1 # important fix: increment after each session.
         return session
 
     def _send_to_session(self, session: GameSession, msg: dict[str, object]) -> None:
         """Send a message to all clients in a session."""
+        # As defined in Issue #22, we mark the end of the message with a newline
         msg_bytes = (json.dumps(msg) + '\n').encode()
         self.server.send_queue.put_nowait((list(session.client_ids), msg_bytes))
 
     def _send_to_client(self, client_id: str, msg: dict[str, object]) -> None:
         """Send a message to a specific client."""
+        # As defined in Issue #22, we mark the end of the message with a newline
         msg_bytes = (json.dumps(msg) + '\n').encode()
         self.server.send_queue.put_nowait(([client_id], msg_bytes))
 
     def _handle_join(self, client_id: str) -> None:
         """Handle a client joining."""
+        # just for debugging
         print(f'Processing join for {client_id}')
 
-        # Find or create a session
+        # Find or create a session and store reference to it
         session = self._find_or_create_waiting_session()
         session.add_player(client_id)
         self.client_to_session[client_id] = session.session_id
@@ -131,19 +136,21 @@ class ServerGameLogic:
             self._send_to_session(session, {'type': 'game_start'})
             print(f'Session {session.session_id} started!')
         else:
-            # Send waiting status to all players in session
+            # Send waiting status to all players in session and add player count to it
             self._send_to_session(session, {
                 'type': 'waiting',
                 'player_count': session.player_count()
             })
 
     def _handle_leave(self, client_id: str) -> None:
-        """Handle a client leaving."""
+        """Handle a client leaving during the playing state and waiting state."""
+        # https://www.w3schools.com/python/gloss_python_remove_dictionary_items.asp
+        # used several times throughout the code
         session_id = self.client_to_session.pop(client_id, None)
         if session_id is None:
             return
 
-        session = self.sessions.get(session_id)
+        session = self.sessions[session_id]
         if session is None:
             return
 
@@ -185,26 +192,34 @@ class ServerGameLogic:
 
     def _handle_input(self, client_id: str, msg: dict[str, object]) -> None:
         """Handle player input."""
-        session_id = self.client_to_session.get(client_id)
+        # The following three checks were suggested by ChatGPT
+        # first check if the client is in a session
+        session_id = self.client_to_session[client_id]
         if session_id is None:
             return
-
-        session = self.sessions.get(session_id)
+        # Then check if the session is in the playing state
+        session = self.sessions[session_id]
         if session is None or session.state != SessionState.PLAYING:
             return
-
-        player_id = session.client_to_player.get(client_id)
+        # Double check that the player_id exsists and is contained in gamestate
+        player_id = session.client_to_player[client_id]
         if player_id is None or player_id not in session.gamestate.players:
             return
 
         # Apply movement
+        # NOTE: @daniel and @adrian, pls improve this later
         if 'dx' in msg and isinstance(msg['dx'], (int, float)):
             session.gamestate.players[player_id].pos.x += int(msg['dx'] * 5)
         if 'dy' in msg and isinstance(msg['dy'], (int, float)):
             session.gamestate.players[player_id].pos.y += int(msg['dy'] * 5)
 
     def process_updates(self) -> None:
-        """Process game updates."""
+        """Process game updates.
+
+        This function is called at the end of each game loop iteration.
+        It gets and processes all incoming messages on the server that are in the receive queue
+        until it is empty. Then, it broadcasts the game state to all playing sessions.
+        """
         # Process all pending messages
         try:
             while True:
@@ -223,7 +238,10 @@ class ServerGameLogic:
         # Broadcast state to all playing sessions
         for session in self.sessions.values():
             if session.state == SessionState.PLAYING:
+                # using our helper function to convert the game state to a json string
                 state_msg = gamestate_to_json(session.gamestate)
+                # we can put one item as tuple in the send queue at once
+                # here for all clients get the same message at once
                 self.server.send_queue.put_nowait((list(session.client_ids), state_msg.encode()))
 
     async def run_logic_loop(self) -> None:
@@ -232,10 +250,11 @@ class ServerGameLogic:
         The server runs at 60 ticks per second to match client frame rate.
         """
         tick_rate = 60  # ticks per second (match client FPS)
-        tick_interval = 1.0 / tick_rate
+        tick_interval = 1.0 / tick_rate # important to make it float
         try:
             while not self.server.stop_event.is_set():
                 self.process_updates()
+                # Give control back to the event loop for broadcasting usw
                 await asyncio.sleep(tick_interval)  # ~16.67ms per tick at 60 TPS
         except asyncio.CancelledError:
             pass

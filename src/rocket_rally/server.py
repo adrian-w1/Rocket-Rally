@@ -73,10 +73,13 @@ class Server:
         """Send messages from send_queue to targeted clients."""
         try:
             while not self.stop_event.is_set():
+                # the items in the send queue are a tuple of (client_ids, message)
+                # See the last line in process_updates in ServerGameLogic
                 client_ids, msg = await self.send_queue.get()
 
+                # client_ids is a list (as everyone in same session gets the same message usually)
                 for client_id in client_ids:
-                    writer = self.client_id_to_writer.get(client_id)
+                    writer = self.client_id_to_writer[client_id]
                     if writer is None:
                         continue
                     try:
