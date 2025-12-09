@@ -166,6 +166,7 @@ class GameClient:
                 await writer.wait_closed()
 
             # Clear queues for fresh state
+            # inspired by: https://stackoverflow.com/questions/6517953/clear-all-items-from-the-queue
             while True:
                 try:
                     self.receive_queue.get_nowait()
