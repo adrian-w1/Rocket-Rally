@@ -21,6 +21,7 @@ class ClientState(Enum):
 
     According to FSM in Issue #22.
     """
+
     # Using auto as the value does not matter for us
     # See https://docs.python.org/3/howto/enum.html
     MENU = auto()
@@ -114,9 +115,11 @@ class GameLogic:
                 return
             # Then check for player to press 'Enter' during menu
             # NOTE: @doruk & @adrian we can later add some menu options here and add states in FSM
-            if (event.type == pygame.KEYDOWN
-                    and self.state == ClientState.MENU
-                    and event.key == pygame.K_RETURN):
+            if (
+                event.type == pygame.KEYDOWN
+                and self.state == ClientState.MENU
+                and event.key == pygame.K_RETURN
+            ):
                 # Start connecting
                 self.state = ClientState.CONNECTING
                 self.client.signal_connect()
@@ -172,7 +175,7 @@ class GameLogic:
 
     def _draw_connecting(self, screen: pygame.Surface) -> None:
         """Draw the connecting screen."""
-         # THIS WAS DONE BY AI (for now)
+        # THIS WAS DONE BY AI (for now)
         # NOTE: @doruk & adrian pls improve the design and add some options perhaps
         font = pygame.font.Font(None, 48)
         text = font.render('Connecting...', True, (255, 255, 255))  # noqa: FBT003
@@ -184,7 +187,9 @@ class GameLogic:
         # NOTE: @doruk & adrian pls improve the design and add some options perhaps
         font = pygame.font.Font(None, 48)
         text = font.render(
-            f'Waiting for players... ({self.player_count}/4)', True, (255, 255, 255)  # noqa: FBT003
+            f'Waiting for players... ({self.player_count}/4)',
+            True,  # noqa: FBT003
+            (255, 255, 255),
         )
         screen.blit(text, (400 - text.get_width() // 2, 280))
 

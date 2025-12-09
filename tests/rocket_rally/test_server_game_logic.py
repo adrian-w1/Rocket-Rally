@@ -96,9 +96,7 @@ class TestServerGameLogic:
         assert game_logic.client_to_session == {}
         assert game_logic.next_session_id == 1
 
-    def test_find_or_create_waiting_session_creates_new(
-        self, game_logic: ServerGameLogic
-    ) -> None:
+    def test_find_or_create_waiting_session_creates_new(self, game_logic: ServerGameLogic) -> None:
         """Test creating a new session when none exist."""
         session = game_logic._find_or_create_waiting_session()  # noqa: SLF001
 
@@ -168,9 +166,7 @@ class TestServerGameLogic:
         assert session.player_count() == 3
         assert session.state == SessionState.WAITING_FOR_PLAYERS
 
-    def test_handle_join_fourth_player_starts_game(
-        self, game_logic: ServerGameLogic
-    ) -> None:
+    def test_handle_join_fourth_player_starts_game(self, game_logic: ServerGameLogic) -> None:
         """Test game starts when 4th player joins."""
         # Add 3 players
         for i in range(3):
@@ -193,9 +189,7 @@ class TestServerGameLogic:
         assert msg['type'] == 'game_start'
         assert len(client_ids) == 4
 
-    def test_handle_join_assigns_correct_positions(
-        self, game_logic: ServerGameLogic
-    ) -> None:
+    def test_handle_join_assigns_correct_positions(self, game_logic: ServerGameLogic) -> None:
         """Test players are assigned correct starting positions."""
         # Add 4 players
         for i in range(4):
@@ -209,9 +203,7 @@ class TestServerGameLogic:
             player = session.gamestate.players[player_id]
             assert (player.pos.x, player.pos.y) == STARTING_POSITIONS[i]
 
-    def test_handle_leave_from_waiting_session(
-        self, game_logic: ServerGameLogic
-    ) -> None:
+    def test_handle_leave_from_waiting_session(self, game_logic: ServerGameLogic) -> None:
         """Test player leaving from a waiting session."""
         game_logic._handle_join('client1')  # noqa: SLF001
         game_logic._handle_join('client2')  # noqa: SLF001
@@ -235,9 +227,7 @@ class TestServerGameLogic:
         assert msg['type'] == 'waiting'
         assert msg['player_count'] == 1
 
-    def test_handle_leave_from_playing_session(
-        self, game_logic: ServerGameLogic
-    ) -> None:
+    def test_handle_leave_from_playing_session(self, game_logic: ServerGameLogic) -> None:
         """Test player leaving from a playing session ends the game."""
         # Start a game with 4 players
         for i in range(4):
@@ -261,9 +251,7 @@ class TestServerGameLogic:
         # Session should be removed
         assert 1 not in game_logic.sessions
 
-    def test_handle_leave_empty_session_removed(
-        self, game_logic: ServerGameLogic
-    ) -> None:
+    def test_handle_leave_empty_session_removed(self, game_logic: ServerGameLogic) -> None:
         """Test empty session is removed when last player leaves."""
         game_logic._handle_join('client1')  # noqa: SLF001
         assert 1 in game_logic.sessions
@@ -273,9 +261,7 @@ class TestServerGameLogic:
         # Session should be removed
         assert 1 not in game_logic.sessions
 
-    def test_handle_input_updates_player_position(
-        self, game_logic: ServerGameLogic
-    ) -> None:
+    def test_handle_input_updates_player_position(self, game_logic: ServerGameLogic) -> None:
         """Test player input updates their position in the game state."""
         # Start a game
         for i in range(4):
@@ -311,17 +297,13 @@ class TestServerGameLogic:
         assert game_logic.sessions[1].state == SessionState.PLAYING
         assert game_logic.sessions[2].state == SessionState.PLAYING
 
-    def test_process_updates_handles_messages(
-        self, game_logic: ServerGameLogic
-    ) -> None:
+    def test_process_updates_handles_messages(self, game_logic: ServerGameLogic) -> None:
         """Test process_updates handles different message types."""
         # Queue some messages
         game_logic.server.receive_queue = asyncio.Queue()
         game_logic.server.receive_queue.put_nowait(('client1', {'type': 'join'}))
         game_logic.server.receive_queue.put_nowait(('client2', {'type': 'join'}))
-        game_logic.server.receive_queue.put_nowait(
-            ('client1', {'type': 'input', 'dx': 5, 'dy': 0})
-        )
+        game_logic.server.receive_queue.put_nowait(('client1', {'type': 'input', 'dx': 5, 'dy': 0}))
 
         # Process updates
         game_logic.process_updates()

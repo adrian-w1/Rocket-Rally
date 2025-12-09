@@ -82,9 +82,7 @@ class TestClientStateMachine:
 
         assert game_logic.state == ClientState.PLAYING
 
-    def test_waiting_player_count_updates(
-        self, game_logic: GameLogic, mock_client: Mock
-    ) -> None:
+    def test_waiting_player_count_updates(self, game_logic: GameLogic, mock_client: Mock) -> None:
         """Test player count updates in WAITING state."""
         game_logic.state = ClientState.WAITING_FOR_PLAYERS
         game_logic.player_count = 1
@@ -98,9 +96,7 @@ class TestClientStateMachine:
         game_logic.process_messages()
         assert game_logic.player_count == 3
 
-    def test_waiting_to_playing_transition(
-        self, game_logic: GameLogic, mock_client: Mock
-    ) -> None:
+    def test_waiting_to_playing_transition(self, game_logic: GameLogic, mock_client: Mock) -> None:
         """Test transition from WAITING to PLAYING when game starts."""
         game_logic.state = ClientState.WAITING_FOR_PLAYERS
         game_logic.player_count = 3
@@ -111,9 +107,7 @@ class TestClientStateMachine:
 
         assert game_logic.state == ClientState.PLAYING
 
-    def test_game_over_in_waiting_state(
-        self, game_logic: GameLogic, mock_client: Mock
-    ) -> None:
+    def test_game_over_in_waiting_state(self, game_logic: GameLogic, mock_client: Mock) -> None:
         """Test game_over in WAITING state resets to menu and disconnects."""
         game_logic.state = ClientState.WAITING_FOR_PLAYERS
 
@@ -123,9 +117,7 @@ class TestClientStateMachine:
         assert game_logic.state == ClientState.MENU
         mock_client.signal_disconnect.assert_called_once()
 
-    def test_game_over_in_playing_state(
-        self, game_logic: GameLogic, mock_client: Mock
-    ) -> None:
+    def test_game_over_in_playing_state(self, game_logic: GameLogic, mock_client: Mock) -> None:
         """Test game_over in PLAYING state resets to menu and disconnects."""
         game_logic.state = ClientState.PLAYING
 
@@ -180,9 +172,7 @@ class TestClientStateMachine:
         # Gamestate should not be updated
         assert game_logic.gamestate.tick == initial_tick
 
-    def test_process_multiple_messages(
-        self, game_logic: GameLogic, mock_client: Mock
-    ) -> None:
+    def test_process_multiple_messages(self, game_logic: GameLogic, mock_client: Mock) -> None:
         """Test processing multiple messages in sequence."""
         game_logic.state = ClientState.CONNECTING
 
@@ -198,9 +188,7 @@ class TestClientStateMachine:
         assert game_logic.state == ClientState.PLAYING
         assert game_logic.player_count == 3
 
-    def test_invalid_player_count_type(
-        self, game_logic: GameLogic, mock_client: Mock
-    ) -> None:
+    def test_invalid_player_count_type(self, game_logic: GameLogic, mock_client: Mock) -> None:
         """Test handling of invalid player_count type."""
         game_logic.state = ClientState.CONNECTING
 
@@ -229,9 +217,7 @@ class TestClientStateMachine:
         assert game_logic.state == ClientState.CONNECTING
         mock_client.signal_connect.assert_called_once()
 
-    def test_quit_event_sets_stop_event(
-        self, game_logic: GameLogic, mock_client: Mock
-    ) -> None:
+    def test_quit_event_sets_stop_event(self, game_logic: GameLogic, mock_client: Mock) -> None:
         """Test QUIT event sets the stop_event."""
         with patch('rocket_rally.client_game_logic.pygame.event.get') as mock_get:
             mock_event = Mock()
@@ -269,6 +255,7 @@ class TestClientStateMachine:
             class KeysMock(dict[int, bool]):
                 def __missing__(self, key: object) -> bool:
                     return False
+
             keys = KeysMock()
             keys[pygame.K_LEFT] = True
             mock_keys.return_value = keys

@@ -28,6 +28,7 @@ class SessionState(Enum):
 
     NOTE: this is only for the single Game Session and not the server state machine.
     """
+
     WAITING_FOR_PLAYERS = auto()
     PLAYING = auto()
     GAME_OVER = auto()
@@ -46,8 +47,8 @@ class GameSession:
 
     def add_player(self, client_id: str) -> str:
         """Add a player to the session. Returns the player ID."""
-        player_index = len(self.client_ids) # we are always at the index that gets added next
-        player_id = f'p{player_index + 1}' # like 'p1', 'p2', 'p3', 'p4'
+        player_index = len(self.client_ids)  # we are always at the index that gets added next
+        player_id = f'p{player_index + 1}'  # like 'p1', 'p2', 'p3', 'p4'
 
         self.client_ids.append(client_id)
         self.client_to_player[client_id] = player_id
@@ -89,7 +90,7 @@ class ServerGameLogic:
         self.server = server
         self.sessions: dict[int, GameSession] = {}  # session_id -> session
         self.client_to_session: dict[str, int] = {}  # client_id -> session_id
-        self.next_session_id = 1 # we start at 1
+        self.next_session_id = 1  # we start at 1
 
     def _find_or_create_waiting_session(self) -> GameSession:
         """Find an existing waiting session or create a new one."""
@@ -101,7 +102,7 @@ class ServerGameLogic:
         # Otherwise, create new session
         session = GameSession(self.next_session_id)
         self.sessions[self.next_session_id] = session
-        self.next_session_id += 1 # important fix: increment after each session.
+        self.next_session_id += 1  # important fix: increment after each session.
         return session
 
     def _send_to_session(self, session: GameSession, msg: dict[str, object]) -> None:
@@ -137,10 +138,9 @@ class ServerGameLogic:
             print(f'Session {session.session_id} started!')
         else:
             # Send waiting status to all players in session and add player count to it
-            self._send_to_session(session, {
-                'type': 'waiting',
-                'player_count': session.player_count()
-            })
+            self._send_to_session(
+                session, {'type': 'waiting', 'player_count': session.player_count()}
+            )
 
     def _handle_leave(self, client_id: str) -> None:
         """Handle a client leaving during the playing state and waiting state."""
@@ -162,10 +162,7 @@ class ServerGameLogic:
             session.remove_player(client_id)
 
             # Notify remaining players
-            self._send_to_session(session, {
-                'type': 'game_over',
-                'reason': 'player_left'
-            })
+            self._send_to_session(session, {'type': 'game_over', 'reason': 'player_left'})
 
             # Clean up remaining players from tracking
             for remaining_client in list(session.client_ids):
@@ -185,10 +182,9 @@ class ServerGameLogic:
                 print(f'Session {session_id} removed (empty)')
             else:
                 # Update remaining players
-                self._send_to_session(session, {
-                    'type': 'waiting',
-                    'player_count': session.player_count()
-                })
+                self._send_to_session(
+                    session, {'type': 'waiting', 'player_count': session.player_count()}
+                )
 
     def _handle_input(self, client_id: str, msg: dict[str, object]) -> None:
         """Handle player input."""
@@ -250,7 +246,7 @@ class ServerGameLogic:
         The server runs at 60 ticks per second to match client frame rate.
         """
         tick_rate = 60  # ticks per second (match client FPS)
-        tick_interval = 1.0 / tick_rate # important to make it float
+        tick_interval = 1.0 / tick_rate  # important to make it float
         try:
             while not self.server.stop_event.is_set():
                 self.process_updates()
