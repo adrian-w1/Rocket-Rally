@@ -166,12 +166,12 @@ class GameClient:
                 await writer.wait_closed()
 
             # Clear queues for fresh state
-            while not self.receive_queue.empty():
+            while True:
                 try:
                     self.receive_queue.get_nowait()
                 except queue.Empty:
                     break
-            while not self.send_queue.empty():
+            while True:
                 try:
                     self.send_queue.get_nowait()
                 except queue.Empty:
