@@ -47,8 +47,13 @@ class GameSession:
 
     def add_player(self, client_id: str) -> str:
         """Add a player to the session. Returns the player ID."""
-        player_index = len(self.client_ids)  # we are always at the index that gets added next
-        player_id = f'p{player_index + 1}'  # like 'p1', 'p2', 'p3', 'p4'
+        all_pids = [f"p{i}" for i in range(1, 5)]
+        taken = set(self.client_to_player.values())
+
+        for pid in all_pids:
+            if pid not in taken:
+                player_id = pid
+                break
 
         self.client_ids.append(client_id)
         self.client_to_player[client_id] = player_id
