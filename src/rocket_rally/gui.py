@@ -1,8 +1,7 @@
 # Copyright 2025 Projektpraktikum Python.
 # SPDX-License-Identifier: Apache-2.0
-"""GUI für Rocket Rally Game (Bis jetzt unabhängig von Logik)."""
+"""GUI für Rocket Rally Game."""
 
-import math
 from pathlib import Path
 
 import pygame
@@ -29,15 +28,23 @@ screen_height = int(info.current_h * 0.8)
 screen = pygame.display.set_mode((screen_width, screen_height))
 
 current_dir = Path(__file__).parent
-pkw = pygame.image.load(
-    str(current_dir / 'assets' / 'cars' / 'red.png')
-)  # https://www.artstation.com/artwork/aeJ59
+image_paths = [
+    str(current_dir / 'assets' / 'cars' / 'red.png'),
+    str(current_dir / 'assets' / 'cars' / 'red_2.png'),
+    str(current_dir / 'assets' / 'cars' / 'white.png'),
+    str(current_dir / 'assets' / 'cars' / 'yellow.png'),
+]
+# https://www.artstation.com/artwork/aeJ59
 
-board = pygame.Rect(0, 0, screen_width, screen_height)
+car_images = [create_image(pygame.image.load(path).convert_alpha(), 0.05) for path in image_paths]
+car_sizes = [cars.get_size() for cars in car_images]
 
-pkw_orginal = create_image(pkw, 0.05)
-pkw_width, pkw_height = pkw_orginal.get_size()
-pkw_shape = pkw.get_rect(width=pkw_width, height=pkw_height)
+start_positions = [
+    (screen_width // 4, screen_height // 4),
+    (3 * screen_width // 4, screen_height // 4),
+    (screen_width // 4, 3 * screen_height // 4),
+    (3 * screen_width // 4, 3 * screen_height // 4),
+]
 
 ball = pygame.image.load(str(current_dir / 'assets' / 'icon.png'))
 ball_original = create_image(ball, 0.03)
@@ -49,11 +56,14 @@ MyWorld = lg.World(width=screen_width, height=screen_height)
 # Initialize Ball
 MyBall = lg.Ball(x=screen_width // 2, y=screen_height // 2, radius=ball_height // 2)
 MyWorld.balls.append(MyBall)
-# Initialize Car
-MyCar = lg.Car(
-    x=screen_width // 4, y=screen_height // 4, width=pkw_shape.width, height=pkw_shape.height
-)
-MyWorld.cars.append(MyCar)
+
+# Initialize Cars
+MyCars = [
+    lg.Car(x=x, y=y, width=w, height=h)
+    for (x, y), (w, h) in zip(start_positions, car_sizes, strict=True)
+]
+
+MyWorld.cars.extend(MyCars)
 
 clock = pygame.time.Clock()
 FPS = 60
@@ -69,38 +79,38 @@ while running:
 
     keys = pygame.key.get_pressed()
 
-    if keys[pygame.K_w]:
-        MyCar.apply_force(0, -1)
+    for i, car in enumerate(MyWorld.cars):
+        if i == 0:
+            if keys[pygame.K_w]:
+                car.apply_force(0, -1)
+            if keys[pygame.K_s]:
+                car.apply_force(0, 1)
+            if keys[pygame.K_a]:
+                car.apply_force(-1, 0)
+            if keys[pygame.K_d]:
+                car.apply_force(1, 0)
+            car.update()
 
-    if keys[pygame.K_s]:
-        MyCar.apply_force(0, 1)
-
-    if keys[pygame.K_a]:
-        MyCar.apply_force(-1, 0)
-
-    if keys[pygame.K_d]:
-        MyCar.apply_force(1, 0)
-
-    for i, MyCar in enumerate(MyWorld.cars):
+    for i, car in enumerate(MyWorld.cars):
         rect = pygame.Rect(
-            int(MyCar.x - MyCar.width / 2),
-            int(MyCar.y - MyCar.height / 2),
-            MyCar.width,
-            MyCar.height,
+            int(car.x - car.width / 2),
+            int(car.y - car.height / 2),
+            car.width,
+            car.height,
         )
+
         pygame.draw.rect(screen, (255, 0, 0), rect, 1)
-        screen.blit(pkw_orginal, rect)
+
+        car_image = car_images[i % len(car_images)]
+        screen.blit(car_image, rect)
 
     for MyBall in MyWorld.balls:
         pygame.draw.circle(screen, (255, 255, 255), (int(MyBall.x), int(MyBall.y)), MyBall.radius)
         ball_rect = ball_original.get_rect(center=(int(MyBall.x), int(MyBall.y)))
 
         screen.blit(ball_original, ball_rect)
-
-    pygame.draw.rect(screen, (255, 0, 0), board, 1)
-
-    MyCar.update()
     MyWorld.update()
+
     pygame.display.flip()
     clock.tick(FPS)
 
