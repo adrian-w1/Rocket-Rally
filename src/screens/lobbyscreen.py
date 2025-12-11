@@ -1,7 +1,8 @@
+
 import pygame
 from screen import Screen
 from widgets import Button
-from constants import WIDTH, HEIGHT, BG_COLOR, BLACK, BUTTON_COLOR
+from constants import BLACK, BUTTON_COLOR
 
 
 class LobbyScreen(Screen):
@@ -21,9 +22,10 @@ class LobbyScreen(Screen):
         self.dragging_user = None
         self.drag_offset = (0, 0)
 
-        # Bottom buttons
+        # Bottom buttons (inside dialog, above bottom)
+        btn_y = self.box_rect.y + self.box_rect.height - 80
         self.ready_btn = Button(
-            rect=(100, HEIGHT - 100, 200, 60),
+            rect=(self.box_rect.x + 50, btn_y, 180, 50),
             text='Ready',
             font=self.label_font,
             callback=self.on_ready,
@@ -31,7 +33,7 @@ class LobbyScreen(Screen):
         )
 
         self.start_btn = Button(
-            rect=(WIDTH // 2 - 100, HEIGHT - 100, 200, 60),
+            rect=(self.box_rect.x + self.box_rect.width // 2 - 90, btn_y, 180, 50),
             text='Start Game',
             font=self.label_font,
             callback=self.on_start,
@@ -39,7 +41,7 @@ class LobbyScreen(Screen):
         )
 
         self.exit_btn = Button(
-            rect=(WIDTH - 300, HEIGHT - 100, 200, 60),
+            rect=(self.box_rect.x + self.box_rect.width - 230, btn_y, 180, 50),
             text='Exit',
             font=self.label_font,
             callback=self.on_exit,
@@ -56,7 +58,8 @@ class LobbyScreen(Screen):
     def on_exit(self):
         self.app.go_to('home')
 
-    def handle_event(self, event):
+    def handle_event(self, event: pygame.event.Event) -> None:
+        """Handle mouse and button events for drag-and-drop."""
         # Check button clicks
         self.ready_btn.handle_event(event)
         self.start_btn.handle_event(event)
@@ -66,15 +69,20 @@ class LobbyScreen(Screen):
             pos = event.pos
             # Check available users (middle)
             for i, user in enumerate(self.available_users):
-                user_rect = pygame.Rect(WIDTH // 2 - 80, 150 + i * 40, 160, 35)
+                user_x = self.box_rect.centerx - 80
+                user_y = self.box_rect.y + 130 + i * 40
+                user_rect = pygame.Rect(user_x, user_y, 160, 35)
                 if user_rect.collidepoint(pos):
                     self.dragging_user = user
                     self.drag_offset = (pos[0] - user_rect.x, pos[1] - user_rect.y)
+                    self.available_users.remove(user)
                     break
 
             # Check Team A users (left)
             for i, user in enumerate(self.team_a):
-                user_rect = pygame.Rect(100, 150 + i * 40, 160, 35)
+                user_x = self.box_rect.x + 30
+                user_y = self.box_rect.y + 130 + i * 40
+                user_rect = pygame.Rect(user_x, user_y, 160, 35)
                 if user_rect.collidepoint(pos):
                     self.dragging_user = user
                     self.drag_offset = (pos[0] - user_rect.x, pos[1] - user_rect.y)
@@ -83,7 +91,9 @@ class LobbyScreen(Screen):
 
             # Check Team B users (right)
             for i, user in enumerate(self.team_b):
-                user_rect = pygame.Rect(WIDTH - 260, 150 + i * 40, 160, 35)
+                user_x = self.box_rect.x + self.box_rect.width - 190
+                user_y = self.box_rect.y + 130 + i * 40
+                user_rect = pygame.Rect(user_x, user_y, 160, 35)
                 if user_rect.collidepoint(pos):
                     self.dragging_user = user
                     self.drag_offset = (pos[0] - user_rect.x, pos[1] - user_rect.y)
@@ -92,13 +102,17 @@ class LobbyScreen(Screen):
 
         if event.type == pygame.MOUSEBUTTONUP and event.button == 1 and self.dragging_user:
             pos = event.pos
-            # Check if dropped on Team A area (left)
-            if pos[0] < WIDTH // 3:
+            # Determine drop zones relative to dialog box
+            left_bound = self.box_rect.x + self.box_rect.width // 3
+            right_bound = self.box_rect.x + 2 * (self.box_rect.width // 3)
+
+            if pos[0] < left_bound:
+                # Dropped on Team A area (left)
                 if self.dragging_user in self.available_users:
                     self.available_users.remove(self.dragging_user)
                 self.team_a.append(self.dragging_user)
-            # Check if dropped on Team B area (right)
-            elif pos[0] > 2 * WIDTH // 3:
+            elif pos[0] > right_bound:
+                # Dropped on Team B area (right)
                 if self.dragging_user in self.available_users:
                     self.available_users.remove(self.dragging_user)
                 self.team_b.append(self.dragging_user)
@@ -109,75 +123,77 @@ class LobbyScreen(Screen):
 
             self.dragging_user = None
 
-    def draw(self, surface):
-        super().draw(surface)
-
-        # Title
-        title_surf = self.title_font.render('LOBBY', True, BLACK)
-        title_rect = title_surf.get_rect(center=(WIDTH // 2, 30))
-        surface.blit(title_surf, title_rect)
-
-        # Team A label
-        team_a_lbl = self.label_font.render('Team A', True, BLACK)
-        surface.blit(team_a_lbl, (80, 110))
-
-        # Team B label
-        team_b_lbl = self.label_font.render('Team B', True, BLACK)
-        surface.blit(team_b_lbl, (WIDTH - 250, 110))
-
-        # Draw available users (middle)
-        for i, user in enumerate(self.available_users):
+    def _draw_user_list(self, surface: pygame.Surface, users: list, x: int, color: tuple) -> None:
+        """Draw a list of users at the specified x position inside the dialog."""
+        for i, user in enumerate(users):
             if user == self.dragging_user:
-                continue  # Skip, draw at mouse pos later
-            user_rect = pygame.Rect(WIDTH // 2 - 80, 150 + i * 40, 160, 35)
-            color = (255, 255, 255)
+                continue
+            y = self.box_rect.y + 130 + i * 40
+            user_rect = pygame.Rect(x, y, 160, 35)
             pygame.draw.rect(surface, color, user_rect)
             pygame.draw.rect(surface, BLACK, user_rect, 1)
             user_surf = self.user_font.render(user, True, BLACK)
             user_rect_center = user_surf.get_rect(center=user_rect.center)
             surface.blit(user_surf, user_rect_center)
 
+    def _draw_dragging_user(self, surface: pygame.Surface) -> None:
+        """Draw the user currently being dragged at the mouse position."""
+        if not self.dragging_user:
+            return
+        mouse_pos = pygame.mouse.get_pos()
+        drag_rect = pygame.Rect(
+            mouse_pos[0] - self.drag_offset[0],
+            mouse_pos[1] - self.drag_offset[1],
+            160,
+            35,
+        )
+        pygame.draw.rect(surface, (150, 150, 255), drag_rect)
+        pygame.draw.rect(surface, BLACK, drag_rect, 2)
+        user_surf = self.user_font.render(self.dragging_user, True, BLACK)
+        user_rect_center = user_surf.get_rect(center=drag_rect.center)
+        surface.blit(user_surf, user_rect_center)
+    def draw(self, surface: pygame.Surface) -> None:
+        """Draw the lobby screen with Team A/B and available users."""
+        super().draw(surface)
+
+        # Title
+        title_surf = self.title_font.render('LOBBY', True, BLACK)
+        title_rect = title_surf.get_rect(center=(self.box_rect.centerx, self.box_rect.y + 30))
+        surface.blit(title_surf, title_rect)
+
+        # Team A label (inside dialog, left)
+        team_a_lbl = self.label_font.render('Team A', True, BLACK)
+        surface.blit(team_a_lbl, (self.box_rect.x + 50, self.box_rect.y + 70))
+
+        # Team B label (inside dialog, right, symmetric)
+        team_b_lbl = self.label_font.render('Team B', True, BLACK)
+        tb_x = self.box_rect.x + self.box_rect.width - 50
+        tb_y = self.box_rect.y + 70
+        team_b_rect = team_b_lbl.get_rect(topright=(tb_x, tb_y))
+        surface.blit(team_b_lbl, team_b_rect)
+
+        # Draw available users (middle)
+        available_x = self.box_rect.centerx - 80
+        self._draw_user_list(
+            surface,
+            self.available_users,
+            available_x,
+            (255, 255, 255),
+        )
+
         # Draw Team A users
-        for i, user in enumerate(self.team_a):
-            if user == self.dragging_user:
-                continue  # Skip, draw at mouse pos later
-            user_rect = pygame.Rect(100, 150 + i * 40, 160, 35)
-            pygame.draw.rect(surface, (200, 255, 200), user_rect)
-            pygame.draw.rect(surface, BLACK, user_rect, 1)
-            user_surf = self.user_font.render(user, True, BLACK)
-            user_rect_center = user_surf.get_rect(center=user_rect.center)
-            surface.blit(user_surf, user_rect_center)
+        team_a_x = self.box_rect.x + 30
+        self._draw_user_list(surface, self.team_a, team_a_x, (200, 255, 200))
 
         # Draw Team B users
-        for i, user in enumerate(self.team_b):
-            if user == self.dragging_user:
-                continue  # Skip, draw at mouse pos later
-            user_rect = pygame.Rect(WIDTH - 260, 150 + i * 40, 160, 35)
-            pygame.draw.rect(surface, (255, 200, 200), user_rect)
-            pygame.draw.rect(surface, BLACK, user_rect, 1)
-            user_surf = self.user_font.render(user, True, BLACK)
-            user_rect_center = user_surf.get_rect(center=user_rect.center)
-            surface.blit(user_surf, user_rect_center)
+        team_b_x = self.box_rect.x + self.box_rect.width - 190
+        self._draw_user_list(surface, self.team_b, team_b_x, (255, 200, 200))
 
         # Draw dragging user at mouse position
-        if self.dragging_user:
-            mouse_pos = pygame.mouse.get_pos()
-            drag_rect = pygame.Rect(
-                mouse_pos[0] - self.drag_offset[0],
-                mouse_pos[1] - self.drag_offset[1],
-                160,
-                35,
-            )
-            pygame.draw.rect(surface, (150, 150, 255), drag_rect)
-            pygame.draw.rect(surface, BLACK, drag_rect, 2)
-            user_surf = self.user_font.render(self.dragging_user, True, BLACK)
-            user_rect_center = user_surf.get_rect(center=drag_rect.center)
-            surface.blit(user_surf, user_rect_center)
+        self._draw_dragging_user(surface)
 
         # Draw buttons
         self.ready_btn.draw(surface)
         self.start_btn.draw(surface)
         self.exit_btn.draw(surface)
 
-    def update(self, dt):
-        pass
