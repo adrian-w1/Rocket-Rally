@@ -19,7 +19,7 @@ class HomeScreen(Screen):
         self.options = [
             ("Host a game", lambda: app.go_to("host")),
             ("Join game", lambda: app.go_to("join")),
-            ("Settings", lambda: print("Settings selected (placeholder)")),
+            ("Settings", lambda: app.go_to("settings")),
             ("Quit", self.quit_game),
         ]
 

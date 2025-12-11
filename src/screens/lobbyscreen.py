@@ -53,7 +53,8 @@ class LobbyScreen(Screen):
 
     def on_start(self):
         print(f'Start Game: Team A={self.team_a}, Team B={self.team_b}')
-        self.app.go_to('home')
+        # Start the actual game screen (HUD with timer/score)
+        self.app.go_to('game')
 
     def on_exit(self):
         self.app.go_to('home')

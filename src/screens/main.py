@@ -5,6 +5,8 @@ from homescreen import HomeScreen
 from hostscreen import HostScreen
 from joinscreen import JoinScreen
 from lobbyscreen import LobbyScreen
+from settingsscreen import SettingsScreen
+from gamescreen import GameScreen
 
 
 class App:
@@ -14,17 +16,28 @@ class App:
         self.screen = pygame.display.set_mode((constants.WIDTH, constants.HEIGHT))
         self.clock = pygame.time.Clock()
 
-        # We only provide a minimal Menu/Home screen for now
+        # Keep screen classes and instantiate a fresh instance on navigation
         self.screens = {
-            "home": HomeScreen(self),
-            "host": HostScreen(self),
-            "join": JoinScreen(self),
-            "lobby": LobbyScreen(self),
+            'home': HomeScreen,
+            'host': HostScreen,
+            'join': JoinScreen,
+            'lobby': LobbyScreen,
+            'settings': SettingsScreen,
+            'game': GameScreen,
         }
-        self.current = self.screens["home"]
+
+        # instantiate the initial screen
+        self.current = self.screens['home'](self)
 
     def go_to(self, name):
-        self.current = self.screens[name]
+        """Navigate to `name` by creating a fresh screen instance.
+
+        This ensures screens start with default state each time.
+        """
+        cls = self.screens.get(name)
+        if cls is None:
+            raise KeyError(f'No such screen: {name}')
+        self.current = cls(self)
 
     def run(self):
         while True:
