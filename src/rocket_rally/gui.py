@@ -42,7 +42,7 @@ pkw_shape = pkw.get_rect(width=pkw_width, height=pkw_height)
 ball = pygame.image.load(str(current_dir / 'assets' / 'icon.png'))
 ball_original = create_image(ball, 0.03)
 ball_width, ball_height = ball_original.get_size()
-clock = pygame.time.Clock()
+
 # Initialize World
 MyWorld = lg.World(width=screen_width, height=screen_height)
 
@@ -55,6 +55,8 @@ MyCar = lg.Car(
 )
 MyWorld.cars.append(MyCar)
 
+clock = pygame.time.Clock()
+FPS = 60
 
 running = True
 
@@ -68,16 +70,16 @@ while running:
     keys = pygame.key.get_pressed()
 
     if keys[pygame.K_w]:
-        MyCar.apply_force(0, -0.5)
+        MyCar.apply_force(0, -1)
 
     if keys[pygame.K_s]:
-        MyCar.apply_force(0, 0.5)
+        MyCar.apply_force(0, 1)
 
     if keys[pygame.K_a]:
-        MyCar.apply_force(-0.3, 0)
+        MyCar.apply_force(-1, 0)
 
     if keys[pygame.K_d]:
-        MyCar.apply_force(0.3, 0)
+        MyCar.apply_force(1, 0)
 
     for i, MyCar in enumerate(MyWorld.cars):
         rect = pygame.Rect(
@@ -100,5 +102,6 @@ while running:
     MyCar.update()
     MyWorld.update()
     pygame.display.flip()
+    clock.tick(FPS)
 
 pygame.quit()
