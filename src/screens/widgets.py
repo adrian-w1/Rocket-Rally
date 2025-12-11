@@ -28,3 +28,65 @@ class Button:
         text_surf = self.font.render(self.text, True, BLACK)
         text_rect = text_surf.get_rect(center=self.rect.center)
         surface.blit(text_surf, text_rect)
+
+
+class TextInput:
+    """Simple TextInput widget for pygame.
+
+    - Click to focus.
+    - Type to enter text. Backspace removes characters.
+    - Press Enter to unfocus (optional behavior).
+    """
+
+    def __init__(self, rect, font, placeholder="", max_length=32, bg_color=(255, 255, 255)):
+        self.rect = pygame.Rect(rect)
+        self.font = font
+        self.text = ""
+        self.active = False
+        self.placeholder = placeholder
+        self.max_length = max_length
+        self.bg_color = bg_color
+        self.border_color = BLACK
+        self.placeholder_color = (150, 150, 150)
+        self.text_color = BLACK
+
+    def handle_event(self, event):
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            self.active = self.rect.collidepoint(event.pos)
+
+        if event.type == pygame.KEYDOWN and self.active:
+            if event.key == pygame.K_BACKSPACE:
+                self.text = self.text[:-1]
+            elif event.key == pygame.K_RETURN:
+                # Unfocus on Enter
+                self.active = False
+            else:
+                # Only append printable single characters
+                if event.unicode and len(event.unicode) == 1 and len(self.text) < self.max_length:
+                    self.text += event.unicode
+
+    def draw(self, surface):
+        # background
+        pygame.draw.rect(surface, self.bg_color, self.rect)
+        # border (highlight when active)
+        border_col = BUTTON_HOVER if self.active else self.border_color
+        pygame.draw.rect(surface, border_col, self.rect, 2)
+
+        # text or placeholder
+        if self.text:
+            display_text = self.text
+            color = self.text_color
+        else:
+            display_text = self.placeholder
+            color = self.placeholder_color
+
+        text_surf = self.font.render(display_text, True, color)
+        text_rect = text_surf.get_rect(midleft=(self.rect.x + 8, self.rect.centery))
+        surface.blit(text_surf, text_rect)
+
+        # caret
+        if self.active:
+            caret_x = text_rect.right + 2
+            caret_top = self.rect.y + 8
+            caret_bottom = self.rect.y + self.rect.height - 8
+            pygame.draw.line(surface, self.text_color, (caret_x, caret_top), (caret_x, caret_bottom), 2)

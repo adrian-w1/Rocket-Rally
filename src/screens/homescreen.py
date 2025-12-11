@@ -25,19 +25,10 @@ class HomeScreen(Screen):
 
         self.buttons = []
 
-        box_width = 600
-        box_height = 400
-        self.box_rect = pygame.Rect(
-            (WIDTH - box_width) // 2,
-            (HEIGHT - box_height) // 2,
-            box_width,
-            box_height,
-        )
-
-        start_y = self.box_rect.y + 140
-        spacing = 60
+        start_y = self.box_rect.y + 200
+        spacing = 75
         for i, (text, callback) in enumerate(self.options):
-            rect = pygame.Rect(0, 0, 250, 45)
+            rect = pygame.Rect(0, 0, 250, 60)
             rect.centerx = self.box_rect.centerx
             rect.y = start_y + i * spacing
             self.buttons.append(Button(rect, text, self.option_font, callback, bg_color=(255, 255, 255)))
@@ -51,13 +42,9 @@ class HomeScreen(Screen):
             b.handle_event(event)
 
     def draw(self, surface):
-        surface.fill(BG_COLOR)
-
-        # outer box
-        pygame.draw.rect(surface, BLACK, self.box_rect, 2)
-
+        super().draw(surface)
         title_surf = self.title_font.render("MENU", True, BLACK, )
-        title_rect = title_surf.get_rect(center=(self.box_rect.centerx, self.box_rect.y + 60))
+        title_rect = title_surf.get_rect(center=(self.box_rect.centerx, self.box_rect.y + 100))
         surface.blit(title_surf, title_rect)
 
         for b in self.buttons:
