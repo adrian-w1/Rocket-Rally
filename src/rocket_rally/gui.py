@@ -11,58 +11,6 @@ import pygame.draw
 from . import logic as lg
 
 
-def draw_rectangle(
-    screen: pygame.Surface,
-    pos: tuple[float, float],
-    size: tuple[float, float],
-    image: pygame.Surface,
-    rotation: int = 0,
-) -> tuple[pygame.Surface, pygame.Rect]:
-    # https://stackoverflow.com/questions/36510795/rotating-a-rectangle-not-image-in-pygame
-    """Draw a rectangle, centered at x, y."""
-    """
-    Arguments:
-      x (int/float):
-        The x coordinate of the center of the shape.
-      y (int/float):
-        The y coordinate of the center of the shape.
-      width (int/float):
-        The width of the rectangle.
-      height (int/float):
-        The height of the rectangle.
-      color (str):
-        Name of the fill color, in HTML format.
-    """
-    rotated_image = pygame.transform.rotate(image, rotation)
-    rect = rotated_image.get_rect(center=(pos[0], pos[1]))
-
-    points = []
-
-    # The distance from the center of the rectangle to
-    # one of the corners is the same for each corner.
-    radius = math.sqrt((size[1] / 2) ** 2 + (size[0] / 2) ** 2)
-
-    # Get the angle to one of the corners with respect
-    # to the x-axis.
-    angle = math.atan2(size[1] / 2, size[0] / 2)
-
-    # Transform that angle to reach each corner of the rectangle.
-    angles = [angle, -angle + math.pi, angle + math.pi, -angle]
-
-    # Convert rotation from degrees to radians.
-    rot_radians = (math.pi / 180) * rotation
-
-    # Calculate the coordinates of each point.
-    for angle in angles:
-        y_offset = -1 * radius * math.sin(angle + rot_radians)
-        x_offset = radius * math.cos(angle + rot_radians)
-        points.append((pos[0] + x_offset, pos[1] + y_offset))
-
-    pygame.draw.polygon(screen, (255, 0, 0), points, width=2)
-
-    return rotated_image, rect
-
-
 def create_image(image: pygame.Surface, size: float) -> pygame.Surface:
     """Resizes images to screen resolution."""
     window_width = screen_width
@@ -80,8 +28,6 @@ screen_width = int(info.current_w * 0.8)
 screen_height = int(info.current_h * 0.8)
 screen = pygame.display.set_mode((screen_width, screen_height))
 
-clock = pygame.time.Clock()
-running = True
 current_dir = Path(__file__).parent
 pkw = pygame.image.load(
     str(current_dir / 'assets' / 'cars' / 'red.png')
@@ -89,12 +35,28 @@ pkw = pygame.image.load(
 
 board = pygame.Rect(0, 0, screen_width, screen_height)
 
-degree = 0
 pkw_orginal = create_image(pkw, 0.05)
-pkw_shape = pkw.get_rect(center=(screen_width / 2, screen_height / 2))
+pkw_width, pkw_height = pkw_orginal.get_size()
+pkw_shape = pkw.get_rect(width=pkw_width, height=pkw_height)
+
+ball = pygame.image.load(str(current_dir / 'assets' / 'icon.png'))
+ball_original = create_image(ball, 0.03)
+ball_width, ball_height = ball_original.get_size()
+clock = pygame.time.Clock()
+# Initialize World
+MyWorld = lg.World(width=screen_width, height=screen_height)
+
+# Initialize Ball
+MyBall = lg.Ball(x=screen_width // 2, y=screen_height // 2, radius=ball_height // 2)
+MyWorld.balls.append(MyBall)
+# Initialize Car
 MyCar = lg.Car(
-    x=screen_width / 2, y=screen_height / 2, width=pkw_shape.width, height=pkw_shape.height
+    x=screen_width // 4, y=screen_height // 4, width=pkw_shape.width, height=pkw_shape.height
 )
+MyWorld.cars.append(MyCar)
+
+
+running = True
 
 while running:
     for event in pygame.event.get():
@@ -102,34 +64,41 @@ while running:
             running = False
 
     screen.fill('gray')
-    rotated_pkw, pkw_shape = draw_rectangle(
-        screen,
-        (MyCar.x, MyCar.y),
-        (pkw_orginal.get_width(), pkw_orginal.get_height()),
-        pkw_orginal,
-        degree,
-    )
-    screen.blit(rotated_pkw, pkw_shape)
-    pygame.draw.rect(screen, (255, 0, 0), board, 1)
 
     keys = pygame.key.get_pressed()
 
-    if keys[pygame.K_w] and pkw_shape.top > board.top:
+    if keys[pygame.K_w]:
         MyCar.apply_force(0, -0.5)
 
-    if keys[pygame.K_s] and pkw_shape.bottom < board.bottom:
+    if keys[pygame.K_s]:
         MyCar.apply_force(0, 0.5)
 
-    if keys[pygame.K_a] and pkw_shape.left > board.left:
+    if keys[pygame.K_a]:
         MyCar.apply_force(-0.3, 0)
-        degree += 1
 
-    if keys[pygame.K_d] and pkw_shape.right < board.right:
+    if keys[pygame.K_d]:
         MyCar.apply_force(0.3, 0)
-        degree -= 1
+
+    for i, MyCar in enumerate(MyWorld.cars):
+        rect = pygame.Rect(
+            int(MyCar.x - MyCar.width / 2),
+            int(MyCar.y - MyCar.height / 2),
+            MyCar.width,
+            MyCar.height,
+        )
+        pygame.draw.rect(screen, (255, 0, 0), rect, 1)
+        screen.blit(pkw_orginal, rect)
+
+    for MyBall in MyWorld.balls:
+        pygame.draw.circle(screen, (255, 255, 255), (int(MyBall.x), int(MyBall.y)), MyBall.radius)
+        ball_rect = ball_original.get_rect(center=(int(MyBall.x), int(MyBall.y)))
+
+        screen.blit(ball_original, ball_rect)
+
+    pygame.draw.rect(screen, (255, 0, 0), board, 1)
 
     MyCar.update()
-
+    MyWorld.update()
     pygame.display.flip()
 
 pygame.quit()
