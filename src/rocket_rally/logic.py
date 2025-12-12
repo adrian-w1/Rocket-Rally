@@ -4,7 +4,151 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+import pygame
+
+if TYPE_CHECKING:
+    from pygame.sprite import Group
+
+Vector2 = pygame.math.Vector2
+
+
+class WallSprite(pygame.sprite.Sprite):
+    """A wall to define the play area."""
+
+    def __init__(
+        self, x: int, y: int, width: int, height: int, color: tuple[int, int, int] = (80, 80, 80)
+    ) -> None:
+        """Initialize a wall sprite."""
+        pygame.sprite.Sprite.__init__(self)
+
+        self.image = pygame.Surface((width, height))
+        self.image.fill(color)
+        self.rect = self.image.get_rect(topleft=(x, y))
+        self.mask = pygame.mask.from_surface(self.image)
+
+
+def create_screen_walls(
+    screen_width: int, screen_height: int, wall_width: int = 10
+) -> Group[WallSprite]:
+    """Create 4 wall sprites around the edges of the screen.
+
+    To create group of walls: walls = create_screen_walls(screen_width, screen_height).
+    """
+    walls: Group[WallSprite] = pygame.sprite.Group()
+
+    # Top wall
+    walls.add(WallSprite(0, 0, screen_width, wall_width))
+    # Bottom wall
+    walls.add(WallSprite(0, screen_height - wall_width, screen_width, wall_width))
+    # Left wall
+    walls.add(WallSprite(0, 0, wall_width, screen_height))
+    # Right wall
+    walls.add(WallSprite(screen_width - wall_width, 0, wall_width, screen_height))
+
+    return walls
+
+
+class BallSprite(pygame.sprite.Sprite):
+    """A ball with friction, bouncing, and collisions."""
+
+    def __init__(self, x: float, y: float, image_path: str = 'assets/icon.png') -> None:
+        """Initialize a ball sprite.
+
+        To use other png adjust the path in the constructor function, source is in assets folder.
+        To create a ball: ball = BallSprite(x position, y position).
+        """
+        pygame.sprite.Sprite.__init__(self)
+
+        # Load ball png
+        self.image = pygame.image.load(image_path).convert_alpha()
+        scale_factor = 0.5
+        new_size = (
+            int(self.image.get_width() * scale_factor),
+            int(self.image.get_height() * scale_factor),
+        )
+
+        # Create pixel mask
+        self.image = pygame.transform.smoothscale(self.image, new_size)
+        self.mask: pygame.mask.Mask = pygame.mask.from_surface(self.image)
+        # Create rectangle
+        self.rect: pygame.Rect = self.image.get_rect(center=(int(x), int(y)))
+        # Physics parameters
+        self.pos: Vector2 = Vector2(x, y)
+        self.vel: Vector2 = Vector2(0.0, 0.0)
+        self.friction: float = 0.99
+        self.bounce: float = 0.9
+
+        # Source for understanding pixel masks: https://www.youtube.com/watch?v=tJiKYMQJnYg and
+        # https://www.pygame.org/docs/ref/sprite.html#pygame.sprite.Group
+
+    def update(self) -> None:
+        """Update position and apply friction to velocity."""
+        self.pos += self.vel
+        self.vel *= self.friction
+        self.rect.center = (int(self.pos.x), int(self.pos.y))
+
+    def handle_ball_wall_collisions(self, walls: Group[WallSprite]) -> None:
+        """Resolve collisions between the ball and wall sprites using the mask of the ball."""
+        # Check for mask-based collisions using spritecollide
+        # AI helped with brainstorming which parameters have to be calculated
+        # dokill deletes a sprite (here wall) if it collides with another -> Maybe use for goals?
+        hits = pygame.sprite.spritecollide(
+            self, walls, dokill=False, collided=pygame.sprite.collide_mask
+        )
+        if not hits:
+            return
+
+        for wall in hits:
+            # Calculate distance between ball mask and wall,
+            #  then check for overlap and add first pixel that overlaps to overlap
+            offset = (
+                wall.rect.left - self.rect.left,
+                wall.rect.top - self.rect.top,
+            )
+            overlap = self.mask.overlap(wall.mask, offset)
+            if overlap is None:
+                continue
+
+            # Calculate collision depth along x axis
+            depths_x = min(
+                abs(self.rect.right - wall.rect.left),
+                abs(self.rect.left - wall.rect.right),
+            )
+
+            # Calculate collision depth along y axis
+            depths_y = min(
+                abs(self.rect.bottom - wall.rect.top),
+                abs(self.rect.top - wall.rect.bottom),
+            )
+
+            # Resolve collision in the axis with smallest depths
+            if depths_x < depths_y:
+                # Horizontal push
+                if self.rect.centerx > wall.rect.centerx:
+                    # Ball is right of wall → push right
+                    self.pos.x = float(wall.rect.right + self.rect.width / 2)
+                else:
+                    # Ball is left of wall → push left
+                    self.pos.x = float(wall.rect.left - self.rect.width / 2)
+
+                self.vel.x *= -self.bounce
+
+            else:
+                # Vertical push
+                if self.rect.centery > wall.rect.centery:
+                    # Ball is below wall → push downward
+                    self.pos.y = float(wall.rect.bottom + self.rect.height / 2)
+                else:
+                    # Ball is above wall → push upward
+                    self.pos.y = float(wall.rect.top - self.rect.height / 2)
+
+                self.vel.y *= -self.bounce
+
+            # Update position of ball (not actually a rectangle, sprite syntax)
+            self.rect.center = (int(self.pos.x), int(self.pos.y))
 
 
 @dataclass
@@ -30,91 +174,6 @@ class GameObject:
         """
         self.x_velocity += fx
         self.y_velocity += fy
-
-
-@dataclass
-class Ball(GameObject):
-    """Represents a 2D ball with friction, bouncing, and collisions."""
-
-    radius: float = 15
-    friction: float = 0.99
-    bounce: float = 0.9
-
-    def update(self) -> None:
-        """Update position and apply friction to velocity."""
-        super().update()
-        self.x_velocity *= self.friction
-        self.y_velocity *= self.friction
-
-    def handle_ball_wall_collision(self, width: int, height: int) -> None:
-        """Bounce off the boundaries of a rectangular area.
-
-        Args:
-            width (int): Width of the play area.
-            height (int): Height of the play area.
-        """
-        # left wall
-        if self.x - self.radius < 0:
-            self.x = self.radius
-            self.x_velocity *= -self.bounce
-        # right wall
-        if self.x + self.radius > width:
-            self.x = width - self.radius
-            self.x_velocity *= -self.bounce
-        # top wall
-        if self.y - self.radius < 0:
-            self.y = self.radius
-            self.y_velocity *= -self.bounce
-        # bottom wall
-        if self.y + self.radius > height:
-            self.y = height - self.radius
-            self.y_velocity *= -self.bounce
-
-    # Understanding: circle - AABB collision: https://learnopengl.com/In-Practice/2D-Game/Collisions/Collision-detection
-    # Used LLM assistance for implementation
-    def handle_ball_car_collision(self, car: Car) -> None:
-        """Resolve circle - rectangle collision between ball and car.
-
-        Args:
-            car (Car): The car to check collision against.
-        """
-        # Find closest point on the car to the ball
-        closest_x = max(
-            car.x - car.width / 2,
-            min(self.x, car.x + car.width / 2),
-        )
-        closest_y = max(
-            car.y - car.height / 2,
-            min(self.y, car.y + car.height / 2),
-        )
-
-        # Calculate distance from ball to closest point on car
-        x = self.x - closest_x
-        y = self.y - closest_y
-        distance_sq = x * x + y * y
-
-        # Check for collision: If distance < radius → collision
-        if distance_sq < self.radius * self.radius:
-            distance = max(distance_sq**0.5, 0.0001)
-
-            # Normalize collision vector
-            nx = x / distance
-            ny = y / distance
-
-            # Push ball out of collision
-            overlap = self.radius - distance
-            self.x += nx * overlap
-            self.y += ny * overlap
-
-            # Add velocity reflection based on car speed
-            force_scale = 1.0
-            self.apply_force(
-                nx * abs(car.x_velocity) * force_scale, ny * abs(car.y_velocity) * force_scale
-            )
-
-            # Add bounce
-            self.x_velocity *= 0.9
-            self.y_velocity *= 0.9
 
 
 @dataclass
@@ -219,37 +278,68 @@ class Car(GameObject):
             other.y_velocity *= -0.3
 
 
-@dataclass
-class World:
-    """Encapsulates all game objects and handles physics updates."""
+# later add to game loop:
+# define screen dimensions
+# screen_width
+# screen_height
+# walls = create_screen_walls(screen_width, screen_height
 
-    width: int
-    height: int
-    balls: list[Ball] = field(default_factory=list)
-    cars: list[Car] = field(default_factory=list)
-
-    def update(self) -> None:
-        """Update all objects and handle collisions."""
-        # 1. Update all cars
-        for car in self.cars:
-            car.update()
-            car.handle_car_wall_collision(self.width, self.height)
-
-        # 2. Update all balls
-        for ball in self.balls:
-            ball.update()
-            ball.handle_ball_wall_collision(self.width, self.height)
-            # Check collisions with all cars
-            for car in self.cars:
-                ball.handle_ball_car_collision(car)
-
-        # 3. Handle car-car collisions
-        # Call function to handle all car collissions
-        n = len(self.cars)
-        for i in range(n):
-            for j in range(i + 1, n):
-                self.cars[i].handle_car_car_collision(self.cars[j])
+# In the game loop
+# ball.update(
+# ball.handle_wall_collisions(walls
 
 
-# For usage: create ball, cars and world
-# Use method: world.update()
+pygame.init()
+
+# ------------------------------
+# Screen setup
+# ------------------------------
+WIDTH, HEIGHT = 800, 600
+screen = pygame.display.set_mode((WIDTH, HEIGHT))
+pygame.display.set_caption('Ball + Wall Collision Test')
+
+clock = pygame.time.Clock()
+
+# ------------------------------
+# Sprites
+# ------------------------------
+walls = create_screen_walls(WIDTH, HEIGHT)
+
+ball = BallSprite(WIDTH // 2, HEIGHT // 2)
+
+# ------------------------------
+# Main loop
+# ------------------------------
+running = True
+while running:
+    dt = clock.tick(60) / 1000
+
+    # --- INPUT ---
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            running = False
+
+    keys = pygame.key.get_pressed()
+    force = 0.5
+
+    if keys[pygame.K_LEFT] or keys[pygame.K_a]:
+        ball.vel.x -= force
+    if keys[pygame.K_RIGHT] or keys[pygame.K_d]:
+        ball.vel.x += force
+    if keys[pygame.K_UP] or keys[pygame.K_w]:
+        ball.vel.y -= force
+    if keys[pygame.K_DOWN] or keys[pygame.K_s]:
+        ball.vel.y += force
+
+    # --- UPDATE ---
+    ball.update()
+    ball.handle_ball_wall_collisions(walls)
+
+    # --- DRAW ---
+    screen.fill((30, 30, 30))
+    walls.draw(screen)
+    screen.blit(ball.image, ball.rect)
+
+    pygame.display.flip()
+
+pygame.quit()
