@@ -68,7 +68,7 @@ class BallSprite(pygame.sprite.Sprite):
         Args:
             x: float (x position)
             y: float (y position)
-            image_path: str
+            image: str (import the scaled png)
 
         To use other png adjust the path in the constructor function, source is in assets folder.
         To create a ball: ball = BallSprite(x position, y position).
@@ -84,7 +84,6 @@ class BallSprite(pygame.sprite.Sprite):
         )"""
 
         # Create pixel mask
-        # self.image = pygame.transform.smoothscale(self.image, new_size)
         self.mask: pygame.mask.Mask = pygame.mask.from_surface(self.image)
         # Create rectangle
         self.rect: pygame.Rect = self.image.get_rect(center=(int(x), int(y)))
@@ -206,6 +205,7 @@ class CarSprite(pygame.sprite.Sprite):
         self.min_angle = math.radians(self.min_angle)
 
         self.image: pygame.Surface = self.rot_img[0]
+        self.mask: pygame.mask.Mask = pygame.mask.from_surface(self.image)
         self.rect: pygame.Rect = self.image.get_rect(center=(int(x), int(y)))
 
         # Physics parameters
@@ -269,6 +269,82 @@ class CarSprite(pygame.sprite.Sprite):
         self.position += self.velocity
         self.velocity *= self.friction
         self.rect.center = (round(self.position.x), round(self.position.y))
+
+        # inspired by the ball wall collision
+
+    def handle_car_wall_collision(self, walls: Group[WallSprite]) -> None:
+        """Resolve collisions between this car and wall sprites using pixel-perfect masks.
+
+        Args:
+            walls: Sprite group with the walls.
+        """
+        # Check for collisions between one car and walls using masks, then store hit walls in list
+        hits = pygame.sprite.spritecollide(
+            self, walls, dokill=False, collided=pygame.sprite.collide_mask
+        )
+
+        if not hits:
+            return
+
+        for wall in hits:
+            # Offset between wall and car for mask overlap
+            offset = (wall.rect.left - self.rect.left, wall.rect.top - self.rect.top)
+            overlap = self.mask.overlap(wall.mask, offset)
+            if overlap is None:
+                continue
+
+            # Compute overlap depth along each axis
+            overlap_x = min(
+                abs(self.rect.right - wall.rect.left), abs(self.rect.left - wall.rect.right)
+            )
+            overlap_y = min(
+                abs(self.rect.bottom - wall.rect.top), abs(self.rect.top - wall.rect.bottom)
+            )
+
+            # Push car out along the axis of least depths
+            if overlap_x < overlap_y:
+                # Horizontal push
+                if self.rect.centerx > wall.rect.centerx:
+                    self.position.x = float(wall.rect.right + self.rect.width / 2)
+                else:
+                    self.position.x = float(wall.rect.left - self.rect.width / 2)
+                self.speed *= -0.1  # bounce back effect
+            else:
+                # Vertical push
+                if self.rect.centery > wall.rect.centery:
+                    self.position.y = float(wall.rect.bottom + self.rect.height / 2)
+                else:
+                    self.position.y = float(wall.rect.top - self.rect.height / 2)
+                self.speed *= -0.1
+
+            # update sprite rectangle position
+            self.rect.center = (round(self.position.x), round(self.position.y))
+
+    def handle_car_ball_collision(self, ball: BallSprite) -> None:
+        """Resolve collisions between a car and the ball using their masks.
+
+        Args:
+            ball: The BallSprite object.
+        """
+        # Check mask collision
+        offset = (ball.rect.left - self.rect.left, ball.rect.top - self.rect.top)
+        if self.mask.overlap(ball.mask, offset) is None:
+            return  # No collision
+
+        # Calculate push direction from car center to ball
+        delta = ball.pos - self.position
+        if delta.length() == 0:
+            delta = pygame.math.Vector2(0.1, 0.1)
+        push_dir = delta.normalize()
+
+        # Push ball out of the car
+        overlap_distance = 5.0
+        ball.pos += push_dir * overlap_distance
+        ball.rect.center = (round(ball.pos.x), round(ball.pos.y))
+
+        # Transfer component of car velocity along push direction
+        car_velocity_along_push = self.velocity.dot(push_dir)
+        ball.vel += push_dir * car_velocity_along_push * 0.3
 
 
 pygame.init()
