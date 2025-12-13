@@ -39,7 +39,7 @@ class WallSprite(pygame.sprite.Sprite):
 
 
 def create_screen_walls(
-    screen_width: int, screen_height: int, wall_width: int = 10
+    screen_width: int, screen_height: int, wall_width: int = 20
 ) -> Group[WallSprite]:
     """Create 4 wall sprites around the edges of the screen.
 
@@ -47,9 +47,9 @@ def create_screen_walls(
     """
     walls: Group[WallSprite] = pygame.sprite.Group()
 
-    # Bottom wall
-    walls.add(WallSprite(0, 0, screen_width, wall_width))
     # Top wall
+    walls.add(WallSprite(0, 0, screen_width, wall_width))
+    # Bottom wall
     walls.add(WallSprite(0, screen_height - wall_width, screen_width, wall_width))
     # Left wall
     walls.add(WallSprite(0, 0, wall_width, screen_height))
@@ -160,7 +160,7 @@ class BallSprite(pygame.sprite.Sprite):
 
 # Car sprite is based on this: https://stackoverflow.com/questions/62240557/how-could-i-make-a-basic-car-physics-in-pygame
 class CarSprite(pygame.sprite.Sprite):
-    """Car Sprite with basic acceleration, turning, braking and reverse."""
+    """Car Sprite with basic acceleration and turning."""
 
     def __init__(
         self,
@@ -197,10 +197,10 @@ class CarSprite(pygame.sprite.Sprite):
         # Physics parameters
         self.max_speed: float = 8.0
         self.max_reverse_speed: float = 4.0
-        self.reversing: bool = False
-        self.heading: float = 0.0  # radians
-        self.speed: float = 0.0
+        self.heading: float = 0.0  # the direction where the car is looking
+        self.speed: float = 0.0  # how fast the car is moving, always positive
 
+        # vector with lenght speed and points into direction of heading
         self.velocity: pygame.math.Vector2 = pygame.math.Vector2(0.0, 0.0)
         self.position: pygame.math.Vector2 = pygame.math.Vector2(x, y)
         self.friction: float = 0.90
@@ -230,24 +230,19 @@ class CarSprite(pygame.sprite.Sprite):
             self.rect = self.image.get_rect(center=center)
 
     def accelerate(self, amount: float) -> None:
-        """Increase speed forward or backward."""
-        if not self.reversing:
-            self.speed += amount
-            self.speed = min(self.speed, self.max_speed)
-        else:
-            self.speed -= amount
-            self.speed = max(self.speed, -self.max_reverse_speed)
+        """Increase speed forwards or backwards."""
+        self.speed += amount
+
+        if self.speed > self.max_speed:
+            self.speed = self.max_speed
+        elif self.speed < -self.max_reverse_speed:
+            self.speed = -self.max_reverse_speed
 
     def brake(self) -> None:
         """Slow the car down."""
         self.speed *= 0.5
         if abs(self.speed) < 0.1:
             self.speed = 0.0
-
-    def reverse(self) -> None:
-        """Toggle forward/reverse driving."""
-        self.speed = 0.0
-        self.reversing = not self.reversing
 
     def update(self) -> None:
         """Update car position and velocity."""
@@ -256,10 +251,11 @@ class CarSprite(pygame.sprite.Sprite):
         self.velocity *= self.friction
         self.rect.center = (round(self.position.x), round(self.position.y))
 
-        # inspired by the ball wall collision
-
+    # inspired by the ball wall collision
+    # FIX in future: somehow the car hates the right and bottom wall
+    # and the collision isnt resolved right
     def handle_car_wall_collision(self, walls: Group[WallSprite]) -> None:
-        """Resolve collisions between this car and wall sprites using pixel-perfect masks.
+        """Resolve collisions between this car and wall sprites.
 
         Args:
             walls: Sprite group with the walls.
@@ -331,6 +327,3 @@ class CarSprite(pygame.sprite.Sprite):
         # Transfer component of car velocity along push direction
         car_velocity_along_push = self.velocity.dot(push_dir)
         ball.vel += push_dir * car_velocity_along_push * 0.3
-
-
-pygame.init()

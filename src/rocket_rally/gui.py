@@ -3,12 +3,8 @@
 """GUI für Rocket Rally Game."""
 
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 import pygame
-
-if TYPE_CHECKING:
-    from pygame.sprite import Group
 
 from . import logic as lg
 
@@ -77,12 +73,6 @@ while running:
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
-        elif event.type == pygame.KEYDOWN:
-            if event.key == pygame.K_r:
-                cars.reverse()
-            elif event.key == pygame.K_SPACE:
-                cars.brake()
-    screen.fill('gray')
 
     keys = pygame.key.get_pressed()
 
@@ -95,17 +85,25 @@ while running:
     if keys[pygame.K_d]:
         cars[0].turn(4.0)
 
+    screen.fill('gray')
+
     ball.update()
     ball.handle_ball_wall_collisions(walls)
 
-    car_group.update()
     for c in car_group:
+        c.update()
         c.handle_car_wall_collision(walls)
         c.handle_car_ball_collision(ball)
 
     walls.draw(screen)
+    for wall in walls:
+        pygame.draw.rect(screen, (255, 0, 0), wall.rect, 2)
+
     screen.blit(ball_image, ball.rect)
     car_group.draw(screen)
+
+    for c in car_group:
+        pygame.draw.rect(screen, (255, 0, 0), c.rect, 2)
     pygame.display.flip()
     clock.tick(FPS)
 
