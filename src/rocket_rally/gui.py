@@ -4,10 +4,18 @@
 
 from pathlib import Path
 
+
+from typing import TYPE_CHECKING
+
 import pygame
 import pygame.draw
 
+if TYPE_CHECKING:
+    from pygame.sprite import Group
+
 from . import logic as lg
+
+# uv run python -m src.rocket_rally.gui
 
 
 def create_image(image: pygame.Surface, size: float) -> pygame.Surface:
@@ -29,15 +37,16 @@ screen = pygame.display.set_mode((screen_width, screen_height))
 
 current_dir = Path(__file__).parent
 image_paths = [
-    str(current_dir / 'assets' / 'cars' / 'red.png'),
-    str(current_dir / 'assets' / 'cars' / 'red_2.png'),
-    str(current_dir / 'assets' / 'cars' / 'white.png'),
-    str(current_dir / 'assets' / 'cars' / 'yellow.png'),
+    current_dir / 'assets' / 'cars' / 'red.png',
+    current_dir / 'assets' / 'cars' / 'red_2.png',
+    current_dir / 'assets' / 'cars' / 'white.png',
+    current_dir / 'assets' / 'cars' / 'yellow.png',
 ]
+
 # https://www.artstation.com/artwork/aeJ59
+ball_image = create_image(pygame.image.load(current_dir / 'assets' / 'icon.png'), 0.03)
 
 car_images = [create_image(pygame.image.load(path).convert_alpha(), 0.05) for path in image_paths]
-car_sizes = [cars.get_size() for cars in car_images]
 
 start_positions = [
     (screen_width // 4, screen_height // 4),
@@ -46,24 +55,21 @@ start_positions = [
     (3 * screen_width // 4, 3 * screen_height // 4),
 ]
 
-ball = pygame.image.load(str(current_dir / 'assets' / 'icon.png'))
-ball_original = create_image(ball, 0.03)
-ball_width, ball_height = ball_original.get_size()
 
-# Initialize World
-MyWorld = lg.World(width=screen_width, height=screen_height)
+# initialize walls
 
-# Initialize Ball
-MyBall = lg.Ball(x=screen_width // 2, y=screen_height // 2, radius=ball_height // 2)
-MyWorld.balls.append(MyBall)
+walls = lg.create_screen_walls(screen_width, screen_height)
 
-# Initialize Cars
-MyCars = [
-    lg.Car(x=x, y=y, width=w, height=h)
-    for (x, y), (w, h) in zip(start_positions, car_sizes, strict=True)
-]
+# initialize ball
 
-MyWorld.cars.extend(MyCars)
+ball = lg.BallSprite(x=screen_width // 2, y=screen_height // 2, image=ball_image)
+
+# initialize cars
+
+cars = []
+cars = [lg.CarSprite(img, x, y) for img, (x, y) in zip(car_images, start_positions, strict=True)]
+
+car_group = pygame.sprite.Group(cars)
 
 clock = pygame.time.Clock()
 FPS = 60
@@ -74,43 +80,35 @@ while running:
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
-
+        elif event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_r:
+                cars.reverse()
+            elif event.key == pygame.K_SPACE:
+                cars.brake()
     screen.fill('gray')
 
     keys = pygame.key.get_pressed()
 
-    for i, car in enumerate(MyWorld.cars):
-        if i == 0:
-            if keys[pygame.K_w]:
-                car.apply_force(0, -1)
-            if keys[pygame.K_s]:
-                car.apply_force(0, 1)
-            if keys[pygame.K_a]:
-                car.apply_force(-1, 0)
-            if keys[pygame.K_d]:
-                car.apply_force(1, 0)
-            car.update()
+    if keys[pygame.K_w]:
+        cars[0].acclerate(0.3)
+    if keys[pygame.K_s]:
+        cars[0].acclerate(-0.2)
+    if keys[pygame.K_a]:
+        cars[0].turn(-4.0)
+    if keys[pygame.K_d]:
+        cars[0].turn(4.0)
 
-    for i, car in enumerate(MyWorld.cars):
-        rect = pygame.Rect(
-            int(car.x - car.width / 2),
-            int(car.y - car.height / 2),
-            car.width,
-            car.height,
-        )
+    ball.update()
+    ball.handle_ball_wall_collisions(walls)
 
-        pygame.draw.rect(screen, (255, 0, 0), rect, 1)
+    car_group.update()
+    for c in car_group:
+        c.handle_car_wall_collision(walls)
+        c.handle_car_ball_collision(ball)
 
-        car_image = car_images[i % len(car_images)]
-        screen.blit(car_image, rect)
-
-    for MyBall in MyWorld.balls:
-        pygame.draw.circle(screen, (255, 255, 255), (int(MyBall.x), int(MyBall.y)), MyBall.radius)
-        ball_rect = ball_original.get_rect(center=(int(MyBall.x), int(MyBall.y)))
-
-        screen.blit(ball_original, ball_rect)
-    MyWorld.update()
-
+    walls.draw(screen)
+    screen.blit(ball_image, ball.rect)
+    car_group.draw(screen)
     pygame.display.flip()
     clock.tick(FPS)
 

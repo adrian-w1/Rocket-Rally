@@ -62,7 +62,7 @@ def create_screen_walls(
 class BallSprite(pygame.sprite.Sprite):
     """A ball with friction, bouncing, and collisions."""
 
-    def __init__(self, x: float, y: float, image_path: str = 'assets/icon.png') -> None:
+    def __init__(self, x: float, y: float, image: pygame.Surface) -> None:
         """Initialize a ball sprite.
 
         Args:
@@ -76,15 +76,15 @@ class BallSprite(pygame.sprite.Sprite):
         pygame.sprite.Sprite.__init__(self)
 
         # Load ball png
-        self.image = pygame.image.load(image_path).convert_alpha()
-        scale_factor = 0.2
+        self.image = image
+        """scale_factor = 0.2
         new_size = (
             int(self.image.get_width() * scale_factor),
             int(self.image.get_height() * scale_factor),
-        )
+        )"""
 
         # Create pixel mask
-        self.image = pygame.transform.smoothscale(self.image, new_size)
+        # self.image = pygame.transform.smoothscale(self.image, new_size)
         self.mask: pygame.mask.Mask = pygame.mask.from_surface(self.image)
         # Create rectangle
         self.rect: pygame.Rect = self.image.get_rect(center=(int(x), int(y)))
@@ -164,7 +164,7 @@ class BallSprite(pygame.sprite.Sprite):
             self.rect.center = (int(self.pos.x), int(self.pos.y))
 
 
-# Car sprite rotation is based on this: https://stackoverflow.com/questions/62240557/how-could-i-make-a-basic-car-physics-in-pygame
+# Car sprite is based on this: https://stackoverflow.com/questions/62240557/how-could-i-make-a-basic-car-physics-in-pygame
 class CarSprite(pygame.sprite.Sprite):
     """Car Sprite with basic acceleration, turning, braking and reverse."""
 
@@ -180,7 +180,7 @@ class CarSprite(pygame.sprite.Sprite):
         The base car image must point upwards (north).
         """
         pygame.sprite.Sprite.__init__(self)
-
+        """
         scale_factor: float = 0.3
 
         base_image = pygame.transform.smoothscale(
@@ -189,14 +189,14 @@ class CarSprite(pygame.sprite.Sprite):
                 int(car_image.get_width() * scale_factor),
                 int(car_image.get_height() * scale_factor),
             ),
-        )
+        )"""
         # Calculate pre rotated images and put in rot_img
         self.rot_img: list[pygame.Surface] = []
         self.min_angle: float = 360.0 / rotations
 
         for i in range(rotations):
             rotated_image = pygame.transform.rotozoom(
-                base_image,
+                car_image,
                 360.0 - 90.0 - (i * self.min_angle),
                 1.0,
             )
@@ -206,7 +206,6 @@ class CarSprite(pygame.sprite.Sprite):
         self.min_angle = math.radians(self.min_angle)
 
         self.image: pygame.Surface = self.rot_img[0]
-        self.mask: pygame.mask.Mask = pygame.mask.from_surface(self.image)
         self.rect: pygame.Rect = self.image.get_rect(center=(int(x), int(y)))
 
         # Physics parameters
@@ -218,40 +217,40 @@ class CarSprite(pygame.sprite.Sprite):
 
         self.velocity: pygame.math.Vector2 = pygame.math.Vector2(0.0, 0.0)
         self.position: pygame.math.Vector2 = pygame.math.Vector2(x, y)
-        self.friction: float = 0.75
+        self.friction: float = 0.90
 
     def turn(self, angle_degrees: float) -> None:
         """Turn the car by given degrees.
 
         Positive angle is anti-clockwise.
-        Steering automatically inverts when reversing.
+        Steering automatically inverts when moving backwards.
         """
         if abs(self.speed) < 0.05:
             return  # no turning while stationary
 
-        # Invert steering when reversing
-        steer_sign: float = -1.0 if self.reversing else 1.0
+        # Invert steering when moving backwards
+        steer_sign: float = -1.0 if self.speed < 0 else 1.0
 
         speed_factor: float = min(abs(self.speed) / self.max_speed, 1.0)
+
         self.heading += steer_sign * math.radians(angle_degrees) * speed_factor
-        self.heading %= 2 * math.pi  # Keep heading in [0, 2π)
+
+        self.heading %= 2 * math.pi
 
         image_index: int = int(self.heading / self.min_angle) % len(self.rot_img)
         if self.image is not self.rot_img[image_index]:
             center = self.rect.center
             self.image = self.rot_img[image_index]
             self.rect = self.image.get_rect(center=center)
-            # --- Update mask for collisions ---
-            self.mask = pygame.mask.from_surface(self.image)
 
     def accelerate(self, amount: float) -> None:
         """Increase speed forward or backward."""
-        self.speed += amount
-
-        if self.speed > 0:
-            self.speed = min(self.speed, self.max_speed)  # apply speed cap
-        elif self.speed < 0:
-            self.speed = max(self.speed, -self.max_reverse_speed)  # apply reverse speed cap
+        if not self.reversing:
+            self.speed += amount
+            self.speed = min(self.speed, self.max_speed)
+        else:
+            self.speed -= amount
+            self.speed = max(self.speed, -self.max_reverse_speed)
 
     def brake(self) -> None:
         """Slow the car down."""
@@ -262,87 +261,15 @@ class CarSprite(pygame.sprite.Sprite):
     def reverse(self) -> None:
         """Toggle forward/reverse driving."""
         self.speed = 0.0
-        self.reversing = not self.reversing  # flip forwards / backwards state
+        self.reversing = not self.reversing
 
     def update(self) -> None:
         """Update car position and velocity."""
-        # turns speed and angle into x,y vector
         self.velocity.from_polar((self.speed, math.degrees(self.heading)))
-        self.position += self.velocity  # update position
-        self.velocity *= self.friction  # apply friction
-        self.rect.center = (round(self.position.x), round(self.position.y))  # update rectangle
+        self.position += self.velocity
+        self.velocity *= self.friction
+        self.rect.center = (round(self.position.x), round(self.position.y))
 
-    # inspired by the ball wall collision
-    def handle_car_wall_collision(self, walls: Group[WallSprite]) -> None:
-        """Resolve collisions between this car and wall sprites using pixel-perfect masks.
 
-        Args:
-            walls: Sprite group with the walls.
-        """
-        # Check for collisions between one car and walls using masks, then store hit walls in list
-        hits = pygame.sprite.spritecollide(
-            self, walls, dokill=False, collided=pygame.sprite.collide_mask
-        )
-
-        if not hits:
-            return
-
-        for wall in hits:
-            # Offset between wall and car for mask overlap
-            offset = (wall.rect.left - self.rect.left, wall.rect.top - self.rect.top)
-            overlap = self.mask.overlap(wall.mask, offset)
-            if overlap is None:
-                continue
-
-            # Compute overlap depth along each axis
-            overlap_x = min(
-                abs(self.rect.right - wall.rect.left), abs(self.rect.left - wall.rect.right)
-            )
-            overlap_y = min(
-                abs(self.rect.bottom - wall.rect.top), abs(self.rect.top - wall.rect.bottom)
-            )
-
-            # Push car out along the axis of least depths
-            if overlap_x < overlap_y:
-                # Horizontal push
-                if self.rect.centerx > wall.rect.centerx:
-                    self.position.x = float(wall.rect.right + self.rect.width / 2)
-                else:
-                    self.position.x = float(wall.rect.left - self.rect.width / 2)
-                self.speed *= -0.1  # bounce back effect
-            else:
-                # Vertical push
-                if self.rect.centery > wall.rect.centery:
-                    self.position.y = float(wall.rect.bottom + self.rect.height / 2)
-                else:
-                    self.position.y = float(wall.rect.top - self.rect.height / 2)
-                self.speed *= -0.1
-
-            # update sprite rectangle position
-            self.rect.center = (round(self.position.x), round(self.position.y))
-
-    def handle_car_ball_collision(self, ball: BallSprite) -> None:
-        """Resolve collisions between a car and the ball using their masks.
-
-        Args:
-            ball: The BallSprite object.
-        """
-        # Check mask collision
-        offset = (ball.rect.left - self.rect.left, ball.rect.top - self.rect.top)
-        if self.mask.overlap(ball.mask, offset) is None:
-            return  # No collision
-
-        # Calculate push direction from car center to ball
-        delta = ball.pos - self.position
-        if delta.length() == 0:
-            delta = pygame.math.Vector2(0.1, 0.1)
-        push_dir = delta.normalize()
-
-        # Push ball out of the car
-        overlap_distance = 5.0
-        ball.pos += push_dir * overlap_distance
-        ball.rect.center = (round(ball.pos.x), round(ball.pos.y))
-
-        # Transfer component of car velocity along push direction
-        car_velocity_along_push = self.velocity.dot(push_dir)
-        ball.vel += push_dir * car_velocity_along_push * 0.3
+pygame.init()
+pygame.mixer.init()
