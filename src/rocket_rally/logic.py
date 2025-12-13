@@ -164,7 +164,7 @@ class BallSprite(pygame.sprite.Sprite):
             self.rect.center = (int(self.pos.x), int(self.pos.y))
 
 
-# Car sprite is based on this: https://stackoverflow.com/questions/62240557/how-could-i-make-a-basic-car-physics-in-pygame
+# Car sprite rotation is based on this: https://stackoverflow.com/questions/62240557/how-could-i-make-a-basic-car-physics-in-pygame
 class CarSprite(pygame.sprite.Sprite):
     """Car Sprite with basic acceleration, turning, braking and reverse."""
 
@@ -206,6 +206,7 @@ class CarSprite(pygame.sprite.Sprite):
         self.min_angle = math.radians(self.min_angle)
 
         self.image: pygame.Surface = self.rot_img[0]
+        self.mask: pygame.mask.Mask = pygame.mask.from_surface(self.image)
         self.rect: pygame.Rect = self.image.get_rect(center=(int(x), int(y)))
 
         # Physics parameters
@@ -217,40 +218,40 @@ class CarSprite(pygame.sprite.Sprite):
 
         self.velocity: pygame.math.Vector2 = pygame.math.Vector2(0.0, 0.0)
         self.position: pygame.math.Vector2 = pygame.math.Vector2(x, y)
-        self.friction: float = 0.90
+        self.friction: float = 0.75
 
     def turn(self, angle_degrees: float) -> None:
         """Turn the car by given degrees.
 
         Positive angle is anti-clockwise.
-        Steering automatically inverts when moving backwards.
+        Steering automatically inverts when reversing.
         """
         if abs(self.speed) < 0.05:
             return  # no turning while stationary
 
-        # Invert steering when moving backwards
-        steer_sign: float = -1.0 if self.speed < 0 else 1.0
+        # Invert steering when reversing
+        steer_sign: float = -1.0 if self.reversing else 1.0
 
         speed_factor: float = min(abs(self.speed) / self.max_speed, 1.0)
-
         self.heading += steer_sign * math.radians(angle_degrees) * speed_factor
-
-        self.heading %= 2 * math.pi
+        self.heading %= 2 * math.pi  # Keep heading in [0, 2π)
 
         image_index: int = int(self.heading / self.min_angle) % len(self.rot_img)
         if self.image is not self.rot_img[image_index]:
             center = self.rect.center
             self.image = self.rot_img[image_index]
             self.rect = self.image.get_rect(center=center)
+            # --- Update mask for collisions ---
+            self.mask = pygame.mask.from_surface(self.image)
 
     def accelerate(self, amount: float) -> None:
         """Increase speed forward or backward."""
-        if not self.reversing:
-            self.speed += amount
-            self.speed = min(self.speed, self.max_speed)
-        else:
-            self.speed -= amount
-            self.speed = max(self.speed, -self.max_reverse_speed)
+        self.speed += amount
+
+        if self.speed > 0:
+            self.speed = min(self.speed, self.max_speed)  # apply speed cap
+        elif self.speed < 0:
+            self.speed = max(self.speed, -self.max_reverse_speed)  # apply reverse speed cap
 
     def brake(self) -> None:
         """Slow the car down."""
@@ -261,104 +262,87 @@ class CarSprite(pygame.sprite.Sprite):
     def reverse(self) -> None:
         """Toggle forward/reverse driving."""
         self.speed = 0.0
-        self.reversing = not self.reversing
+        self.reversing = not self.reversing  # flip forwards / backwards state
 
     def update(self) -> None:
         """Update car position and velocity."""
+        # turns speed and angle into x,y vector
         self.velocity.from_polar((self.speed, math.degrees(self.heading)))
-        self.position += self.velocity
-        self.velocity *= self.friction
-        self.rect.center = (round(self.position.x), round(self.position.y))
+        self.position += self.velocity  # update position
+        self.velocity *= self.friction  # apply friction
+        self.rect.center = (round(self.position.x), round(self.position.y))  # update rectangle
 
+    # inspired by the ball wall collision
+    def handle_car_wall_collision(self, walls: Group[WallSprite]) -> None:
+        """Resolve collisions between this car and wall sprites using pixel-perfect masks.
 
-pygame.init()
-pygame.mixer.init()
+        Args:
+            walls: Sprite group with the walls.
+        """
+        # Check for collisions between one car and walls using masks, then store hit walls in list
+        hits = pygame.sprite.spritecollide(
+            self, walls, dokill=False, collided=pygame.sprite.collide_mask
+        )
 
-# ------------------------------
-# Screen setup
-# ------------------------------
-WIDTH, HEIGHT = 1200, 1000
-screen = pygame.display.set_mode((WIDTH, HEIGHT))
-pygame.display.set_caption('Ball + Wall Collision Test')
+        if not hits:
+            return
 
-clock = pygame.time.Clock()
+        for wall in hits:
+            # Offset between wall and car for mask overlap
+            offset = (wall.rect.left - self.rect.left, wall.rect.top - self.rect.top)
+            overlap = self.mask.overlap(wall.mask, offset)
+            if overlap is None:
+                continue
 
-# ------------------------------
-# Sprites
-# ------------------------------
-walls = create_screen_walls(WIDTH, HEIGHT)
+            # Compute overlap depth along each axis
+            overlap_x = min(
+                abs(self.rect.right - wall.rect.left), abs(self.rect.left - wall.rect.right)
+            )
+            overlap_y = min(
+                abs(self.rect.bottom - wall.rect.top), abs(self.rect.top - wall.rect.bottom)
+            )
 
-ball = BallSprite(WIDTH // 2, HEIGHT // 2)
+            # Push car out along the axis of least depths
+            if overlap_x < overlap_y:
+                # Horizontal push
+                if self.rect.centerx > wall.rect.centerx:
+                    self.position.x = float(wall.rect.right + self.rect.width / 2)
+                else:
+                    self.position.x = float(wall.rect.left - self.rect.width / 2)
+                self.speed *= -0.1  # bounce back effect
+            else:
+                # Vertical push
+                if self.rect.centery > wall.rect.centery:
+                    self.position.y = float(wall.rect.bottom + self.rect.height / 2)
+                else:
+                    self.position.y = float(wall.rect.top - self.rect.height / 2)
+                self.speed *= -0.1
 
-car_image = pygame.image.load('assets/cars/red_2.png').convert_alpha()
-red_car = CarSprite(car_image, WIDTH // 2, HEIGHT // 2)
+            # update sprite rectangle position
+            self.rect.center = (round(self.position.x), round(self.position.y))
 
-car_sprites = pygame.sprite.Group(red_car)
+    def handle_car_ball_collision(self, ball: BallSprite) -> None:
+        """Resolve collisions between a car and the ball using their masks.
 
-# ------------------------------
-# Main loop
-# ------------------------------
-running = True
-while running:
-    dt = clock.tick(60) / 1000.0
+        Args:
+            ball: The BallSprite object.
+        """
+        # Check mask collision
+        offset = (ball.rect.left - self.rect.left, ball.rect.top - self.rect.top)
+        if self.mask.overlap(ball.mask, offset) is None:
+            return  # No collision
 
-    # ------------------------------
-    # EVENTS (single loop!)
-    # ------------------------------
-    for event in pygame.event.get():
-        if event.type == pygame.QUIT:
-            running = False
+        # Calculate push direction from car center to ball
+        delta = ball.pos - self.position
+        if delta.length() == 0:
+            delta = pygame.math.Vector2(0.1, 0.1)
+        push_dir = delta.normalize()
 
-        elif event.type == pygame.KEYDOWN:
-            if event.key == pygame.K_r:
-                red_car.reverse()
+        # Push ball out of the car
+        overlap_distance = 5.0
+        ball.pos += push_dir * overlap_distance
+        ball.rect.center = (round(ball.pos.x), round(ball.pos.y))
 
-            elif event.key == pygame.K_SPACE:
-                red_car.brake()
-
-    # ------------------------------
-    # CONTINUOUS INPUT
-    # ------------------------------
-    keys = pygame.key.get_pressed()
-
-    # ---- BALL INPUT ----
-    ball_force = 0.5
-    if keys[pygame.K_LEFT]:
-        ball.vel.x -= ball_force
-    if keys[pygame.K_RIGHT]:
-        ball.vel.x += ball_force
-    if keys[pygame.K_UP]:
-        ball.vel.y -= ball_force
-    if keys[pygame.K_DOWN]:
-        ball.vel.y += ball_force
-
-    # ---- CAR INPUT ----
-    if keys[pygame.K_w]:
-        red_car.accelerate(0.3)
-    if keys[pygame.K_s]:
-        red_car.accelerate(-0.2)
-
-    if keys[pygame.K_a]:
-        red_car.turn(-2.0)
-    if keys[pygame.K_d]:
-        red_car.turn(2.0)
-
-    # ------------------------------
-    # UPDATE
-    # ------------------------------
-    ball.update()
-    ball.handle_ball_wall_collisions(walls)
-
-    car_sprites.update()
-
-    # ------------------------------
-    # DRAW
-    # ------------------------------
-    screen.fill((30, 30, 30))
-    walls.draw(screen)
-    screen.blit(ball.image, ball.rect)
-    car_sprites.draw(screen)
-
-    pygame.display.flip()
-
-pygame.quit()
+        # Transfer component of car velocity along push direction
+        car_velocity_along_push = self.velocity.dot(push_dir)
+        ball.vel += push_dir * car_velocity_along_push * 0.3
