@@ -1,10 +1,10 @@
-# Copyright 2025 Projektpraktikum Python.
 # SPDX-License-Identifier: Apache-2.0
+# Copyright 2025 Projektpraktikum Python.
 """Physics logic for game objects: base class, Ball, and Car."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import math
 from typing import TYPE_CHECKING
 
 import pygame
@@ -21,7 +21,15 @@ class WallSprite(pygame.sprite.Sprite):
     def __init__(
         self, x: int, y: int, width: int, height: int, color: tuple[int, int, int] = (80, 80, 80)
     ) -> None:
-        """Initialize a wall sprite."""
+        """Initialize a wall sprite.
+
+        Args:
+            x: float (x starting position)
+            y: float (y starting position)
+            width: int (of wall)
+            height: int (of wall)
+            color: tuple[int, int, int]
+        """
         pygame.sprite.Sprite.__init__(self)
 
         self.image = pygame.Surface((width, height))
@@ -39,9 +47,9 @@ def create_screen_walls(
     """
     walls: Group[WallSprite] = pygame.sprite.Group()
 
-    # Top wall
-    walls.add(WallSprite(0, 0, screen_width, wall_width))
     # Bottom wall
+    walls.add(WallSprite(0, 0, screen_width, wall_width))
+    # Top wall
     walls.add(WallSprite(0, screen_height - wall_width, screen_width, wall_width))
     # Left wall
     walls.add(WallSprite(0, 0, wall_width, screen_height))
@@ -57,6 +65,11 @@ class BallSprite(pygame.sprite.Sprite):
     def __init__(self, x: float, y: float, image_path: str = 'assets/icon.png') -> None:
         """Initialize a ball sprite.
 
+        Args:
+            x: float (x position)
+            y: float (y position)
+            image_path: str
+
         To use other png adjust the path in the constructor function, source is in assets folder.
         To create a ball: ball = BallSprite(x position, y position).
         """
@@ -64,7 +77,7 @@ class BallSprite(pygame.sprite.Sprite):
 
         # Load ball png
         self.image = pygame.image.load(image_path).convert_alpha()
-        scale_factor = 0.5
+        scale_factor = 0.2
         new_size = (
             int(self.image.get_width() * scale_factor),
             int(self.image.get_height() * scale_factor),
@@ -128,10 +141,10 @@ class BallSprite(pygame.sprite.Sprite):
             if depths_x < depths_y:
                 # Horizontal push
                 if self.rect.centerx > wall.rect.centerx:
-                    # Ball is right of wall → push right
+                    # Ball is right of wall: push right
                     self.pos.x = float(wall.rect.right + self.rect.width / 2)
                 else:
-                    # Ball is left of wall → push left
+                    # Ball is left of wall: push left
                     self.pos.x = float(wall.rect.left - self.rect.width / 2)
 
                 self.vel.x *= -self.bounce
@@ -139,10 +152,10 @@ class BallSprite(pygame.sprite.Sprite):
             else:
                 # Vertical push
                 if self.rect.centery > wall.rect.centery:
-                    # Ball is below wall → push downward
+                    # Ball is below wall: push down
                     self.pos.y = float(wall.rect.bottom + self.rect.height / 2)
                 else:
-                    # Ball is above wall → push upward
+                    # Ball is above wall: push up
                     self.pos.y = float(wall.rect.top - self.rect.height / 2)
 
                 self.vel.y *= -self.bounce
@@ -151,150 +164,120 @@ class BallSprite(pygame.sprite.Sprite):
             self.rect.center = (int(self.pos.x), int(self.pos.y))
 
 
-@dataclass
-class GameObject:
-    """Base class for objects with position, velocity, and basic physics."""
+# Car sprite is based on this: https://stackoverflow.com/questions/62240557/how-could-i-make-a-basic-car-physics-in-pygame
+class CarSprite(pygame.sprite.Sprite):
+    """Car Sprite with basic acceleration, turning, braking and reverse."""
 
-    x: float
-    y: float
-    x_velocity: float = 0.0
-    y_velocity: float = 0.0
+    def __init__(
+        self,
+        car_image: pygame.Surface,
+        x: float,
+        y: float,
+        rotations: int = 360,
+    ) -> None:
+        """Create a car sprite with pre-rotated images.
 
-    def update(self) -> None:
-        """Update position based on velocity."""
-        self.x += self.x_velocity
-        self.y += self.y_velocity
-
-    def apply_force(self, fx: float, fy: float) -> None:
-        """Apply a force to the object by changing its velocity.
-
-        Args:
-            fx (float): Force in the x direction.
-            fy (float): Force in the y direction.
+        The base car image must point upwards (north).
         """
-        self.x_velocity += fx
-        self.y_velocity += fy
+        pygame.sprite.Sprite.__init__(self)
 
+        scale_factor: float = 0.3
 
-@dataclass
-class Car(GameObject):
-    """Represents a 2D car with rectangular dimensions and speed."""
+        base_image = pygame.transform.smoothscale(
+            car_image,
+            (
+                int(car_image.get_width() * scale_factor),
+                int(car_image.get_height() * scale_factor),
+            ),
+        )
+        # Calculate pre rotated images and put in rot_img
+        self.rot_img: list[pygame.Surface] = []
+        self.min_angle: float = 360.0 / rotations
 
-    width: int = 40
-    height: int = 60
-    speed: float = 5.0
-    friction: float = 0.90
+        for i in range(rotations):
+            rotated_image = pygame.transform.rotozoom(
+                base_image,
+                360.0 - 90.0 - (i * self.min_angle),
+                1.0,
+            )
+            self.rot_img.append(rotated_image)
 
-    def move_input(self, dx: float, dy: float) -> None:
-        """Adds input to velocity."""
-        self.apply_force(dx * self.speed, dy * self.speed)
+        # Convert to radians for heading math
+        self.min_angle = math.radians(self.min_angle)
 
-    def update(self) -> None:
-        """Updates position and adds friction to velocity."""
-        super().update()
-        # apply friction (keeps car from drifting forever)
-        self.x_velocity *= self.friction
-        self.y_velocity *= self.friction
+        self.image: pygame.Surface = self.rot_img[0]
+        self.rect: pygame.Rect = self.image.get_rect(center=(int(x), int(y)))
 
-    def handle_car_wall_collision(self, game_width: int, game_height: int) -> None:
-        """Check if car collides with rectangle boundaries and then stop.
+        # Physics parameters
+        self.max_speed: float = 8.0
+        self.max_reverse_speed: float = 4.0
+        self.reversing: bool = False
+        self.heading: float = 0.0  # radians
+        self.speed: float = 0.0
 
-        Args:
-            game_width (int): Width of the game field.
-            game_height (int): Height of the game field.
+        self.velocity: pygame.math.Vector2 = pygame.math.Vector2(0.0, 0.0)
+        self.position: pygame.math.Vector2 = pygame.math.Vector2(x, y)
+        self.friction: float = 0.90
+
+    def turn(self, angle_degrees: float) -> None:
+        """Turn the car by given degrees.
+
+        Positive angle is anti-clockwise.
+        Steering automatically inverts when moving backwards.
         """
-        # Left wall
-        limit_left = self.width / 2
-        if self.x < limit_left:
-            self.x = limit_left
-            self.x_velocity *= -0.6
+        if abs(self.speed) < 0.05:
+            return  # no turning while stationary
 
-        # Right wall
-        limit_right = game_width - self.width / 2
-        if self.x > limit_right:
-            self.x = limit_right
-            self.x_velocity *= -0.6
+        # Invert steering when moving backwards
+        steer_sign: float = -1.0 if self.speed < 0 else 1.0
 
-        # Top wall
-        limit_top = self.height / 2
-        if self.y < limit_top:
-            self.y = limit_top
-            self.y_velocity *= -0.6
+        speed_factor: float = min(abs(self.speed) / self.max_speed, 1.0)
 
-        # Bottom wall
-        limit_bottom = game_height - self.height / 2
-        if self.y > limit_bottom:
-            self.y = limit_bottom
-            self.y_velocity *= -0.6
+        self.heading += steer_sign * math.radians(angle_degrees) * speed_factor
 
-    # Used LLM assistance for implementation
-    def handle_car_car_collision(self, other: Car) -> None:
-        """Handles collisions between two cars."""
-        # Half car sizes
-        half_w1, half_h1 = self.width / 2, self.height / 2
-        half_w2, half_h2 = other.width / 2, other.height / 2
+        self.heading %= 2 * math.pi
 
-        # Distance between centers
-        dx = other.x - self.x
-        dy = other.y - self.y
+        image_index: int = int(self.heading / self.min_angle) % len(self.rot_img)
+        if self.image is not self.rot_img[image_index]:
+            center = self.rect.center
+            self.image = self.rot_img[image_index]
+            self.rect = self.image.get_rect(center=center)
 
-        # Calculate overlaps
-        overlap_x = half_w1 + half_w2 - abs(dx)
-        overlap_y = half_h1 + half_h2 - abs(dy)
-
-        # No collision
-        if overlap_x <= 0 or overlap_y <= 0:
-            return
-
-        # Choose axis with the least overlap (smallest push)
-        if overlap_x < overlap_y:
-            # Resolve horizontally
-            if dx > 0:
-                push = overlap_x / 2
-                self.x -= push
-                other.x += push
-            else:
-                push = overlap_x / 2
-                self.x += push
-                other.x -= push
-
-            # Add velocity reaction
-            self.x_velocity *= -0.3
-            other.x_velocity *= -0.3
-
+    def accelerate(self, amount: float) -> None:
+        """Increase speed forward or backward."""
+        if not self.reversing:
+            self.speed += amount
+            self.speed = min(self.speed, self.max_speed)
         else:
-            # Resolve vertically
-            if dy > 0:
-                push = overlap_y / 2
-                self.y -= push
-                other.y += push
-            else:
-                push = overlap_y / 2
-                self.y += push
-                other.y -= push
+            self.speed -= amount
+            self.speed = max(self.speed, -self.max_reverse_speed)
 
-            # Add velocity reaction
-            self.y_velocity *= -0.3
-            other.y_velocity *= -0.3
+    def brake(self) -> None:
+        """Slow the car down."""
+        self.speed *= 0.5
+        if abs(self.speed) < 0.1:
+            self.speed = 0.0
 
+    def reverse(self) -> None:
+        """Toggle forward/reverse driving."""
+        self.speed = 0.0
+        self.reversing = not self.reversing
 
-# later add to game loop:
-# define screen dimensions
-# screen_width
-# screen_height
-# walls = create_screen_walls(screen_width, screen_height
-
-# In the game loop
-# ball.update(
-# ball.handle_wall_collisions(walls
+    def update(self) -> None:
+        """Update car position and velocity."""
+        self.velocity.from_polar((self.speed, math.degrees(self.heading)))
+        self.position += self.velocity
+        self.velocity *= self.friction
+        self.rect.center = (round(self.position.x), round(self.position.y))
 
 
 pygame.init()
+pygame.mixer.init()
 
 # ------------------------------
 # Screen setup
 # ------------------------------
-WIDTH, HEIGHT = 800, 600
+WIDTH, HEIGHT = 1200, 1000
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
 pygame.display.set_caption('Ball + Wall Collision Test')
 
@@ -307,38 +290,74 @@ walls = create_screen_walls(WIDTH, HEIGHT)
 
 ball = BallSprite(WIDTH // 2, HEIGHT // 2)
 
+car_image = pygame.image.load('assets/cars/red_2.png').convert_alpha()
+red_car = CarSprite(car_image, WIDTH // 2, HEIGHT // 2)
+
+car_sprites = pygame.sprite.Group(red_car)
+
 # ------------------------------
 # Main loop
 # ------------------------------
 running = True
 while running:
-    dt = clock.tick(60) / 1000
+    dt = clock.tick(60) / 1000.0
 
-    # --- INPUT ---
+    # ------------------------------
+    # EVENTS (single loop!)
+    # ------------------------------
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
 
+        elif event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_r:
+                red_car.reverse()
+
+            elif event.key == pygame.K_SPACE:
+                red_car.brake()
+
+    # ------------------------------
+    # CONTINUOUS INPUT
+    # ------------------------------
     keys = pygame.key.get_pressed()
-    force = 0.5
 
-    if keys[pygame.K_LEFT] or keys[pygame.K_a]:
-        ball.vel.x -= force
-    if keys[pygame.K_RIGHT] or keys[pygame.K_d]:
-        ball.vel.x += force
-    if keys[pygame.K_UP] or keys[pygame.K_w]:
-        ball.vel.y -= force
-    if keys[pygame.K_DOWN] or keys[pygame.K_s]:
-        ball.vel.y += force
+    # ---- BALL INPUT ----
+    ball_force = 0.5
+    if keys[pygame.K_LEFT]:
+        ball.vel.x -= ball_force
+    if keys[pygame.K_RIGHT]:
+        ball.vel.x += ball_force
+    if keys[pygame.K_UP]:
+        ball.vel.y -= ball_force
+    if keys[pygame.K_DOWN]:
+        ball.vel.y += ball_force
 
-    # --- UPDATE ---
+    # ---- CAR INPUT ----
+    if keys[pygame.K_w]:
+        red_car.accelerate(0.3)
+    if keys[pygame.K_s]:
+        red_car.accelerate(-0.2)
+
+    if keys[pygame.K_a]:
+        red_car.turn(-2.0)
+    if keys[pygame.K_d]:
+        red_car.turn(2.0)
+
+    # ------------------------------
+    # UPDATE
+    # ------------------------------
     ball.update()
     ball.handle_ball_wall_collisions(walls)
 
-    # --- DRAW ---
+    car_sprites.update()
+
+    # ------------------------------
+    # DRAW
+    # ------------------------------
     screen.fill((30, 30, 30))
     walls.draw(screen)
     screen.blit(ball.image, ball.rect)
+    car_sprites.draw(screen)
 
     pygame.display.flip()
 
