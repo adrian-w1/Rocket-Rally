@@ -3,12 +3,9 @@
 """GUI für Rocket Rally Game."""
 
 from pathlib import Path
-
-
 from typing import TYPE_CHECKING
 
 import pygame
-import pygame.draw
 
 if TYPE_CHECKING:
     from pygame.sprite import Group
@@ -90,9 +87,9 @@ while running:
     keys = pygame.key.get_pressed()
 
     if keys[pygame.K_w]:
-        cars[0].acclerate(0.3)
+        cars[0].accelerate(0.3)
     if keys[pygame.K_s]:
-        cars[0].acclerate(-0.2)
+        cars[0].accelerate(-0.2)
     if keys[pygame.K_a]:
         cars[0].turn(-4.0)
     if keys[pygame.K_d]:
