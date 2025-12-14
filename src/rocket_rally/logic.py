@@ -131,7 +131,7 @@ class BallSprite(pygame.sprite.Sprite):
                 abs(self.rect.top - wall.rect.bottom),
             )
 
-            # Resolve collision in the axis with smallest depths
+            # Push ball out of wall along collision in the axis with least depths
             if depths_x < depths_y:
                 # Horizontal push
                 if self.rect.centerx > wall.rect.centerx:
@@ -164,9 +164,9 @@ class CarSprite(pygame.sprite.Sprite):
 
     def __init__(
         self,
-        car_image: pygame.Surface,
         x: float,
         y: float,
+        car_image: pygame.Surface,
         rotations: int = 360,
     ) -> None:
         """Create a car sprite with pre-rotated images.
@@ -203,7 +203,7 @@ class CarSprite(pygame.sprite.Sprite):
         # vector with lenght speed and points into direction of heading
         self.velocity: pygame.math.Vector2 = pygame.math.Vector2(0.0, 0.0)
         self.position: pygame.math.Vector2 = pygame.math.Vector2(x, y)
-        self.friction: float = 0.90
+        self.friction: float = 0.99
 
     def turn(self, angle_degrees: float) -> None:
         """Turn the car by given degrees.
@@ -247,11 +247,11 @@ class CarSprite(pygame.sprite.Sprite):
     def update(self) -> None:
         """Update car position and velocity."""
         self.velocity.from_polar((self.speed, math.degrees(self.heading)))
+        self.speed *= self.friction
         self.position += self.velocity
-        self.velocity *= self.friction
         self.rect.center = (round(self.position.x), round(self.position.y))
 
-    # currently using the rectangle of the car, in future: image mask for pixel collisions
+    # NOTE: currently using the rectangle of the car, in future: image mask for pixel collisions
     def handle_car_wall_collision(self, walls: Group[WallSprite]) -> None:
         """Rectangle based collision between car and wall sprites."""
         for wall in walls:
@@ -259,43 +259,44 @@ class CarSprite(pygame.sprite.Sprite):
                 continue
 
             # calculate offset for each wall
-            dx_left = self.rect.right - wall.rect.left
-            dx_right = wall.rect.right - self.rect.left
-            dy_top = self.rect.bottom - wall.rect.top
-            dy_bottom = wall.rect.bottom - self.rect.top
+            dx_right = self.rect.right - wall.rect.left
+            dx_left = wall.rect.right - self.rect.left
+            dy_bottom = self.rect.bottom - wall.rect.top
+            dy_top = wall.rect.bottom - self.rect.top
 
             # check which wall is closest = collision
-            min_dx = min(dx_left, dx_right)
-            min_dy = min(dy_top, dy_bottom)
+            min_dx = min(dx_right, dx_left)
+            min_dy = min(dy_bottom, dy_top)
 
-            # Resolve along smallest collision axis
+            # Push car out of wall along smallest collision axis
             if min_dx < min_dy:
                 # Horizontal collision
-                if dx_left < dx_right:
-                    # Hit left side of wall
-                    self.position.x -= dx_left
+                if dx_right < dx_left:
+                    # Hit right wall
+                    self.position.x -= dx_right
                 else:
-                    # Hit right side of wall
-                    self.position.x += dx_right
+                    # Hit left wall
+                    self.position.x += dx_left
 
-                self.velocity.x = -self.velocity.x * 0.6  # add bouce back
+                self.velocity.x = -self.velocity.x * 0.3  # add bounce  NOTE: currently overwritten
 
             else:
                 # Vertical collision
-                if dy_top < dy_bottom:
-                    # Hit top of wall
-                    self.position.y -= dy_top
+                if dy_bottom < dy_top:
+                    # Hit bottom wall
+                    self.position.y -= dy_bottom
                 else:
-                    # Hit bottom of wall
-                    self.position.y += dy_bottom
+                    # Hit top wall
+                    self.position.y += dy_top
 
-                self.velocity.y = -self.velocity.y * 0.6
+                self.velocity.y = -self.velocity.y * 0.3
 
-            # Sync rect & speed
+            # Sync rectangle & speed
             self.rect.center = (round(self.position.x), round(self.position.y))
             self.speed = self.velocity.length()
 
     # behaves a bit weird at the moment because mask collision and rotating car
+    # AI suggested this approach
     def handle_car_ball_collision(self, ball: BallSprite) -> None:
         """Resolve collisions between a car and the ball using their masks."""
         # Check mask overlap
@@ -317,3 +318,68 @@ class CarSprite(pygame.sprite.Sprite):
         # Transfer component of car velocity along push direction
         car_velocity_along_push = self.velocity.dot(push_dir)
         ball.vel += push_dir * car_velocity_along_push * 0.3
+
+
+# for now also rectangle based, NOT a car method just a function to call
+def handle_all_car_collisions(car_group: pygame.sprite.Group[CarSprite]) -> None:
+    """Rectangle based collision for all cars in a group. Iterates over all pairs of cars.
+
+    Args:
+        car_group: Pygame sprite group containing CarSprite objects.
+    """
+    cars = list(car_group.sprites())
+
+    for i in range(4):
+        car_a = cars[i]
+        for j in range(i + 1, 4):
+            car_b = cars[j]
+
+            if not car_a.rect.colliderect(car_b.rect):  # check for sprite collision
+                continue
+
+            # calculate offset for each side of the cars
+            dx_left = car_a.rect.right - car_b.rect.left
+            dx_right = car_b.rect.right - car_a.rect.left
+            dy_top = car_a.rect.bottom - car_b.rect.top
+            dy_bottom = car_b.rect.bottom - car_a.rect.top
+
+            # check which sides are closest of the two cars
+            min_dx = min(dx_left, dx_right)
+            min_dy = min(dy_top, dy_bottom)
+
+            bounce = 0.5
+
+            # push the cars out of eachother
+            if min_dx < min_dy:
+                # Horizontal collision
+                if dx_left < dx_right:
+                    # car_a hit car_b on the left
+                    car_a.position.x -= min_dx / 2
+                    car_b.position.x += min_dx / 2
+                else:
+                    # car_a hit car_b on the right
+                    car_a.position.x += min_dx / 2
+                    car_b.position.x -= min_dx / 2
+
+                car_a.velocity.x *= -bounce
+                car_b.velocity.x *= -bounce
+
+            else:
+                # Vertical collision
+                if dy_top < dy_bottom:
+                    # car_a hit car_b on top
+                    car_a.position.y -= min_dy / 2
+                    car_b.position.y += min_dy / 2
+                else:
+                    # car_a hit car_b on bottom
+                    car_a.position.y += min_dy / 2
+                    car_b.position.y -= min_dy / 2
+
+                car_a.velocity.y *= -bounce
+                car_b.velocity.y *= -bounce
+
+            # Sync rectangles & speeds
+            car_a.rect.center = (round(car_a.position.x), round(car_a.position.y))
+            car_b.rect.center = (round(car_b.position.x), round(car_b.position.y))
+            car_a.speed = car_a.velocity.length()
+            car_b.speed = car_b.velocity.length()

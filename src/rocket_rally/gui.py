@@ -60,7 +60,7 @@ ball = lg.BallSprite(x=screen_width // 2, y=screen_height // 2, image=ball_image
 # initialize cars
 
 cars = []
-cars = [lg.CarSprite(img, x, y) for img, (x, y) in zip(car_images, start_positions, strict=True)]
+cars = [lg.CarSprite(x, y, img) for img, (x, y) in zip(car_images, start_positions, strict=True)]
 
 car_group = pygame.sprite.Group(cars)
 
@@ -75,7 +75,7 @@ while running:
             running = False
 
     keys = pygame.key.get_pressed()
-
+    # controls car 1
     if keys[pygame.K_w]:
         cars[0].accelerate(0.3)
     if keys[pygame.K_s]:
@@ -84,6 +84,33 @@ while running:
         cars[0].turn(-4.0)
     if keys[pygame.K_d]:
         cars[0].turn(4.0)
+    # controls car 2
+    if keys[pygame.K_UP]:
+        cars[1].accelerate(0.3)
+    if keys[pygame.K_DOWN]:
+        cars[1].accelerate(-0.2)
+    if keys[pygame.K_RIGHT]:
+        cars[1].turn(-4.0)
+    if keys[pygame.K_LEFT]:
+        cars[1].turn(4.0)
+    # controls car 3
+    if keys[pygame.K_t]:
+        cars[2].accelerate(0.3)
+    if keys[pygame.K_g]:
+        cars[2].accelerate(-0.2)
+    if keys[pygame.K_f]:
+        cars[2].turn(-4.0)
+    if keys[pygame.K_h]:
+        cars[2].turn(4.0)
+    # controls car 4
+    if keys[pygame.K_i]:
+        cars[3].accelerate(0.3)
+    if keys[pygame.K_k]:
+        cars[3].accelerate(-0.2)
+    if keys[pygame.K_j]:
+        cars[3].turn(-4.0)
+    if keys[pygame.K_l]:
+        cars[3].turn(4.0)
 
     screen.fill('gray')
 
@@ -94,6 +121,8 @@ while running:
         c.update()
         c.handle_car_wall_collision(walls)
         c.handle_car_ball_collision(ball)
+
+    lg.handle_all_car_collisions(car_group)
 
     walls.draw(screen)
     for wall in walls:
