@@ -3,7 +3,6 @@
 """GUI für Rocket Rally Game."""
 
 import importlib.resources
-from pathlib import Path
 
 import pygame
 

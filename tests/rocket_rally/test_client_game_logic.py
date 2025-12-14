@@ -137,9 +137,14 @@ class TestClientStateMachine:
         state_msg = {
             'type': 'state',
             'players': {
-                'p1': {'id': 'p1', 'pos': {'x': 100.0, 'y': 200.0}, 'vel': {'x': 0.0, 'y': 0.0}},
+                'p1': {
+                    'id': 'p1',
+                    'fri': 0.0,
+                    'pos': {'x': 100.0, 'y': 200.0},
+                    'vel': {'x': 0.0, 'y': 0.0},
+                },
             },
-            'ball': {'pos': {'x': 400.0, 'y': 300.0}, 'vel': {'x': 1.0, 'y': 1.0}},
+            'ball': {'fri': 0.0, 'pos': {'x': 400.0, 'y': 300.0}, 'vel': {'x': 1.0, 'y': 1.0}},
             'tick': 42,
         }
         mock_client.receive_queue.put(state_msg)
@@ -362,9 +367,14 @@ class TestClientGameLogicIntegration:
         state_msg = {
             'type': 'state',
             'players': {
-                'p1': {'id': 'p1', 'pos': {'x': 100.0, 'y': 200.0}, 'vel': {'x': 0.0, 'y': 0.0}}
+                'p1': {
+                    'id': 'p1',
+                    'fri': 0.0,
+                    'pos': {'x': 100.0, 'y': 200.0},
+                    'vel': {'x': 0.0, 'y': 0.0},
+                }
             },
-            'ball': {'pos': {'x': 400.0, 'y': 300.0}, 'vel': {'x': 1.0, 'y': 1.0}},
+            'ball': {'fri': 0.0, 'pos': {'x': 400.0, 'y': 300.0}, 'vel': {'x': 1.0, 'y': 1.0}},
             'tick': 1,
         }
         mock_client.receive_queue.put(state_msg)

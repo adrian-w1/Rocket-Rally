@@ -6,7 +6,7 @@ import json
 from dataclasses import asdict, dataclass, field
 from typing import TypedDict
 
-from rocket_rally.logic import Ball, Car
+from rocket_rally.logic import BallSprite, CarSprite
 
 default_x: float = 200
 default_y: float = 200
@@ -35,6 +35,7 @@ class Player:
     """Player Class."""
 
     id: str
+    fri: float = 0
     pos: FloatVec = field(default_factory=FloatVec)
     vel: FloatVec = field(default_factory=FloatVec)
 
@@ -43,6 +44,7 @@ class PlayerDict(TypedDict):
     """Player dictionary type."""
 
     id: str
+    fri: float
     pos: FloatVecDict
     vel: FloatVecDict
 
@@ -51,6 +53,7 @@ class PlayerDict(TypedDict):
 class SimpleBall:
     """SimpleBall class."""
 
+    fri: float = 0
     pos: FloatVec = field(default_factory=FloatVec)
     vel: FloatVec = field(default_factory=FloatVec)
 
@@ -58,6 +61,7 @@ class SimpleBall:
 class SimpleBallDict(TypedDict):
     """SimpleBall dictionary type."""
 
+    fri: float
     pos: FloatVecDict
     vel: FloatVecDict
 
@@ -96,12 +100,19 @@ def floatvec_from_dict(d: FloatVecDict) -> FloatVec:
 
 def ball_from_dict(d: SimpleBallDict) -> SimpleBall:
     """Turns dict into ball."""
-    return SimpleBall(pos=floatvec_from_dict(d['pos']), vel=floatvec_from_dict(d['vel']))
+    return SimpleBall(
+        fri=(d['fri']), pos=floatvec_from_dict(d['pos']), vel=floatvec_from_dict(d['vel'])
+    )
 
 
 def player_from_dict(d: PlayerDict) -> Player:
     """Turns dict into player."""
-    return Player(id=d['id'], pos=floatvec_from_dict(d['pos']), vel=floatvec_from_dict(d['vel']))
+    return Player(
+        fri=(d['fri']),
+        id=d['id'],
+        pos=floatvec_from_dict(d['pos']),
+        vel=floatvec_from_dict(d['vel']),
+    )
 
 
 def gamestate_from_dict(d: GamestateDict) -> Gamestate:
@@ -112,28 +123,44 @@ def gamestate_from_dict(d: GamestateDict) -> Gamestate:
     return Gamestate(players, ball_from_dict(d['ball']), d['tick'])
 
 
-def car_to_data(c: Car, pid: str) -> str:
-    """Turn car into player into json data."""
+""" def car_to_data(c: Car, pid: str) -> str:
+    Turn car into player into json data.
     p = Player(pid, FloatVec(x=c.x, y=c.y), FloatVec(x=c.x_velocity, y=c.y_velocity))
-    return player_to_json(p)
+    return player_to_json(p) """
 
 
-def player_to_car(p: Player) -> Car:
+def player_to_car(p: Player, c: CarSprite) -> CarSprite:
     """Converts player to car."""
-    return Car(x=p.pos.x, y=p.pos.y, x_velocity=p.vel.x, y_velocity=p.vel.y)
+    c.position.x = p.pos.x
+    c.position.y = p.pos.y
+
+    c.velocity.x = p.vel.x
+    c.velocity.y = p.vel.y
+
+    c.friction = p.fri
+    return c
 
 
-def simpleball_to_ball(s: SimpleBall) -> Ball:
+def simpleball_to_ball(s: SimpleBall, b: BallSprite) -> BallSprite:
     """Converts simpleball to ball."""
-    return Ball(s.pos.x, s.pos.y, s.vel.x, s.vel.y)
+    b.pos.x = s.pos.x
+    b.pos.y = s.pos.y
+
+    b.vel.x = s.vel.x
+    b.vel.y = s.vel.y
+
+    b.friction = s.fri
+    return b
 
 
-def gamestate_to_lg(g: Gamestate) -> list[Car | Ball]:
+def gamestate_to_lg(
+    g: Gamestate, c: list[CarSprite], b: BallSprite
+) -> list[CarSprite | BallSprite]:
     """Generates list of cars and ball from gamestate."""
     return [
-        player_to_car(g.players['p1']),
-        player_to_car(g.players['p2']),
-        player_to_car(g.players['p3']),
-        player_to_car(g.players['p4']),
-        simpleball_to_ball(g.ball),
+        player_to_car(g.players['p1'], c[0]),
+        player_to_car(g.players['p2'], c[1]),
+        player_to_car(g.players['p3'], c[2]),
+        player_to_car(g.players['p4'], c[3]),
+        simpleball_to_ball(g.ball, b),
     ]
