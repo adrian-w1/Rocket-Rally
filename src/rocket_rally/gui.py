@@ -2,11 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """GUI für Rocket Rally Game."""
 
+import importlib.resources
 from pathlib import Path
 
 import pygame
 
-from . import logic as lg
+from rocket_rally import logic as lg
 
 # uv run python -m src.rocket_rally.gui
 
@@ -28,18 +29,22 @@ screen_width = int(info.current_w * 0.8)
 screen_height = int(info.current_h * 0.8)
 screen = pygame.display.set_mode((screen_width, screen_height))
 
-current_dir = Path(__file__).parent
+
 image_paths = [
-    current_dir / 'assets' / 'cars' / 'red.png',
-    current_dir / 'assets' / 'cars' / 'red_2.png',
-    current_dir / 'assets' / 'cars' / 'white.png',
-    current_dir / 'assets' / 'cars' / 'yellow.png',
+    importlib.resources.files('rocket_rally') / 'assets' / 'cars' / 'red.png',
+    importlib.resources.files('rocket_rally') / 'assets' / 'cars' / 'red_2.png',
+    importlib.resources.files('rocket_rally') / 'assets' / 'cars' / 'white.png',
+    importlib.resources.files('rocket_rally') / 'assets' / 'cars' / 'yellow.png',
 ]
 
 # https://www.artstation.com/artwork/aeJ59
-ball_image = create_image(pygame.image.load(current_dir / 'assets' / 'icon.png'), 0.03)
+ball_image = create_image(
+    pygame.image.load(str(importlib.resources.files('rocket_rally') / 'assets' / 'icon.png')), 0.03
+)
 
-car_images = [create_image(pygame.image.load(path).convert_alpha(), 0.05) for path in image_paths]
+car_images = [
+    create_image(pygame.image.load(str(path)).convert_alpha(), 0.05) for path in image_paths
+]
 
 start_positions = [
     (screen_width // 4, screen_height // 4),
