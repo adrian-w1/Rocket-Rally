@@ -56,6 +56,7 @@ start_positions = [
 # initialize walls
 
 walls = lg.create_screen_walls(screen_width, screen_height)
+goals = lg.create_goals(screen_width, screen_height)
 
 # initialize ball
 

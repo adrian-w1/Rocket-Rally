@@ -39,9 +39,11 @@ class WallSprite(pygame.sprite.Sprite):
 
 
 def create_screen_walls(
-    screen_width: int, screen_height: int, wall_width: int = 20
+    screen_width: int, screen_height: int, wall_width: int = 20, h_factor: float = 0.35
 ) -> Group[WallSprite]:
     """Create 4 wall sprites around the edges of the screen.
+
+    h(eight)_factor: screen_height * h_factor => height of wall above goal and beneath.
 
     To create group of walls: walls = create_screen_walls(screen_width, screen_height).
     """
@@ -51,12 +53,72 @@ def create_screen_walls(
     walls.add(WallSprite(0, 0, screen_width, wall_width))
     # Bottom wall
     walls.add(WallSprite(0, screen_height - wall_width, screen_width, wall_width))
-    # Left wall
-    walls.add(WallSprite(0, 0, wall_width, screen_height))
-    # Right wall
-    walls.add(WallSprite(screen_width - wall_width, 0, wall_width, screen_height))
-
+    # Left top wall
+    walls.add(WallSprite(0, 0, wall_width, round(screen_height * h_factor)))
+    # Left bottom wall
+    walls.add(
+        WallSprite(0, round(screen_height * 0.65), wall_width, round(screen_height * h_factor))
+    )
+    # left wall behind goal
+    walls.add(WallSprite(0, round(screen_height * h_factor), 5, round(screen_height * 0.3)))
+    # Right top wall
+    walls.add(WallSprite(screen_width - wall_width, 0, wall_width, round(screen_height * h_factor)))
+    # Right bottom wall
+    walls.add(
+        WallSprite(
+            screen_width - wall_width,
+            round(screen_height * 0.65),
+            wall_width,
+            round(screen_height * h_factor),
+        )
+    )
+    # right wall behind goal
+    walls.add(
+        WallSprite(screen_width - 5, round(screen_height * 0.35), 5, round(screen_height * 0.3))
+    )
     return walls
+
+
+class GoalSprite(pygame.sprite.Sprite):
+    """A goal."""
+
+    def __init__(
+        self, x: int, y: int, width: int, height: int, color: tuple[int, int, int] = (80, 80, 80)
+    ) -> None:
+        """Initialize a goal sprite.
+
+        Args:
+            x: float (x starting position)
+            y: float (y starting position)
+            width: int (of wall)
+            height: int (of wall)
+            color: tuple[int, int, int]
+        """
+        pygame.sprite.Sprite.__init__(self)
+
+        self.image = pygame.Surface((width, height))
+        self.image.fill(color)
+        self.rect = self.image.get_rect(topleft=(x, y))
+        self.mask = pygame.mask.from_surface(self.image)
+
+
+def create_goals(screen_width: int, screen_height: int, goal_width: int = 20) -> Group[GoalSprite]:
+    """Create two goals on the left and right side of the screen."""
+    goals: Group[GoalSprite] = pygame.sprite.Group()
+
+    # left goal
+    goals.add(GoalSprite(0, round(screen_height * 0.3), goal_width, round(screen_height * 0.4)))
+    # right goal
+    goals.add(
+        GoalSprite(
+            screen_width - goal_width,
+            round(screen_height * 0.3),
+            goal_width,
+            round(screen_height * 0.4),
+        )
+    )
+
+    return goals
 
 
 class BallSprite(pygame.sprite.Sprite):
