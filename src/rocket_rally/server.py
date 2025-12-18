@@ -4,6 +4,11 @@
 
 from __future__ import annotations
 
+import os
+
+# Use pygame screen functions without displaying screen
+os.environ['SDL_VIDEODRIVER'] = 'dummy'
+
 import asyncio
 import contextlib
 import json

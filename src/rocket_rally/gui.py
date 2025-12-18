@@ -11,134 +11,110 @@ from rocket_rally import logic as lg
 # uv run python -m src.rocket_rally.gui
 
 
-def create_image(image: pygame.Surface, size: float) -> pygame.Surface:
-    """Resizes images to screen resolution."""
-    window_width = screen_width
+class PlayingGame:
+    """Initialize game."""
+    def __init__(self) -> None:
+        """Initialize self."""
+        pygame.init()
 
-    image_width = int(window_width * size)
-    image_height = int(image.get_height() * (image_width / image.get_width()))
-
-    return pygame.transform.scale(image, (image_width, image_height))
-
-
-pygame.init()
-
-info = pygame.display.Info()
-screen_width = int(info.current_w * 0.8)
-screen_height = int(info.current_h * 0.8)
-screen = pygame.display.set_mode((screen_width, screen_height))
+        info = pygame.display.Info()
+        self.screen_width = int(info.current_w * 0.8)
+        self.screen_height = int(info.current_h * 0.8)
+        self.screen = pygame.display.set_mode((self.screen_width, self.screen_height))
 
 
-image_paths = [
-    importlib.resources.files('rocket_rally') / 'assets' / 'cars' / 'red.png',
-    importlib.resources.files('rocket_rally') / 'assets' / 'cars' / 'red_2.png',
-    importlib.resources.files('rocket_rally') / 'assets' / 'cars' / 'white.png',
-    importlib.resources.files('rocket_rally') / 'assets' / 'cars' / 'yellow.png',
-]
+        image_paths = [
+            importlib.resources.files('rocket_rally') / 'assets' / 'cars' / 'red.png',
+            importlib.resources.files('rocket_rally') / 'assets' / 'cars' / 'red_2.png',
+            importlib.resources.files('rocket_rally') / 'assets' / 'cars' / 'white.png',
+            importlib.resources.files('rocket_rally') / 'assets' / 'cars' / 'yellow.png',
+        ]
 
-# https://www.artstation.com/artwork/aeJ59
-ball_image = create_image(
-    pygame.image.load(str(importlib.resources.files('rocket_rally') / 'assets' / 'icon.png')), 0.03
-)
+        # https://www.artstation.com/artwork/aeJ59
+        self.ball_image = self.create_image(
+            pygame.image.load(str(importlib.resources.files('rocket_rally') / 'assets' / 'icon.png')), 0.03
+        )
 
-car_images = [
-    create_image(pygame.image.load(str(path)).convert_alpha(), 0.05) for path in image_paths
-]
+        car_images = [
+            self.create_image(pygame.image.load(str(path)).convert_alpha(), 0.05) for path in image_paths
+        ]
+        #muss auf server passieren !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+        start_positions = [
+            (self.screen_width // 4, self.screen_height // 4),
+            (3 * self.screen_width // 4, self.screen_height // 4),
+            (self.screen_width // 4, 3 * self.screen_height // 4),
+            (3 * self.screen_width // 4, 3 * self.screen_height // 4),
+        ]
 
-start_positions = [
-    (screen_width // 4, screen_height // 4),
-    (3 * screen_width // 4, screen_height // 4),
-    (screen_width // 4, 3 * screen_height // 4),
-    (3 * screen_width // 4, 3 * screen_height // 4),
-]
+
+        # initialize walls
+
+        self.walls = lg.create_screen_walls(self.screen_width, self.screen_height)
+        self.goals = lg.create_goals(self.screen_width, self.screen_height)
+
+        # initialize ball
+
+        self.ball = lg.BallSprite(x=self.screen_width // 2, y=self.screen_height // 2, image=self.ball_image)
+
+        # initialize cars
+
+        self.cars = [lg.CarSprite(x, y, img) for img, (x, y) in zip(car_images, start_positions, strict=True)]
+
+        self.car_group = pygame.sprite.Group(self.cars)
+
+    def create_image(self, image: pygame.Surface, size: float) -> pygame.Surface:
+        """Resizes images to screen resolution."""
+        window_width = self.screen_width
+
+        image_width = int(window_width * size)
+        image_height = int(image.get_height() * (image_width / image.get_width()))
+
+        return pygame.transform.scale(image, (image_width, image_height))
+
+    def draw_game(self) -> None:
+        """Draw game."""
+        self.screen.blit(self.ball_image, self.ball.rect)
+        self.car_group.draw(self.screen)
+
+        for c in self.car_group:
+            pygame.draw.rect(self.screen, (255, 0, 0), c.rect, 2)
+        pygame.display.flip()
+
+    def init_window(self) -> None:
+        """Initialize Window."""
+        self.screen.fill('gray')
+        self.walls.draw(self.screen)
+        for wall in self.walls:
+            pygame.draw.rect(self.screen, (255, 0, 0), wall.rect, 2)
 
 
-# initialize walls
 
-walls = lg.create_screen_walls(screen_width, screen_height)
-goals = lg.create_goals(screen_width, screen_height)
-
-# initialize ball
-
-ball = lg.BallSprite(x=screen_width // 2, y=screen_height // 2, image=ball_image)
-
-# initialize cars
-
-cars = []
-cars = [lg.CarSprite(x, y, img) for img, (x, y) in zip(car_images, start_positions, strict=True)]
-
-car_group = pygame.sprite.Group(cars)
-
-clock = pygame.time.Clock()
-FPS = 60
-
-running = True
-
-while running:
-    for event in pygame.event.get():
-        if event.type == pygame.QUIT:
-            running = False
-
+#muss auf server passieren !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+""" def register_input(self) -> None:
+    Registers INput.
     keys = pygame.key.get_pressed()
     # controls car 1
     if keys[pygame.K_w]:
-        cars[0].accelerate(0.3)
+        self.cars[0].accelerate(0.3)
     if keys[pygame.K_s]:
-        cars[0].accelerate(-0.2)
+        self.cars[0].accelerate(-0.2)
     if keys[pygame.K_a]:
-        cars[0].turn(-4.0)
+        self.cars[0].turn(-4.0)
     if keys[pygame.K_d]:
-        cars[0].turn(4.0)
-    # controls car 2
-    if keys[pygame.K_UP]:
-        cars[1].accelerate(0.3)
-    if keys[pygame.K_DOWN]:
-        cars[1].accelerate(-0.2)
-    if keys[pygame.K_RIGHT]:
-        cars[1].turn(-4.0)
-    if keys[pygame.K_LEFT]:
-        cars[1].turn(4.0)
-    # controls car 3
-    if keys[pygame.K_t]:
-        cars[2].accelerate(0.3)
-    if keys[pygame.K_g]:
-        cars[2].accelerate(-0.2)
-    if keys[pygame.K_f]:
-        cars[2].turn(-4.0)
-    if keys[pygame.K_h]:
-        cars[2].turn(4.0)
-    # controls car 4
-    if keys[pygame.K_i]:
-        cars[3].accelerate(0.3)
-    if keys[pygame.K_k]:
-        cars[3].accelerate(-0.2)
-    if keys[pygame.K_j]:
-        cars[3].turn(-4.0)
-    if keys[pygame.K_l]:
-        cars[3].turn(4.0)
+        self.cars[0].turn(4.0)
 
-    screen.fill('gray')
 
-    ball.update()
-    ball.handle_ball_wall_collisions(walls)
 
-    for c in car_group:
-        c.update()
-        c.handle_car_wall_collision(walls)
-        c.handle_car_ball_collision(ball)
 
-    lg.handle_all_car_collisions(car_group)
 
-    walls.draw(screen)
-    for wall in walls:
-        pygame.draw.rect(screen, (255, 0, 0), wall.rect, 2)
 
-    screen.blit(ball_image, ball.rect)
-    car_group.draw(screen)
+self.ball.update()
+self.ball.handle_ball_wall_collisions(self.walls)
 
-    for c in car_group:
-        pygame.draw.rect(screen, (255, 0, 0), c.rect, 2)
-    pygame.display.flip()
-    clock.tick(FPS)
+for c in car_group:
+    c.update()
+    c.handle_car_wall_collision(self.walls)
+    c.handle_car_ball_collision(self.ball)
 
-pygame.quit()
+lg.handle_all_car_collisions(car_group)
+ """

@@ -10,6 +10,8 @@ from enum import Enum, auto
 from typing import TYPE_CHECKING
 
 from rocket_rally.gamestate import Gamestate, Player, SimpleBall, gamestate_to_json
+from rocket_rally.gui import PlayingGame
+from rocket_rally.logic import handle_all_car_collisions
 
 if TYPE_CHECKING:
     from rocket_rally.server import Server
@@ -97,6 +99,7 @@ class ServerGameLogic:
         self.sessions: dict[int, GameSession] = {}  # session_id -> session
         self.client_to_session: dict[str, int] = {}  # client_id -> session_id
         self.next_session_id = 1  # we start at 1
+        self.game_playing = PlayingGame()
 
     def _find_or_create_waiting_session(self) -> GameSession:
         """Find an existing waiting session or create a new one."""
@@ -211,7 +214,26 @@ class ServerGameLogic:
         # Apply movement
         # NOTE: @daniel and @adrian, pls improve this later
         if 'dx' in msg and isinstance(msg['dx'], (int, float)):
-            session.gamestate.players[player_id].pos.x += int(msg['dx'] * 5)
+            if msg['dx'] == -1:
+                self.game_playing.cars[0].accelerate(0.3)
+            if msg['dx'] == 1:
+                self.game_playing.cars[0].accelerate(-0.2)
+        if 'dy' in msg and isinstance(msg['dy'], (int, float)):
+            if msg['dy'] == -1:
+                self.game_playing.cars[0].turn(-4.0)
+            if msg['dy'] == 1:
+                self.game_playing.cars[0].turn(4.0)
+
+
+        self.game_playing.ball.update()
+        self.game_playing.ball.handle_ball_wall_collisions(self.game_playing.walls)
+
+        for c in self.game_playing.car_group:
+            c.update()
+            c.handle_car_wall_collision(self.game_playing.walls)
+            c.handle_car_ball_collision(self.game_playing.ball)
+
+        handle_all_car_collisions(self.game_playing.car_group)
         if 'dy' in msg and isinstance(msg['dy'], (int, float)):
             session.gamestate.players[player_id].pos.y += int(msg['dy'] * 5)
 
