@@ -1,31 +1,31 @@
 import pygame
-from constants import BLACK, BUTTON_COLOR, BUTTON_HOVER
+import constants
 
 
 class Button:
-    def __init__(self, rect, text, font, callback, bg_color=BUTTON_COLOR):
+    def __init__(self, rect, text, font, callback, bg_color=constants.BUTTON_COLOR):
         self.rect = pygame.Rect(rect)
         self.text = text
         self.font = font
         self.callback = callback
         self.bg_color = bg_color
 
-    def handle_event(self, event):
+    def handle_event(self, event) -> None:
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             if self.rect.collidepoint(event.pos):
                 self.callback()
 
-    def draw(self, surface):
+    def draw(self, surface) -> None:
         mouse_pos = pygame.mouse.get_pos()
         if self.rect.collidepoint(mouse_pos):
-            color = BUTTON_HOVER
+            color = constants.BUTTON_HOVER
         else:
             color = self.bg_color
 
         pygame.draw.rect(surface, color, self.rect)
-        pygame.draw.rect(surface, BLACK, self.rect, 1)
+        pygame.draw.rect(surface, constants.BLACK, self.rect, 1)
 
-        text_surf = self.font.render(self.text, True, BLACK)
+        text_surf = self.font.render(self.text, True, constants.BLACK)
         text_rect = text_surf.get_rect(center=self.rect.center)
         surface.blit(text_surf, text_rect)
 
@@ -46,11 +46,11 @@ class TextInput:
         self.placeholder = placeholder
         self.max_length = max_length
         self.bg_color = bg_color
-        self.border_color = BLACK
+        self.border_color = constants.BLACK
         self.placeholder_color = (150, 150, 150)
-        self.text_color = BLACK
+        self.text_color = constants.BLACK
 
-    def handle_event(self, event):
+    def handle_event(self, event) -> None:
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             self.active = self.rect.collidepoint(event.pos)
 
@@ -65,11 +65,11 @@ class TextInput:
                 if event.unicode and len(event.unicode) == 1 and len(self.text) < self.max_length:
                     self.text += event.unicode
 
-    def draw(self, surface):
+    def draw(self, surface) -> None:
         # background
         pygame.draw.rect(surface, self.bg_color, self.rect)
         # border (highlight when active)
-        border_col = BUTTON_HOVER if self.active else self.border_color
+        border_col = constants.BUTTON_HOVER if self.active else self.border_color
         pygame.draw.rect(surface, border_col, self.rect, 2)
 
         # text or placeholder

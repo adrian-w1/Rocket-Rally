@@ -1,31 +1,31 @@
-from constants import WIDTH, HEIGHT, BG_COLOR, BLACK, RED, GREEN
+import constants
 import pygame
-from screen import Screen
-from widgets import Button, TextInput
+from .screen import Screen
+from .widgets import Button, TextInput
 
 
 class JoinScreen(Screen):
-    def __init__(self, app):
+    def __init__(self, app) -> None:  # Add type for app if known
         super().__init__(app)
         # Minimal Join screen with two text inputs (username, server)
         self.title_font = pygame.font.SysFont(None, 50)
         self.option_font = pygame.font.SysFont(None, 30)
 
         self.options = [
-            ('Return', (-300, -250), lambda: app.go_to('home'), RED),
+            ('Return', (-300, -250), lambda: app.go_to('home'), constants.RED),
             ('Join', (0, 250), lambda: (print(f'Username: {self.username_input.text} '
-                                           f'Server: {self.server_input.text}'), app.go_to('home')), GREEN),
+                                           f'Server: {self.server_input.text}'), app.go_to('home')), constants.GREEN),
         ]
 
         # Text inputs
         input_w, input_h = 360, 44
-        self.username_input = TextInput(
+        self.username_input: TextInput = TextInput(
             rect=(self.box_rect.x + 200, self.box_rect.y + 120, input_w, input_h),
             font=self.option_font,
             placeholder='Username',
         )
 
-        self.server_input = TextInput(
+        self.server_input: TextInput = TextInput(
             rect=(self.box_rect.x + 200, self.box_rect.y + 190, input_w, input_h),
             font=self.option_font,
             placeholder='Server name',
@@ -38,7 +38,7 @@ class JoinScreen(Screen):
             rect.centery = self.box_rect.centery + location[1]
             self.buttons.append(Button(rect, text, self.option_font, callback, bg_color=color))
 
-    def handle_event(self, event):
+    def handle_event(self, event) -> None:
         # inputs first
         self.username_input.handle_event(event)
         self.server_input.handle_event(event)
@@ -46,17 +46,17 @@ class JoinScreen(Screen):
         for b in self.buttons:
             b.handle_event(event)
 
-    def draw(self, surface):
+    def draw(self, surface) -> None:
         super().draw(surface)
 
-        title_surf = self.title_font.render('JOIN A GAME', True, BLACK)
+        title_surf = self.title_font.render('JOIN A GAME', True, constants.BLACK)
         title_rect = title_surf.get_rect(center=(self.box_rect.centerx, self.box_rect.y + 50))
         surface.blit(title_surf, title_rect)
 
         # labels and inputs
         label_font = self.option_font
-        user_lbl = label_font.render('Username:', True, BLACK)
-        server_lbl = label_font.render('Server name:', True, BLACK)
+        user_lbl = label_font.render('Username:', True, constants.BLACK)
+        server_lbl = label_font.render('Server name:', True, constants.BLACK)
         surface.blit(user_lbl, (self.box_rect.x + 40, self.box_rect.y + 130))
         surface.blit(server_lbl, (self.box_rect.x + 40, self.box_rect.y + 200))
 
@@ -66,5 +66,5 @@ class JoinScreen(Screen):
         for b in self.buttons:
             b.draw(surface)
 
-    def update(self, dt):
+    def update(self, dt) -> None:
         pass

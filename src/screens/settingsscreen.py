@@ -1,13 +1,13 @@
-from constants import WIDTH, HEIGHT, BG_COLOR, BLACK
+import constants
 import pygame
-from screen import Screen
-from widgets import Button
+from .screen import Screen
+from .widgets import Button
 
 
 class SettingsScreen(Screen):
     """Settings screen placeholder with a single Return button."""
 
-    def __init__(self, app):
+    def __init__(self, app) -> None:
         super().__init__(app)
         self.title_font = pygame.font.SysFont(None, 80)
         self.label_font = pygame.font.SysFont(None, 36)
@@ -32,7 +32,7 @@ class SettingsScreen(Screen):
 
     def draw(self, surface):
         super().draw(surface)
-        title_surf = self.title_font.render("SETTINGS", True, BLACK)
+        title_surf = self.title_font.render("SETTINGS", True, constants.BLACK)
         title_rect = title_surf.get_rect(center=(self.box_rect.centerx, self.box_rect.y + 60))
         surface.blit(title_surf, title_rect)
 

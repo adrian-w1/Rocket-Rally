@@ -1,8 +1,8 @@
 import pygame
 import sys
-from screen import Screen
-from constants import WIDTH, HEIGHT, BG_COLOR, BLACK
-from widgets import Button
+from .screen import Screen
+import constants
+from .widgets import Button
 
 
 class HomeScreen(Screen):
@@ -11,7 +11,7 @@ class HomeScreen(Screen):
     This screen only renders a menu and provides quit/placeholder actions.
     """
 
-    def __init__(self, app):
+    def __init__(self, app) -> None:  # Add type for app if known
         super().__init__(app)
         self.title_font = pygame.font.SysFont(None, 80)
         self.option_font = pygame.font.SysFont(None, 40)
@@ -33,17 +33,17 @@ class HomeScreen(Screen):
             rect.y = start_y + i * spacing
             self.buttons.append(Button(rect, text, self.option_font, callback, bg_color=(255, 255, 255)))
 
-    def quit_game(self):
+    def quit_game(self) -> None:
         pygame.quit()
         sys.exit()
 
-    def handle_event(self, event):
+    def handle_event(self, event) -> None:
         for b in self.buttons:
             b.handle_event(event)
 
-    def draw(self, surface):
+    def draw(self, surface) -> None:
         super().draw(surface)
-        title_surf = self.title_font.render("MENU", True, BLACK, )
+        title_surf = self.title_font.render("MENU", True, constants.BLACK, )
         title_rect = title_surf.get_rect(center=(self.box_rect.centerx, self.box_rect.y + 100))
         surface.blit(title_surf, title_rect)
 

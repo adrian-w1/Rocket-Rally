@@ -1,24 +1,24 @@
 import pygame
-from constants import WIDTH, HEIGHT, BG_COLOR, BLACK
+import constants
 
 class Screen:
-    def __init__(self, app):
+    def __init__(self, app) -> None:
         self.app = app
         box_width = 800
         box_height = 600
         self.box_rect = pygame.Rect(
-            (WIDTH - box_width) // 2,
-            (HEIGHT - box_height) // 2,
+            (constants.WIDTH - box_width) // 2,
+            (constants.HEIGHT - box_height) // 2,
             box_width,
             box_height,
         )
 
-    def handle_event(self, event):
+    def handle_event(self, event) -> None:
         pass
 
-    def update(self, dt):
+    def update(self, dt) -> None:
         pass
 
-    def draw(self, surface):
-        surface.fill(BG_COLOR)
-        pygame.draw.rect(surface, BLACK, self.box_rect, 2)
+    def draw(self, surface) -> None:
+        surface.fill(constants.BG_COLOR)
+        pygame.draw.rect(surface, constants.BLACK, self.box_rect, 2)

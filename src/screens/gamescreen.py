@@ -1,7 +1,7 @@
 import pygame
-from screen import Screen
-from widgets import Button
-from constants import BLACK, BUTTON_COLOR
+from .screen import Screen
+from .widgets import Button
+import constants
 
 
 class GameScreen(Screen):
@@ -12,7 +12,7 @@ class GameScreen(Screen):
     - Shows a small pause area (button) at top-left; toggles pause state.
     """
 
-    def __init__(self, app):
+    def __init__(self, app) -> None:  # Add type for app if known
         super().__init__(app)
         self.title_font = pygame.font.SysFont(None, 64)
         self.hud_font = pygame.font.SysFont(None, 48)
@@ -34,7 +34,7 @@ class GameScreen(Screen):
             text='II',
             font=self.hud_font,
             callback=self.toggle_pause,
-            bg_color=BUTTON_COLOR,
+            bg_color=constants.BUTTON_COLOR,
         )
 
         # Pause-menu buttons (centered) - created but only used when paused
@@ -108,7 +108,7 @@ class GameScreen(Screen):
 
         # Score centered at top inside dialog
         score_text = f'{self.team_a_score}-{self.team_b_score}'
-        score_surf = self.title_font.render(score_text, True, BLACK)
+        score_surf = self.title_font.render(score_text, True, constants.BLACK)
         score_rect = score_surf.get_rect(center=(self.box_rect.centerx, self.box_rect.y + 30))
         surface.blit(score_surf, score_rect)
 
@@ -120,7 +120,7 @@ class GameScreen(Screen):
             elapsed = self.pause_start - self.start_ticks - self.paused_accum
 
         time_s = self._format_time(max(0, int(elapsed)))
-        time_surf = self.hud_font.render(time_s, True, BLACK)
+        time_surf = self.hud_font.render(time_s, True, constants.BLACK)
         time_rect = time_surf.get_rect(
             topright=(
                 self.box_rect.x + self.box_rect.width - 20,
