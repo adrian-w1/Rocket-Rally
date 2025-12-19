@@ -157,10 +157,10 @@ def gamestate_to_lg(
     g: Gamestate, c: list[CarSprite], b: BallSprite
 ) -> tuple[CarSprite, CarSprite, CarSprite, CarSprite, BallSprite]:
     """Generates list of cars and ball from gamestate."""
-    return [
+    return (
         player_to_car(g.players['p1'], c[0]),
         player_to_car(g.players['p2'], c[1]),
         player_to_car(g.players['p3'], c[2]),
         player_to_car(g.players['p4'], c[3]),
         simpleball_to_ball(g.ball, b),
-    ]
+    )

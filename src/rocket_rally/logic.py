@@ -312,6 +312,10 @@ class CarSprite(pygame.sprite.Sprite):
         self.speed *= self.friction
         self.position += self.velocity
         self.rect.center = (round(self.position.x), round(self.position.y))
+    
+    def update_from_pos(self) -> None:
+        """Update heading etc."""
+        
 
     # NOTE: currently using the rectangle of the car, in future: image mask for pixel collisions
     def handle_car_wall_collision(self, walls: Group[WallSprite]) -> None:

@@ -212,14 +212,10 @@ class GameLogic:
         for i, sprite in enumerate(self.game_playing.cars):
             server_car = cast('CarSprite', new_state[i])
 
-            # Update physics vectors
             sprite.position.x = server_car.position.x
             sprite.position.y = server_car.position.y
 
-            # Update heading (rotation)
             sprite.heading = server_car.heading
-            image_index = int(sprite.heading / sprite.min_angle) % len(sprite.rot_img)
-            sprite.image = sprite.rot_img[image_index]
 
             # Update rect
             sprite.rect.center = (round(sprite.position.x), round(sprite.position.y))
