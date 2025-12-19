@@ -36,6 +36,8 @@ class Player:
 
     id: str
     fri: float = 0
+    hea: float = 0
+    spe: float = 0
     pos: FloatVec = field(default_factory=FloatVec)
     vel: FloatVec = field(default_factory=FloatVec)
 
@@ -45,6 +47,8 @@ class PlayerDict(TypedDict):
 
     id: str
     fri: float
+    hea: float
+    spe: float
     pos: FloatVecDict
     vel: FloatVecDict
 
@@ -110,6 +114,8 @@ def player_from_dict(d: PlayerDict) -> Player:
     return Player(
         fri=(d['fri']),
         id=d['id'],
+        hea=d['hea'],
+        spe=d['spe'],
         pos=floatvec_from_dict(d['pos']),
         vel=floatvec_from_dict(d['vel']),
     )
@@ -123,12 +129,6 @@ def gamestate_from_dict(d: GamestateDict) -> Gamestate:
     return Gamestate(players, ball_from_dict(d['ball']), d['tick'])
 
 
-""" def car_to_data(c: Car, pid: str) -> str:
-    Turn car into player into json data.
-    p = Player(pid, FloatVec(x=c.x, y=c.y), FloatVec(x=c.x_velocity, y=c.y_velocity))
-    return player_to_json(p) """
-
-
 def player_to_car(p: Player, c: CarSprite) -> CarSprite:
     """Converts player to car."""
     c.position.x = p.pos.x
@@ -138,6 +138,11 @@ def player_to_car(p: Player, c: CarSprite) -> CarSprite:
     c.velocity.y = p.vel.y
 
     c.friction = p.fri
+
+    c.heading = p.hea
+    c.speed = p.spe
+
+    c.update_from_pos()
     return c
 
 

@@ -216,9 +216,8 @@ class GameLogic:
             sprite.position.y = server_car.position.y
 
             sprite.heading = server_car.heading
+            sprite.speed = server_car.speed
 
-            # Update rect
-            sprite.rect.center = (round(sprite.position.x), round(sprite.position.y))
 
         # Update ball
         server_ball = new_state[4]

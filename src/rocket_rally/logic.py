@@ -315,10 +315,6 @@ class CarSprite(pygame.sprite.Sprite):
 
     def update_from_pos(self) -> None:
         """Update heading etc."""
-        self.speed = self.velocity.length()
-        self.heading = math.atan2(self.velocity.y, self.velocity.x)
-        self.heading %= 2 * math.pi
-
         image_index: int = int(self.heading / self.min_angle) % len(self.rot_img)
         if self.image is not self.rot_img[image_index]:
             center = self.rect.center

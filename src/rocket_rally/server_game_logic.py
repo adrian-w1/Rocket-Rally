@@ -143,6 +143,7 @@ class ServerGameLogic:
         if session.is_full():
             # Start the game
             session.state = SessionState.PLAYING
+            session.physics.init_window()
             self._send_to_session(session, {'type': 'game_start'})
             print(f'Session {session.session_id} started!')
         else:
@@ -273,6 +274,8 @@ class ServerGameLogic:
                 session.gamestate.players[pid].pos.y = car.position.y
                 session.gamestate.players[pid].vel.x = car.velocity.x
                 session.gamestate.players[pid].vel.y = car.velocity.y
+                session.gamestate.players[pid].hea = car.heading
+                session.gamestate.players[pid].spe = car.speed
 
         session.gamestate.ball.pos.x = session.physics.ball.pos.x
         session.gamestate.ball.pos.y = session.physics.ball.pos.y
