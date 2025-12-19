@@ -18,9 +18,9 @@ class PlayingGame:
         pygame.init()
 
         info = pygame.display.Info()
-        self.screen_width = int(info.current_w * 0.8)
-        self.screen_height = int(info.current_h * 0.8)
-        self.screen = pygame.display.set_mode((self.screen_width, self.screen_height))
+        self.screen_width = 1200
+        self.screen_height = 800
+        screen = pygame.display.set_mode((1200, 800))
 
 
         image_paths = [

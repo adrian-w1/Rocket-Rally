@@ -24,6 +24,13 @@ STARTING_POSITIONS = [
     (600, 450),
 ]
 
+class PlayerID(Enum):
+    """Player id enum."""
+    p1 = 0
+    p2 = 1
+    p3 = 2
+    p4 = 3
+
 
 class SessionState(Enum):
     """Session state machine states.
@@ -216,14 +223,14 @@ class ServerGameLogic:
         # NOTE: @daniel and @adrian, pls improve this later
         if 'dx' in msg and isinstance(msg['dx'], (int, float)):
             if msg['dy'] == -1:
-                session.physics.cars[0].accelerate(0.3)
+                session.physics.cars[PlayerID[player_id].value].accelerate(0.3)
             if msg['dy'] == 1:
-                session.physics.cars[0].accelerate(-0.2)
+                session.physics.cars[PlayerID[player_id].value].accelerate(-0.2)
         if 'dy' in msg and isinstance(msg['dy'], (int, float)):
             if msg['dx'] == -1:
-                session.physics.cars[0].turn(-4.0)
+                session.physics.cars[PlayerID[player_id].value].turn(-4.0)
             if msg['dx'] == 1:
-                session.physics.cars[0].turn(4.0)
+                session.physics.cars[PlayerID[player_id].value].turn(4.0)
 
     def process_updates(self) -> None:
         """Process game updates.
@@ -266,6 +273,7 @@ class ServerGameLogic:
             c.update()
             c.handle_car_wall_collision(session.physics.walls)
             c.handle_car_ball_collision(session.physics.ball)
+            handle_all_car_collisions(session.physics.car_group)
 
         for i, car in enumerate(session.physics.cars, start=1):
             pid = f'p{i}'
