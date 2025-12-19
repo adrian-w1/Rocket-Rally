@@ -1,9 +1,13 @@
 import pygame
 import constants
-from typing import Any
+from typing import Any, Protocol
+
+class AppProtocol(Protocol):
+    def go_to(self, name: str) -> None: ...
+
 
 class Screen:
-    def __init__(self, app: Any) -> None:
+    def __init__(self, app: AppProtocol) -> None:
         self.app = app
         box_width = 800
         box_height = 600

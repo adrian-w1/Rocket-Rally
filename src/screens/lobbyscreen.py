@@ -1,14 +1,14 @@
 import pygame
-from .screen import Screen
+from .screen import Screen, AppProtocol
 from .widgets import *
 import constants
-from typing import Any, List, Tuple
+from typing import List, Tuple
 
 
 class LobbyScreen(Screen):
     """Lobby screen showing Team A and Team B, available users in middle."""
 
-    def __init__(self, app: Any) -> None:
+    def __init__(self, app: AppProtocol) -> None:
         super().__init__(app)
         self.title_font = pygame.font.SysFont(None, 60)
         self.label_font = pygame.font.SysFont(None, 40)

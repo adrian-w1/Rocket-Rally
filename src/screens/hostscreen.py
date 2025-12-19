@@ -1,11 +1,11 @@
 import pygame
-from .screen import Screen
+from .screen import Screen, AppProtocol
 from .widgets import *
 import constants
 from typing import Any
 
 class HostScreen(Screen):
-    def __init__(self, app: Any) -> None:
+    def __init__(self, app: AppProtocol) -> None:
         super().__init__(app)
         # Placeholder for HostScreen implementation
         self.title_font = pygame.font.SysFont(None, 50)

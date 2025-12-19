@@ -1,6 +1,6 @@
 import constants
 import pygame
-from .screen import Screen
+from .screen import Screen, AppProtocol
 from .widgets import Button
 from typing import Any
 
@@ -8,7 +8,7 @@ from typing import Any
 class SettingsScreen(Screen):
     """Settings screen placeholder with a single Return button."""
 
-    def __init__(self, app: Any) -> None:
+    def __init__(self, app: AppProtocol) -> None:
         super().__init__(app)
         self.title_font = pygame.font.SysFont(None, 80)
         self.label_font = pygame.font.SysFont(None, 36)
@@ -31,7 +31,7 @@ class SettingsScreen(Screen):
         # Forward events to the return button
         self.return_btn.handle_event(event)
 
-    def draw(self, surface):
+    def draw(self, surface: pygame.Surface) -> None:
         super().draw(surface)
         title_surf = self.title_font.render("SETTINGS", True, constants.BLACK)
         title_rect = title_surf.get_rect(center=(self.box_rect.centerx, self.box_rect.y + 60))

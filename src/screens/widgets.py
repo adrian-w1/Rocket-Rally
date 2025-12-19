@@ -1,11 +1,11 @@
 from __future__ import annotations
 import pygame
 import constants
-from typing import Callable
+from typing import Callable, Union
 
 
 class Button:
-    def __init__(self, rect: tuple[int, int, int, int], text: str, font: pygame.font.Font, callback: Callable[[], None], bg_color: tuple[int, int, int] = constants.BUTTON_COLOR) -> None:
+    def __init__(self, rect: Union[pygame.Rect, tuple[int, int, int, int]], text: str, font: pygame.font.Font, callback: Callable[[], None], bg_color: tuple[int, int, int] = constants.BUTTON_COLOR) -> None:
         self.rect = pygame.Rect(rect)
         self.text = text
         self.font = font
@@ -40,7 +40,7 @@ class TextInput:
     - Press Enter to unfocus (optional behavior).
     """
 
-    def __init__(self, rect: tuple[int, int, int, int], font: pygame.font.Font, placeholder: str = "", max_length: int = 32, bg_color: tuple[int, int, int] = (255, 255, 255)) -> None:
+    def __init__(self, rect: Union[pygame.Rect, tuple[int, int, int, int]], font: pygame.font.Font, placeholder: str = "", max_length: int = 32, bg_color: tuple[int, int, int] = (255, 255, 255)) -> None:
         self.rect = pygame.Rect(rect)
         self.font = font
         self.text = ""
