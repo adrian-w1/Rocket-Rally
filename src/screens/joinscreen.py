@@ -1,4 +1,4 @@
-from src.screens import constants
+import src.screens.constants as constants
 import pygame
 from .screen import Screen, AppProtocol
 from .widgets import Button, TextInput

@@ -1,7 +1,7 @@
 import pygame
 import sys
 from .screen import Screen, AppProtocol
-from src.screens import constants
+import src.screens.constants as constants
 from .widgets import Button
 from typing import Any
 

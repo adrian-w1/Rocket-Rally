@@ -1,6 +1,6 @@
 from __future__ import annotations
 import pygame
-from src.screens import constants
+import src.screens.constants as constants
 from typing import Callable, Union
 
 

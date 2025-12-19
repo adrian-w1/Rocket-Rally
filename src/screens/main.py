@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..',
 
 import pygame
 import sys
-from src.screens import constants
+import src.screens.constants as constants
 import src.screens.homescreen as homescreen
 import src.screens.hostscreen as hostscreen
 import src.screens.joinscreen as joinscreen
