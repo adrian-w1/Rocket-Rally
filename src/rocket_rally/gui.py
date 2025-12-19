@@ -82,6 +82,7 @@ class PlayingGame:
 
     def init_window(self) -> None:
         """Initialize Window."""
+        self.screen = pygame.display.set_mode((self.screen_width, self.screen_height))
         self.screen.fill('gray')
         self.walls.draw(self.screen)
         for wall in self.walls:

@@ -47,6 +47,7 @@ class GameLogic:
         self.state = ClientState.MENU
         self.player_count = 0  # Current number of players in lobby, initialized to 0
         self.game_playing = PlayingGame()
+        self._previous_state = self.state
 
     def process_messages(self) -> None:
         """Process all pending messages from the server."""
@@ -155,7 +156,8 @@ class GameLogic:
 
     def draw(self, screen: pygame.Surface) -> None:
         """Draw based on current state."""
-        screen.fill((0, 0, 0))
+        if self.state != ClientState.PLAYING:
+            screen.fill((0, 0, 0))
 
         if self.state == ClientState.MENU:
             self._draw_menu(screen)
@@ -214,19 +216,24 @@ class GameLogic:
         self.game_playing.car_group = pygame.sprite.Group(self.game_playing.cars)
         self.game_playing.draw_game()
 
+
     def run_game_loop(self) -> None:
         """Run the game loop on the main thread."""
         pygame.init()
         screen = pygame.display.set_mode((800, 600))
         pygame.display.set_caption('Rocket Rally Client')
         clock = pygame.time.Clock()
-        self.game_playing.init_window()
 
         try:
             while not self.client.stop_event.is_set():
                 # Process messages and input
                 self.process_messages()
                 self.process_input()
+
+                if (self._previous_state != ClientState.PLAYING) and self.state == ClientState.PLAYING:
+                    self.game_playing.init_window()
+
+                self._previous_state = self.state
 
                 # Draw current state
                 self.draw(screen)
