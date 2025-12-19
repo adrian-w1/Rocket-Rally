@@ -39,7 +39,7 @@ class JoinScreen(Screen):
             rect.centery = self.box_rect.centery + location[1]
             self.buttons.append(Button(rect, text, self.option_font, callback, bg_color=color))
 
-    def handle_event(self, event) -> None:
+    def handle_event(self, event: pygame.event.Event) -> None:
         # inputs first
         self.username_input.handle_event(event)
         self.server_input.handle_event(event)
@@ -47,7 +47,7 @@ class JoinScreen(Screen):
         for b in self.buttons:
             b.handle_event(event)
 
-    def draw(self, surface) -> None:
+    def draw(self, surface: pygame.Surface) -> None:
         super().draw(surface)
 
         title_surf = self.title_font.render('JOIN A GAME', True, constants.BLACK)
@@ -67,5 +67,5 @@ class JoinScreen(Screen):
         for b in self.buttons:
             b.draw(surface)
 
-    def update(self, dt) -> None:
+    def update(self, dt: float) -> None:
         pass

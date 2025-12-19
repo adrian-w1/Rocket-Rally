@@ -1,3 +1,4 @@
+from __future__ import annotations
 import pygame
 from .screen import Screen
 from .widgets import Button
