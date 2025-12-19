@@ -312,10 +312,20 @@ class CarSprite(pygame.sprite.Sprite):
         self.speed *= self.friction
         self.position += self.velocity
         self.rect.center = (round(self.position.x), round(self.position.y))
-    
+
     def update_from_pos(self) -> None:
         """Update heading etc."""
-        
+        self.speed = self.velocity.length()
+        self.heading = math.atan2(self.velocity.y, self.velocity.x)
+        self.heading %= 2 * math.pi
+
+        image_index: int = int(self.heading / self.min_angle) % len(self.rot_img)
+        if self.image is not self.rot_img[image_index]:
+            center = self.rect.center
+            self.image = self.rot_img[image_index]
+            self.rect = self.image.get_rect(center=center)
+
+        self.rect.center = (round(self.position.x), round(self.position.y))
 
     # NOTE: currently using the rectangle of the car, in future: image mask for pixel collisions
     def handle_car_wall_collision(self, walls: Group[WallSprite]) -> None:
