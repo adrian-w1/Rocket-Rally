@@ -20,6 +20,8 @@ from rocket_rally.gamestate import (
 from rocket_rally.gui import PlayingGame
 
 if TYPE_CHECKING:
+    from rocket_rally.logic import CarSprite
+
     from .client import GameClient
 
 
@@ -156,9 +158,6 @@ class GameLogic:
 
     def draw(self, screen: pygame.Surface) -> None:
         """Draw based on current state."""
-        if self.state != ClientState.PLAYING:
-            screen.fill((0, 0, 0))
-
         if self.state == ClientState.MENU:
             self._draw_menu(screen)
         elif self.state == ClientState.CONNECTING:
@@ -173,7 +172,8 @@ class GameLogic:
     def _draw_menu(self, screen: pygame.Surface) -> None:
         """Draw the menu screen."""
         # THIS WAS DONE BY AI (for now)
-        # NOTE: @doruk & adrian pls improve the design and add some options perhaps
+        # NOTE: @doruk & adrian pls improve the design and add some options perhaps#
+        screen.fill((0, 0, 0))
         font_large = pygame.font.Font(None, 74)
         font_small = pygame.font.Font(None, 36)
 
@@ -185,6 +185,7 @@ class GameLogic:
 
     def _draw_connecting(self, screen: pygame.Surface) -> None:
         """Draw the connecting screen."""
+        screen.fill((0, 0, 0))
         # THIS WAS DONE BY AI (for now)
         # NOTE: @doruk & adrian pls improve the design and add some options perhaps
         font = pygame.font.Font(None, 48)
@@ -195,6 +196,7 @@ class GameLogic:
         """Draw the waiting for players screen."""
         # THIS WAS DONE BY AI (for now)
         # NOTE: @doruk & adrian pls improve the design and add some options perhaps
+        screen.fill((0, 0, 0))
         font = pygame.font.Font(None, 48)
         text = font.render(
             f'Waiting for players... ({self.player_count}/4)',
@@ -207,13 +209,31 @@ class GameLogic:
         """Draw the game state."""
         new_state = gamestate_to_lg(self.gamestate,self.game_playing.cars, self.game_playing.ball)
 
-        self.game_playing.cars[0] = new_state[0]
-        self.game_playing.cars[1] = new_state[1]
-        self.game_playing.cars[2] = new_state[2]
-        self.game_playing.cars[3] = new_state[3]
-        self.game_playing.ball = new_state[4]
+        for i, sprite in enumerate(self.game_playing.cars):
+            server_car = cast('CarSprite', new_state[i])
 
-        self.game_playing.car_group = pygame.sprite.Group(self.game_playing.cars)
+            # Update physics vectors
+            sprite.position.x = server_car.position.x
+            sprite.position.y = server_car.position.y
+
+            # Update heading (rotation)
+            sprite.heading = server_car.heading
+            image_index = int(sprite.heading / sprite.min_angle) % len(sprite.rot_img)
+            sprite.image = sprite.rot_img[image_index]
+
+            # Update rect
+            sprite.rect.center = (round(sprite.position.x), round(sprite.position.y))
+
+        # Update ball
+        server_ball = new_state[4]
+        self.game_playing.ball.pos.x = server_ball.pos.x
+        self.game_playing.ball.pos.y = server_ball.pos.y
+        self.game_playing.ball.rect.center = (
+            round(server_ball.pos.x),
+            round(server_ball.pos.y)
+        )
+
+        # Draw
         self.game_playing.draw_game()
 
 

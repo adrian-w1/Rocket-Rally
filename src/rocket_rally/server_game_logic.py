@@ -46,6 +46,7 @@ class GameSession:
         self.client_ids: list[str] = []  # Ordered list of client IDs (their ips/ports)
         self.client_to_player: dict[str, str] = {}  # client_id -> player_id (p1, p2, etc.)
         self.gamestate = Gamestate({}, SimpleBall(), 0)
+        self.physics = PlayingGame()
 
     def add_player(self, client_id: str) -> str:
         """Add a player to the session. Returns the player ID."""
@@ -99,7 +100,6 @@ class ServerGameLogic:
         self.sessions: dict[int, GameSession] = {}  # session_id -> session
         self.client_to_session: dict[str, int] = {}  # client_id -> session_id
         self.next_session_id = 1  # we start at 1
-        self.game_playing = PlayingGame()
 
     def _find_or_create_waiting_session(self) -> GameSession:
         """Find an existing waiting session or create a new one."""
@@ -214,28 +214,15 @@ class ServerGameLogic:
         # Apply movement
         # NOTE: @daniel and @adrian, pls improve this later
         if 'dx' in msg and isinstance(msg['dx'], (int, float)):
-            if msg['dx'] == -1:
-                self.game_playing.cars[0].accelerate(0.3)
-            if msg['dx'] == 1:
-                self.game_playing.cars[0].accelerate(-0.2)
-        if 'dy' in msg and isinstance(msg['dy'], (int, float)):
             if msg['dy'] == -1:
-                self.game_playing.cars[0].turn(-4.0)
+                session.physics.cars[0].accelerate(0.3)
             if msg['dy'] == 1:
-                self.game_playing.cars[0].turn(4.0)
-
-
-        self.game_playing.ball.update()
-        self.game_playing.ball.handle_ball_wall_collisions(self.game_playing.walls)
-
-        for c in self.game_playing.car_group:
-            c.update()
-            c.handle_car_wall_collision(self.game_playing.walls)
-            c.handle_car_ball_collision(self.game_playing.ball)
-
-        handle_all_car_collisions(self.game_playing.car_group)
+                session.physics.cars[0].accelerate(-0.2)
         if 'dy' in msg and isinstance(msg['dy'], (int, float)):
-            session.gamestate.players[player_id].pos.y += int(msg['dy'] * 5)
+            if msg['dx'] == -1:
+                session.physics.cars[0].turn(-4.0)
+            if msg['dx'] == 1:
+                session.physics.cars[0].turn(4.0)
 
     def process_updates(self) -> None:
         """Process game updates.
@@ -262,11 +249,35 @@ class ServerGameLogic:
         # Broadcast state to all playing sessions
         for session in self.sessions.values():
             if session.state == SessionState.PLAYING:
+                self.update_session(session)
                 # using our helper function to convert the game state to a json string
                 state_msg = gamestate_to_json(session.gamestate)
                 # we can put one item as tuple in the send queue at once
                 # here for all clients get the same message at once
                 self.server.send_queue.put_nowait((list(session.client_ids), state_msg.encode()))
+
+    def update_session(self, session: GameSession) -> None:
+        """Updates physics of a session."""
+        session.physics.ball.update()
+        session.physics.ball.handle_ball_wall_collisions(session.physics.walls)
+
+        for c in session.physics.car_group:
+            c.update()
+            c.handle_car_wall_collision(session.physics.walls)
+            c.handle_car_ball_collision(session.physics.ball)
+
+        for i, car in enumerate(session.physics.cars, start=1):
+            pid = f'p{i}'
+            if pid in session.gamestate.players:
+                session.gamestate.players[pid].pos.x = car.position.x
+                session.gamestate.players[pid].pos.y = car.position.y
+                session.gamestate.players[pid].vel.x = car.velocity.x
+                session.gamestate.players[pid].vel.y = car.velocity.y
+
+        session.gamestate.ball.pos.x = session.physics.ball.pos.x
+        session.gamestate.ball.pos.y = session.physics.ball.pos.y
+        session.gamestate.ball.vel.x = session.physics.ball.vel.x
+        session.gamestate.ball.vel.y = session.physics.ball.vel.y
 
     async def run_logic_loop(self) -> None:
         """Run the game logic loop at a fixed tick rate.

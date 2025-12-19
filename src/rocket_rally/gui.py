@@ -73,12 +73,15 @@ class PlayingGame:
 
     def draw_game(self) -> None:
         """Draw game."""
+        self.screen.fill('gray')
+        self.walls.draw(self.screen)
+        for wall in self.walls:
+            pygame.draw.rect(self.screen, (255, 0, 0), wall.rect, 2)
         self.screen.blit(self.ball_image, self.ball.rect)
         self.car_group.draw(self.screen)
 
         for c in self.car_group:
             pygame.draw.rect(self.screen, (255, 0, 0), c.rect, 2)
-        pygame.display.flip()
 
     def init_window(self) -> None:
         """Initialize Window."""
