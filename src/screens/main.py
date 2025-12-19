@@ -5,30 +5,30 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..',
 
 import pygame
 import sys
-import src.screens.constants as constants
-import src.screens.homescreen as homescreen
-import src.screens.hostscreen as hostscreen
-import src.screens.joinscreen as joinscreen
-import src.screens.lobbyscreen as lobbyscreen
-import src.screens.settingsscreen as settingsscreen
-import src.screens.gamescreen as gamescreen
+from .constants import WIDTH, HEIGHT
+from .homescreen import HomeScreen
+from .hostscreen import HostScreen
+from .joinscreen import JoinScreen
+from .lobbyscreen import LobbyScreen
+from .settingsscreen import SettingsScreen
+from .gamescreen import GameScreen
 
 
 class App:
     def __init__(self) -> None:
         pygame.init()
         pygame.display.set_caption("Rocket Rally")
-        self.window = pygame.display.set_mode((constants.WIDTH, constants.HEIGHT))
+        self.window = pygame.display.set_mode((WIDTH, HEIGHT))
         self.clock = pygame.time.Clock()
 
         # Keep screen classes and instantiate a fresh instance on navigation
         self.screens = {
-            'home': homescreen.HomeScreen,
-            'host': hostscreen.HostScreen,
-            'join': joinscreen.JoinScreen,
-            'lobby': lobbyscreen.LobbyScreen,
-            'settings': settingsscreen.SettingsScreen,
-            'game': gamescreen.GameScreen,
+            'home': HomeScreen,
+            'host': HostScreen,
+            'join': JoinScreen,
+            'lobby': LobbyScreen,
+            'settings': SettingsScreen,
+            'game': GameScreen,
         }
 
         # instantiate the initial screen
