@@ -1,7 +1,7 @@
 import pygame
 from .screen import Screen, AppProtocol
 from .widgets import *
-import src.screens.constants as constants
+from .constants import BUTTON_COLOR, BLACK
 from typing import List, Tuple, Optional
 
 
@@ -29,7 +29,7 @@ class LobbyScreen(Screen):
             text='Ready',
             font=self.label_font,
             callback=self.on_ready,
-            bg_color=constants.BUTTON_COLOR,
+            bg_color=BUTTON_COLOR,
         )
 
         self.start_btn = Button(
@@ -37,7 +37,7 @@ class LobbyScreen(Screen):
             text='Start Game',
             font=self.label_font,
             callback=self.on_start,
-            bg_color=constants.BUTTON_COLOR,
+            bg_color=BUTTON_COLOR,
         )
 
         self.exit_btn = Button(
@@ -45,7 +45,7 @@ class LobbyScreen(Screen):
             text='Exit',
             font=self.label_font,
             callback=self.on_exit,
-            bg_color=constants.BUTTON_COLOR,
+            bg_color=BUTTON_COLOR,
         )
 
     def on_ready(self) -> None:
@@ -132,8 +132,8 @@ class LobbyScreen(Screen):
             y = self.box_rect.y + 130 + i * 40
             user_rect = pygame.Rect(x, y, 160, 35)
             pygame.draw.rect(surface, color, user_rect)
-            pygame.draw.rect(surface, constants.BLACK, user_rect, 1)
-            user_surf = self.user_font.render(user, True, constants.BLACK)
+            pygame.draw.rect(surface, BLACK, user_rect, 1)
+            user_surf = self.user_font.render(user, True, BLACK)
             user_rect_center = user_surf.get_rect(center=user_rect.center)
             surface.blit(user_surf, user_rect_center)
 
@@ -149,8 +149,8 @@ class LobbyScreen(Screen):
             35,
         )
         pygame.draw.rect(surface, (150, 150, 255), drag_rect)
-        pygame.draw.rect(surface, constants.BLACK, drag_rect, 2)
-        user_surf = self.user_font.render(self.dragging_user, True, constants.BLACK)
+        pygame.draw.rect(surface, BLACK, drag_rect, 2)
+        user_surf = self.user_font.render(self.dragging_user, True, BLACK)
         user_rect_center = user_surf.get_rect(center=drag_rect.center)
         surface.blit(user_surf, user_rect_center)
 
@@ -159,16 +159,16 @@ class LobbyScreen(Screen):
         super().draw(surface)
 
         # Title
-        title_surf = self.title_font.render('LOBBY', True, constants.BLACK)
+        title_surf = self.title_font.render('LOBBY', True, BLACK)
         title_rect = title_surf.get_rect(center=(self.box_rect.centerx, self.box_rect.y + 30))
         surface.blit(title_surf, title_rect)
 
         # Team A label (inside dialog, left)
-        team_a_lbl = self.label_font.render('Team A', True, constants.BLACK)
+        team_a_lbl = self.label_font.render('Team A', True, BLACK)
         surface.blit(team_a_lbl, (self.box_rect.x + 50, self.box_rect.y + 70))
 
         # Team B label (inside dialog, right, symmetric)
-        team_b_lbl = self.label_font.render('Team B', True, constants.BLACK)
+        team_b_lbl = self.label_font.render('Team B', True, BLACK)
         tb_x = self.box_rect.x + self.box_rect.width - 50
         tb_y = self.box_rect.y + 70
         team_b_rect = team_b_lbl.get_rect(topright=(tb_x, tb_y))

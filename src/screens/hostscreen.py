@@ -1,7 +1,7 @@
 import pygame
 from .screen import Screen, AppProtocol
 from .widgets import *
-import src.screens.constants as constants
+from .constants import RED, GREEN, BLACK
 from typing import Any
 
 class HostScreen(Screen):
@@ -12,10 +12,10 @@ class HostScreen(Screen):
         self.option_font = pygame.font.SysFont(None, 30)
 
         self.options = [
-            ("Return", (-300, -250), lambda: app.go_to("home"), constants.RED),  # red
+            ("Return", (-300, -250), lambda: app.go_to("home"), RED),  # red
             ('Start', (0, 250), lambda: 
                                     (print(f'Username: {self.username_input.text} Server: {self.server_input.text}'), 
-                                     app.go_to('lobby')), constants.GREEN),  # green
+                                     app.go_to('lobby')), GREEN),  # green
         ]
 
         self.buttons = []
@@ -53,14 +53,14 @@ class HostScreen(Screen):
     def draw(self, surface: pygame.Surface) -> None:
         super().draw(surface)
 
-        title_surf = self.title_font.render("HOST A GAME", True, constants.BLACK)
+        title_surf = self.title_font.render("HOST A GAME", True, BLACK)
         title_rect = title_surf.get_rect(center=(self.box_rect.centerx, self.box_rect.y + 50))
         surface.blit(title_surf, title_rect)
 
         # labels and inputs
         label_font = self.option_font
-        user_lbl = label_font.render("Username:", True, constants.BLACK)
-        server_lbl = label_font.render("Server name:", True, constants.BLACK)
+        user_lbl = label_font.render("Username:", True, BLACK)
+        server_lbl = label_font.render("Server name:", True, BLACK)
         surface.blit(user_lbl, (self.box_rect.x + 40, self.box_rect.y + 130))
         surface.blit(server_lbl, (self.box_rect.x + 40, self.box_rect.y + 200))
 

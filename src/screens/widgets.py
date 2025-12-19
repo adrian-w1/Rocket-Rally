@@ -1,11 +1,11 @@
 from __future__ import annotations
 import pygame
-import src.screens.constants as constants
+from .constants import BUTTON_COLOR, BUTTON_HOVER, BLACK
 from typing import Callable, Union
 
 
 class Button:
-    def __init__(self, rect: Union[pygame.Rect, tuple[int, int, int, int]], text: str, font: pygame.font.Font, callback: Callable[[], None], bg_color: tuple[int, int, int] = constants.BUTTON_COLOR) -> None:
+    def __init__(self, rect: Union[pygame.Rect, tuple[int, int, int, int]], text: str, font: pygame.font.Font, callback: Callable[[], None], bg_color: tuple[int, int, int] = BUTTON_COLOR) -> None:
         self.rect = pygame.Rect(rect)
         self.text = text
         self.font = font
@@ -20,14 +20,14 @@ class Button:
     def draw(self, surface: pygame.Surface) -> None:
         mouse_pos = pygame.mouse.get_pos()
         if self.rect.collidepoint(mouse_pos):
-            color = constants.BUTTON_HOVER
+            color = BUTTON_HOVER
         else:
             color = self.bg_color
 
         pygame.draw.rect(surface, color, self.rect)
-        pygame.draw.rect(surface, constants.BLACK, self.rect, 1)
+        pygame.draw.rect(surface, BLACK, self.rect, 1)
 
-        text_surf = self.font.render(self.text, True, constants.BLACK)
+        text_surf = self.font.render(self.text, True, BLACK)
         text_rect = text_surf.get_rect(center=self.rect.center)
         surface.blit(text_surf, text_rect)
 
@@ -48,9 +48,9 @@ class TextInput:
         self.placeholder = placeholder
         self.max_length = max_length
         self.bg_color = bg_color
-        self.border_color = constants.BLACK
+        self.border_color = BLACK
         self.placeholder_color = (150, 150, 150)
-        self.text_color = constants.BLACK
+        self.text_color = BLACK
 
     def handle_event(self, event: pygame.event.Event) -> None:
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
@@ -71,7 +71,7 @@ class TextInput:
         # background
         pygame.draw.rect(surface, self.bg_color, self.rect)
         # border (highlight when active)
-        border_col = constants.BUTTON_HOVER if self.active else self.border_color
+        border_col = BUTTON_HOVER if self.active else self.border_color
         pygame.draw.rect(surface, border_col, self.rect, 2)
 
         # text or placeholder

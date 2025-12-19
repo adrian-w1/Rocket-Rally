@@ -1,4 +1,4 @@
-import src.screens.constants as constants
+from .constants import BLACK
 import pygame
 from .screen import Screen, AppProtocol
 from .widgets import Button
@@ -33,7 +33,7 @@ class SettingsScreen(Screen):
 
     def draw(self, surface: pygame.Surface) -> None:
         super().draw(surface)
-        title_surf = self.title_font.render("SETTINGS", True, constants.BLACK)
+        title_surf = self.title_font.render("SETTINGS", True, BLACK)
         title_rect = title_surf.get_rect(center=(self.box_rect.centerx, self.box_rect.y + 60))
         surface.blit(title_surf, title_rect)
 

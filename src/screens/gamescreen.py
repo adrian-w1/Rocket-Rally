@@ -2,7 +2,7 @@ from __future__ import annotations
 import pygame
 from .screen import Screen, AppProtocol
 from .widgets import Button
-import src.screens.constants as constants
+from .constants import BUTTON_COLOR, BLACK
 
 
 class GameScreen(Screen):
@@ -35,7 +35,7 @@ class GameScreen(Screen):
             text='II',
             font=self.hud_font,
             callback=self.toggle_pause,
-            bg_color=constants.BUTTON_COLOR,
+            bg_color=BUTTON_COLOR,
         )
 
         # Pause-menu buttons (centered) - created but only used when paused
@@ -109,7 +109,7 @@ class GameScreen(Screen):
 
         # Score centered at top inside dialog
         score_text = f'{self.team_a_score}-{self.team_b_score}'
-        score_surf = self.title_font.render(score_text, True, constants.BLACK)
+        score_surf = self.title_font.render(score_text, True, BLACK)
         score_rect = score_surf.get_rect(center=(self.box_rect.centerx, self.box_rect.y + 30))
         surface.blit(score_surf, score_rect)
 
@@ -121,7 +121,7 @@ class GameScreen(Screen):
             elapsed = self.pause_start - self.start_ticks - self.paused_accum
 
         time_s = self._format_time(max(0, int(elapsed)))
-        time_surf = self.hud_font.render(time_s, True, constants.BLACK)
+        time_surf = self.hud_font.render(time_s, True, BLACK)
         time_rect = time_surf.get_rect(
             topright=(
                 self.box_rect.x + self.box_rect.width - 20,

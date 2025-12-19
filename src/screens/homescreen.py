@@ -1,7 +1,7 @@
 import pygame
 import sys
 from .screen import Screen, AppProtocol
-import src.screens.constants as constants
+from .constants import BLACK
 from .widgets import Button
 from typing import Any
 
@@ -44,7 +44,7 @@ class HomeScreen(Screen):
 
     def draw(self, surface: pygame.Surface) -> None:
         super().draw(surface)
-        title_surf = self.title_font.render("MENU", True, constants.BLACK, )
+        title_surf = self.title_font.render("MENU", True, BLACK, )
         title_rect = title_surf.get_rect(center=(self.box_rect.centerx, self.box_rect.y + 100))
         surface.blit(title_surf, title_rect)
 
