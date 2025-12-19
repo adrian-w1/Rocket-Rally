@@ -2,9 +2,10 @@ import pygame
 from .screen import Screen
 from .widgets import *
 import constants
+from typing import Any
 
 class HostScreen(Screen):
-    def __init__(self, app) -> None:
+    def __init__(self, app: Any) -> None:
         super().__init__(app)
         # Placeholder for HostScreen implementation
         self.title_font = pygame.font.SysFont(None, 50)
@@ -40,7 +41,7 @@ class HostScreen(Screen):
             self.buttons.append(Button(rect, text, self.option_font, callback, bg_color=color))
 
     
-    def handle_event(self, event) -> None:
+    def handle_event(self, event: pygame.event.Event) -> None:
         # inputs first (click to focus, typing)
         self.username_input.handle_event(event)
         self.server_input.handle_event(event)
@@ -49,7 +50,7 @@ class HostScreen(Screen):
         for b in self.buttons:
             b.handle_event(event)
 
-    def draw(self, surface) -> None:
+    def draw(self, surface: pygame.Surface) -> None:
         super().draw(surface)
 
         title_surf = self.title_font.render("HOST A GAME", True, constants.BLACK)
@@ -69,5 +70,5 @@ class HostScreen(Screen):
         for b in self.buttons:
             b.draw(surface)
 
-    def update(self, dt) -> None:
+    def update(self, dt: float) -> None:
         pass

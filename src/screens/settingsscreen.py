@@ -2,12 +2,13 @@ import constants
 import pygame
 from .screen import Screen
 from .widgets import Button
+from typing import Any
 
 
 class SettingsScreen(Screen):
     """Settings screen placeholder with a single Return button."""
 
-    def __init__(self, app) -> None:
+    def __init__(self, app: Any) -> None:
         super().__init__(app)
         self.title_font = pygame.font.SysFont(None, 80)
         self.label_font = pygame.font.SysFont(None, 36)

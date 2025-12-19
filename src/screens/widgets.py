@@ -1,21 +1,22 @@
 import pygame
 import constants
+from typing import Callable
 
 
 class Button:
-    def __init__(self, rect, text, font, callback, bg_color=constants.BUTTON_COLOR):
+    def __init__(self, rect: tuple[int, int, int, int], text: str, font: pygame.font.Font, callback: Callable[[], None], bg_color: tuple[int, int, int] = constants.BUTTON_COLOR) -> None:
         self.rect = pygame.Rect(rect)
         self.text = text
         self.font = font
         self.callback = callback
         self.bg_color = bg_color
 
-    def handle_event(self, event) -> None:
+    def handle_event(self, event: pygame.event.Event) -> None:
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             if self.rect.collidepoint(event.pos):
                 self.callback()
 
-    def draw(self, surface) -> None:
+    def draw(self, surface: pygame.Surface) -> None:
         mouse_pos = pygame.mouse.get_pos()
         if self.rect.collidepoint(mouse_pos):
             color = constants.BUTTON_HOVER
@@ -38,7 +39,7 @@ class TextInput:
     - Press Enter to unfocus (optional behavior).
     """
 
-    def __init__(self, rect, font, placeholder="", max_length=32, bg_color=(255, 255, 255)):
+    def __init__(self, rect: tuple[int, int, int, int], font: pygame.font.Font, placeholder: str = "", max_length: int = 32, bg_color: tuple[int, int, int] = (255, 255, 255)) -> None:
         self.rect = pygame.Rect(rect)
         self.font = font
         self.text = ""
@@ -50,7 +51,7 @@ class TextInput:
         self.placeholder_color = (150, 150, 150)
         self.text_color = constants.BLACK
 
-    def handle_event(self, event) -> None:
+    def handle_event(self, event: pygame.event.Event) -> None:
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             self.active = self.rect.collidepoint(event.pos)
 
@@ -65,7 +66,7 @@ class TextInput:
                 if event.unicode and len(event.unicode) == 1 and len(self.text) < self.max_length:
                     self.text += event.unicode
 
-    def draw(self, surface) -> None:
+    def draw(self, surface: pygame.Surface) -> None:
         # background
         pygame.draw.rect(surface, self.bg_color, self.rect)
         # border (highlight when active)

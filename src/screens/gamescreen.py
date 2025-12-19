@@ -2,6 +2,7 @@ import pygame
 from .screen import Screen
 from .widgets import Button
 import constants
+from typing import Any
 
 
 class GameScreen(Screen):
@@ -12,7 +13,7 @@ class GameScreen(Screen):
     - Shows a small pause area (button) at top-left; toggles pause state.
     """
 
-    def __init__(self, app) -> None:  # Add type for app if known
+    def __init__(self, app: Any) -> None:  # Add type for app if known
         super().__init__(app)
         self.title_font = pygame.font.SysFont(None, 64)
         self.hud_font = pygame.font.SysFont(None, 48)

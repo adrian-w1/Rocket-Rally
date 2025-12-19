@@ -2,24 +2,25 @@ import pygame
 from .screen import Screen
 from .widgets import *
 import constants
+from typing import Any, List, Tuple
 
 
 class LobbyScreen(Screen):
     """Lobby screen showing Team A and Team B, available users in middle."""
 
-    def __init__(self, app) -> None:
+    def __init__(self, app: Any) -> None:
         super().__init__(app)
         self.title_font = pygame.font.SysFont(None, 60)
         self.label_font = pygame.font.SysFont(None, 40)
         self.user_font = pygame.font.SysFont(None, 28)
 
         # Users in lobby (starts with placeholder or from hostscreen input)
-        self.available_users: list[str] = ['User 1', 'User 2', 'User 3', 'User 4']
-        self.team_a: list[str] = []
-        self.team_b: list[str] = []
+        self.available_users: List[str] = ['User 1', 'User 2', 'User 3', 'User 4']
+        self.team_a: List[str] = []
+        self.team_b: List[str] = []
         self.selected_user = None
         self.dragging_user = None
-        self.drag_offset: tuple[int, int] = (0, 0)
+        self.drag_offset: Tuple[int, int] = (0, 0)
 
         # Bottom buttons (inside dialog, above bottom)
         btn_y = self.box_rect.y + self.box_rect.height - 80
@@ -123,7 +124,7 @@ class LobbyScreen(Screen):
 
             self.dragging_user = None
 
-    def _draw_user_list(self, surface: pygame.Surface, users: list[str], x: int, color: tuple[int, int, int]) -> None:
+    def _draw_user_list(self, surface: pygame.Surface, users: List[str], x: int, color: Tuple[int, int, int]) -> None:
         """Draw a list of users at the specified x position inside the dialog."""
         for i, user in enumerate(users):
             if user == self.dragging_user:

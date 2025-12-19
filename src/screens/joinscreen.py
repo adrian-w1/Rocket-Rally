@@ -2,10 +2,11 @@ import constants
 import pygame
 from .screen import Screen
 from .widgets import Button, TextInput
+from typing import Any
 
 
 class JoinScreen(Screen):
-    def __init__(self, app) -> None:  # Add type for app if known
+    def __init__(self, app: Any) -> None:  # Add type for app if known
         super().__init__(app)
         # Minimal Join screen with two text inputs (username, server)
         self.title_font = pygame.font.SysFont(None, 50)

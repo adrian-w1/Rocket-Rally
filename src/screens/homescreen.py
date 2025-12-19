@@ -3,6 +3,7 @@ import sys
 from .screen import Screen
 import constants
 from .widgets import Button
+from typing import Any
 
 
 class HomeScreen(Screen):
@@ -11,7 +12,7 @@ class HomeScreen(Screen):
     This screen only renders a menu and provides quit/placeholder actions.
     """
 
-    def __init__(self, app) -> None:  # Add type for app if known
+    def __init__(self, app: Any) -> None:
         super().__init__(app)
         self.title_font = pygame.font.SysFont(None, 80)
         self.option_font = pygame.font.SysFont(None, 40)

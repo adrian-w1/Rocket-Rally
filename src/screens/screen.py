@@ -1,8 +1,9 @@
 import pygame
 import constants
+from typing import Any
 
 class Screen:
-    def __init__(self, app) -> None:
+    def __init__(self, app: Any) -> None:
         self.app = app
         box_width = 800
         box_height = 600
@@ -13,12 +14,12 @@ class Screen:
             box_height,
         )
 
-    def handle_event(self, event) -> None:
+    def handle_event(self, event: pygame.event.Event) -> None:
         pass
 
-    def update(self, dt) -> None:
+    def update(self, dt: float) -> None:
         pass
 
-    def draw(self, surface) -> None:
+    def draw(self, surface: pygame.Surface) -> None:
         surface.fill(constants.BG_COLOR)
         pygame.draw.rect(surface, constants.BLACK, self.box_rect, 2)
