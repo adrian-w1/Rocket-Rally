@@ -2,7 +2,7 @@ from __future__ import annotations
 import pygame
 from .screen import Screen, AppProtocol
 from .widgets import Button
-import constants
+from src.screens import constants
 
 
 class GameScreen(Screen):

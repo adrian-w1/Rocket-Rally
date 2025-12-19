@@ -1,6 +1,6 @@
 import pygame
-import constants
-from typing import Any, Protocol
+from src.screens import constants
+from typing import Protocol
 
 class AppProtocol(Protocol):
     def go_to(self, name: str) -> None: ...

@@ -1,7 +1,7 @@
 import pygame
 from .screen import Screen, AppProtocol
 from .widgets import *
-import constants
+from src.screens import constants
 from typing import Any
 
 class HostScreen(Screen):

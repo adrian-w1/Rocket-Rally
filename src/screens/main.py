@@ -1,17 +1,17 @@
 import sys
 import os
-# Add src directory to sys.path for imports
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+# Add project root directory to sys.path for imports
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
 
 import pygame
 import sys
-import constants
-import screens.homescreen as homescreen
-import screens.hostscreen as hostscreen
-import screens.joinscreen as joinscreen
-import screens.lobbyscreen as lobbyscreen
-import screens.settingsscreen as settingsscreen
-import screens.gamescreen as gamescreen
+from src.screens import constants
+import src.screens.homescreen as homescreen
+import src.screens.hostscreen as hostscreen
+import src.screens.joinscreen as joinscreen
+import src.screens.lobbyscreen as lobbyscreen
+import src.screens.settingsscreen as settingsscreen
+import src.screens.gamescreen as gamescreen
 
 
 class App:

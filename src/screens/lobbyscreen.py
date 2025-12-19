@@ -1,8 +1,8 @@
 import pygame
 from .screen import Screen, AppProtocol
 from .widgets import *
-import constants
-from typing import List, Tuple
+from src.screens import constants
+from typing import List, Tuple, Optional
 
 
 class LobbyScreen(Screen):
@@ -18,8 +18,8 @@ class LobbyScreen(Screen):
         self.available_users: List[str] = ['User 1', 'User 2', 'User 3', 'User 4']
         self.team_a: List[str] = []
         self.team_b: List[str] = []
-        self.selected_user = None
-        self.dragging_user = None
+        self.selected_user: Optional[str] = None
+        self.dragging_user: Optional[str] = None
         self.drag_offset: Tuple[int, int] = (0, 0)
 
         # Bottom buttons (inside dialog, above bottom)
