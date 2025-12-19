@@ -207,7 +207,7 @@ class GameLogic:
 
     def _draw_game(self, _screen: pygame.Surface) -> None:
         """Draw the game state."""
-        new_state = gamestate_to_lg(self.gamestate,self.game_playing.cars, self.game_playing.ball)
+        new_state = gamestate_to_lg(self.gamestate, self.game_playing.cars, self.game_playing.ball)
 
         for i, sprite in enumerate(self.game_playing.cars):
             server_car = cast('CarSprite', new_state[i])
@@ -218,19 +218,14 @@ class GameLogic:
             sprite.heading = server_car.heading
             sprite.speed = server_car.speed
 
-
         # Update ball
         server_ball = new_state[4]
         self.game_playing.ball.pos.x = server_ball.pos.x
         self.game_playing.ball.pos.y = server_ball.pos.y
-        self.game_playing.ball.rect.center = (
-            round(server_ball.pos.x),
-            round(server_ball.pos.y)
-        )
+        self.game_playing.ball.rect.center = (round(server_ball.pos.x), round(server_ball.pos.y))
 
         # Draw
         self.game_playing.draw_game()
-
 
     def run_game_loop(self) -> None:
         """Run the game loop on the main thread."""
@@ -245,7 +240,9 @@ class GameLogic:
                 self.process_messages()
                 self.process_input()
 
-                if (self._previous_state != ClientState.PLAYING) and self.state == ClientState.PLAYING:
+                if (
+                    self._previous_state != ClientState.PLAYING
+                ) and self.state == ClientState.PLAYING:
                     self.game_playing.init_window()
 
                 self._previous_state = self.state

@@ -13,6 +13,7 @@ from rocket_rally import logic as lg
 
 class PlayingGame:
     """Initialize game."""
+
     def __init__(self) -> None:
         """Initialize self."""
         pygame.init()
@@ -21,7 +22,6 @@ class PlayingGame:
         self.screen_width = 1200
         self.screen_height = 800
         screen = pygame.display.set_mode((1200, 800))
-
 
         image_paths = [
             importlib.resources.files('rocket_rally') / 'assets' / 'cars' / 'red.png',
@@ -32,20 +32,23 @@ class PlayingGame:
 
         # https://www.artstation.com/artwork/aeJ59
         self.ball_image = self.create_image(
-            pygame.image.load(str(importlib.resources.files('rocket_rally') / 'assets' / 'icon.png')), 0.03
+            pygame.image.load(
+                str(importlib.resources.files('rocket_rally') / 'assets' / 'icon.png')
+            ),
+            0.03,
         )
 
         car_images = [
-            self.create_image(pygame.image.load(str(path)).convert_alpha(), 0.05) for path in image_paths
+            self.create_image(pygame.image.load(str(path)).convert_alpha(), 0.05)
+            for path in image_paths
         ]
-        #muss auf server passieren !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+        # muss auf server passieren !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
         start_positions = [
             (self.screen_width // 4, self.screen_height // 4),
             (3 * self.screen_width // 4, self.screen_height // 4),
             (self.screen_width // 4, 3 * self.screen_height // 4),
             (3 * self.screen_width // 4, 3 * self.screen_height // 4),
         ]
-
 
         # initialize walls
 
@@ -54,11 +57,15 @@ class PlayingGame:
 
         # initialize ball
 
-        self.ball = lg.BallSprite(x=self.screen_width // 2, y=self.screen_height // 2, image=self.ball_image)
+        self.ball = lg.BallSprite(
+            x=self.screen_width // 2, y=self.screen_height // 2, image=self.ball_image
+        )
 
         # initialize cars
 
-        self.cars = [lg.CarSprite(x, y, img) for img, (x, y) in zip(car_images, start_positions, strict=True)]
+        self.cars = [
+            lg.CarSprite(x, y, img) for img, (x, y) in zip(car_images, start_positions, strict=True)
+        ]
 
         self.car_group = pygame.sprite.Group(self.cars)
 
@@ -92,8 +99,7 @@ class PlayingGame:
             pygame.draw.rect(self.screen, (255, 0, 0), wall.rect, 2)
 
 
-
-#muss auf server passieren !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+# muss auf server passieren !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 """ def register_input(self) -> None:
     Registers INput.
     keys = pygame.key.get_pressed()

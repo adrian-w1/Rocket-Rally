@@ -24,8 +24,10 @@ STARTING_POSITIONS = [
     (600, 450),
 ]
 
+
 class PlayerID(Enum):
     """Player id enum."""
+
     p1 = 0
     p2 = 1
     p3 = 2
