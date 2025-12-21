@@ -4,7 +4,7 @@
 
 import pygame
 from .screen import Screen, AppProtocol
-from .widgets import *
+from .widgets import Button, TextInput
 from .constants import BLACK, RED, GREEN
 
 class HostScreen(Screen):

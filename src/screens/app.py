@@ -41,7 +41,8 @@ class App:
         """
         cls = self.screens.get(name)
         if cls is None:
-            raise KeyError(f'No such screen: {name}')
+            err = f'No such screen: {name}'
+            raise KeyError(err)
         self.current_screen = cls(self)
 
     def run(self) -> None:

@@ -60,7 +60,7 @@ class GameScreen(Screen):
 
         self.restart_btn = Button(
             rect=(menu_x + 30, menu_y + 28 + 80, menu_w - 60, 48),
-            text="Restart",
+            text='Restart',
             font=self.hud_font,
             callback=self._restart,
             bg_color=(255, 255, 255),

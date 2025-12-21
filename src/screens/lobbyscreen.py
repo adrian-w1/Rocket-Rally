@@ -4,7 +4,7 @@
 
 import pygame
 from .screen import Screen, AppProtocol
-from .widgets import *
+from .widgets import Button
 from .constants import BLACK, BUTTON_COLOR
 
 
@@ -67,69 +67,82 @@ class LobbyScreen(Screen):
         self.app.go_to('home')
 
     def handle_event(self, event: pygame.event.Event) -> None:
-        """Handle drag-and-drop and button events."""
+        """Handle drag-and-drop and button events by delegating to helpers."""
         # Check button clicks
         self.ready_btn.handle_event(event)
         self.start_btn.handle_event(event)
         self.exit_btn.handle_event(event)
 
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            pos = event.pos
-            # Check available users (middle)
-            for i, user in enumerate(self.available_users):
-                user_x = self.box_rect.centerx - 80
-                user_y = self.box_rect.y + 130 + i * 40
-                user_rect = pygame.Rect(user_x, user_y, 160, 35)
-                if user_rect.collidepoint(pos):
-                    self.dragging_user = user
-                    self.drag_offset = (pos[0] - user_rect.x, pos[1] - user_rect.y)
-                    self.available_users.remove(user)
-                    break
+            self._handle_mouse_down(event.pos)
+        elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+            self._handle_mouse_up(event.pos)
 
-            # Check Team A users (left)
-            for i, user in enumerate(self.team_a):
-                user_x = self.box_rect.x + 30
-                user_y = self.box_rect.y + 130 + i * 40
-                user_rect = pygame.Rect(user_x, user_y, 160, 35)
-                if user_rect.collidepoint(pos):
-                    self.dragging_user = user
-                    self.drag_offset = (pos[0] - user_rect.x, pos[1] - user_rect.y)
-                    self.team_a.remove(user)
-                    break
+    def _handle_mouse_down(self, pos: tuple[int, int]) -> None:
+        """Try to start dragging a user from any of the three lists."""
+        # Try available users (middle)
+        if self._try_pick_user_from_list(
+            self.available_users,
+            pos,
+            lambda i: (self.box_rect.centerx - 80, self.box_rect.y + 130 + i * 40),
+        ):
+            return
 
-            # Check Team B users (right)
-            for i, user in enumerate(self.team_b):
-                user_x = self.box_rect.x + self.box_rect.width - 190
-                user_y = self.box_rect.y + 130 + i * 40
-                user_rect = pygame.Rect(user_x, user_y, 160, 35)
-                if user_rect.collidepoint(pos):
-                    self.dragging_user = user
-                    self.drag_offset = (pos[0] - user_rect.x, pos[1] - user_rect.y)
-                    self.team_b.remove(user)
-                    break
+        # Try Team A users (left)
+        if self._try_pick_user_from_list(
+            self.team_a,
+            pos,
+            lambda i: (self.box_rect.x + 30, self.box_rect.y + 130 + i * 40),
+        ):
+            return
 
-        if event.type == pygame.MOUSEBUTTONUP and event.button == 1 and self.dragging_user:
-            pos = event.pos
-            # Determine drop zones relative to dialog box
-            left_bound = self.box_rect.x + self.box_rect.width // 3
-            right_bound = self.box_rect.x + 2 * (self.box_rect.width // 3)
+        # Try Team B users (right)
+        self._try_pick_user_from_list(
+            self.team_b,
+            pos,
+            lambda i: (self.box_rect.x + self.box_rect.width - 190, self.box_rect.y + 130 + i * 40),
+        )
 
-            if pos[0] < left_bound:
-                # Dropped on Team A area (left)
-                if self.dragging_user in self.available_users:
-                    self.available_users.remove(self.dragging_user)
-                self.team_a.append(self.dragging_user)
-            elif pos[0] > right_bound:
-                # Dropped on Team B area (right)
-                if self.dragging_user in self.available_users:
-                    self.available_users.remove(self.dragging_user)
-                self.team_b.append(self.dragging_user)
-            elif self.dragging_user not in self.available_users:
-                self.available_users.append(self.dragging_user)
+    def _try_pick_user_from_list(self, lst: list[str],
+                                 pos: tuple[int, int], pos_func: callable) -> bool:
+        """Return True and start dragging if a user in lst is under pos (removing it from lst)."""
+        for i, user in enumerate(lst):
+            user_x, user_y = pos_func(i)
+            user_rect = pygame.Rect(user_x, user_y, 160, 35)
+            if user_rect.collidepoint(pos):
+                self.dragging_user = user
+                self.drag_offset = (pos[0] - user_rect.x, pos[1] - user_rect.y)
+                lst.remove(user)
+                return True
+        return False
 
-            self.dragging_user = None
+    def _handle_mouse_up(self, pos: tuple[int, int]) -> None:
+        """Handle dropping the currently dragged user into the correct list/area."""
+        if not self.dragging_user:
+            return
 
-    def _draw_user_list(self, surface: pygame.Surface, users: list[str], x: int, color: tuple[int, int, int]) -> None:
+        # Determine drop zones relative to dialog box
+        left_bound = self.box_rect.x + self.box_rect.width // 3
+        right_bound = self.box_rect.x + 2 * (self.box_rect.width // 3)
+        user = self.dragging_user
+
+        if pos[0] < left_bound:
+            # Dropped on Team A area (left)
+            if user in self.available_users:
+                self.available_users.remove(user)
+            self.team_a.append(user)
+        elif pos[0] > right_bound:
+            # Dropped on Team B area (right)
+            if user in self.available_users:
+                self.available_users.remove(user)
+            self.team_b.append(user)
+        elif user not in self.available_users:
+            self.available_users.append(user)
+
+        self.dragging_user = None
+
+    def _draw_user_list(self, surface: pygame.Surface, users: list[str],
+                        x: int, color: tuple[int, int, int]) -> None:
         """Draw a list of users at the specified x position inside the dialog."""
         for i, user in enumerate(users):
             if user == self.dragging_user:

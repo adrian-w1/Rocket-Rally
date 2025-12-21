@@ -2,15 +2,22 @@
 # SPDX-License-Identifier: Apache-2.0
 """Base Screen class and AppProtocol."""
 
-import pygame
-from .constants import BLACK, WIDTH, HEIGHT, BG_COLOR
+from __future__ import annotations
+
 from typing import Protocol
 
+import pygame
+
+from .constants import BG_COLOR, BLACK, HEIGHT, WIDTH
+
 class AppProtocol(Protocol):
+    """Protocol for the main application to allow screen navigation."""
     def go_to(self, name: str) -> None: ...
+    """Navigate to a screen by name."""
 
 
 class Screen:
+    """Base class for different screens in the application."""
     def __init__(self, app: AppProtocol) -> None:
         """Initialize the base Screen with a reference to the app and dialog box rect."""
         self.app = app

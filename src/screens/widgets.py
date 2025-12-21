@@ -3,15 +3,18 @@
 """UI widgets: Button and TextInput for pygame."""
 
 from __future__ import annotations
+
+from collections.abc import Callable
+
 import pygame
-from .constants import BUTTON_COLOR, BUTTON_HOVER, BLACK
-from typing import Callable, Union
+
+from .constants import BLACK, BUTTON_COLOR, BUTTON_HOVER
 
 
 class Button:
     """A clickable button widget for pygame.
 
-    Attributes
+    Attributes;
     ----------
     rect : pygame.Rect
         Position and size of the button.
@@ -25,7 +28,9 @@ class Button:
         Background color of the button.
     """
 
-    def __init__(self, rect: Union[pygame.Rect, tuple[int, int, int, int]], text: str, font: pygame.font.Font, callback: Callable[[], None], bg_color: tuple[int, int, int] = BUTTON_COLOR) -> None:
+    def __init__(self, rect: pygame.Rect | tuple[int, int, int, int],
+                 text: str, font: pygame.font.Font, callback: Callable[[], None],
+                 bg_color: tuple[int, int, int] = BUTTON_COLOR) -> None:
         """Initialize a Button widget."""
         self.rect = pygame.Rect(rect)
         self.text = text
@@ -35,7 +40,8 @@ class Button:
 
     def handle_event(self, event: pygame.event.Event) -> None:
         """Handle mouse click events for the button."""
-        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and self.rect.collidepoint(event.pos):
+        if event.type == pygame.MOUSEBUTTONDOWN and \
+           event.button == 1 and self.rect.collidepoint(event.pos):
             self.callback()
 
     def draw(self, surface: pygame.Surface) -> None:
@@ -48,7 +54,7 @@ class Button:
 
         text_surf = self.font.render(self.text,
                                     True, # noqa: FBT003
-                                     BLACK)
+                                    BLACK)
         text_rect = text_surf.get_rect(center=self.rect.center)
         surface.blit(text_surf, text_rect)
 
@@ -61,7 +67,9 @@ class TextInput:
     - Press Enter to unfocus (optional behavior).
     """
 
-    def __init__(self, rect: Union[pygame.Rect, tuple[int, int, int, int]], font: pygame.font.Font, placeholder: str = "", max_length: int = 32, bg_color: tuple[int, int, int] = (255, 255, 255)) -> None:
+    def __init__(self, rect: pygame.Rect | tuple[int, int, int, int],
+                 font: pygame.font.Font, placeholder: str = '',
+                 max_length: int = 32, bg_color: tuple[int, int, int] = (255, 255, 255)) -> None:
         """Initialize a TextInput widget."""
         self.rect = pygame.Rect(rect)
         self.font = font
@@ -105,7 +113,7 @@ class TextInput:
             display_text = self.placeholder
             color = self.placeholder_color
 
-        text_surf = self.font.render(display_text, 
+        text_surf = self.font.render(display_text,
                                     True, # noqa: FBT003
                                      color)
         text_rect = text_surf.get_rect(midleft=(self.rect.x + 8, self.rect.centery))

@@ -2,9 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """Settings screen with a return button."""
 
-from .constants import BLACK
+from __future__ import annotations
+
 import pygame
-from .screen import Screen, AppProtocol
+
+from .constants import BLACK
+from .screen import AppProtocol, Screen
 from .widgets import Button
 
 
