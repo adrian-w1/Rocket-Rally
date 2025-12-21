@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 from rocket_rally.gamestate import Gamestate, Player, SimpleBall, gamestate_to_json
 from rocket_rally.gui import PlayingGame
-from rocket_rally.logic import handle_all_car_collisions
+from rocket_rally.logic import handle_all_car_collisions, reset_game
 
 if TYPE_CHECKING:
     from rocket_rally.server import Server
@@ -269,6 +269,17 @@ class ServerGameLogic:
     def update_session(self, session: GameSession) -> None:
         """Updates physics of a session."""
         session.physics.ball.update()
+
+        for g in session.physics.goals:
+            if g.check_for_goal(session.physics.ball):
+                session.physics.ball = reset_game(
+                    session.physics.screen_width,
+                    session.physics.screen_height,
+                    session.physics.ball_image,
+                    session.physics.car_group,
+                    session.physics.start_positions,
+                )
+
         session.physics.ball.handle_ball_wall_collisions(session.physics.walls)
 
         for c in session.physics.car_group:

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2025 Projektpraktikum Python.
-"""Physics logic for game objects: Walls, Ball, and Car."""
+"""Physics logic for game objects: Walls, goals, ball, and car."""
 
 from __future__ import annotations
 
@@ -43,8 +43,13 @@ def create_screen_walls(
 ) -> Group[WallSprite]:
     """Create 4 wall sprites around the edges of the screen.
 
-    h(eight)_factor: screen_height * h_factor => height of wall above goal and beneath.
+    Args:
+        screen_width: int
+        screen_height: int
+        wall_width: int
+        h_factor: float
 
+    h(eight)_factor: screen_height * h_factor => height of wall above goal and beneath.
     To create group of walls: walls = create_screen_walls(screen_width, screen_height).
     """
     walls: Group[WallSprite] = pygame.sprite.Group()
@@ -80,7 +85,7 @@ def create_screen_walls(
 
 
 class GoalSprite(pygame.sprite.Sprite):
-    """A goal."""
+    """A goal sprite."""
 
     def __init__(
         self, x: int, y: int, width: int, height: int, color: tuple[int, int, int] = (80, 80, 80)
@@ -101,9 +106,20 @@ class GoalSprite(pygame.sprite.Sprite):
         self.rect = self.image.get_rect(topleft=(x, y))
         self.mask = pygame.mask.from_surface(self.image)
 
+    def check_for_goal(self, ball: BallSprite) -> bool:
+        """Checks if a goal has been scored and return bool."""
+        return bool(pygame.sprite.collide_mask(self, ball))
+        # NOTE: Atm goals are not counted, only the game is reseted
+
 
 def create_goals(screen_width: int, screen_height: int, goal_width: int = 20) -> Group[GoalSprite]:
-    """Create two goals on the left and right side of the screen."""
+    """Create two goals on the left and right side of the screen.
+
+    Args:
+        screen_width: int
+        screen_height: int
+        goal_width: int, should be same as wall width
+    """
     goals: Group[GoalSprite] = pygame.sprite.Group()
 
     # left goal
@@ -233,7 +249,12 @@ class CarSprite(pygame.sprite.Sprite):
     ) -> None:
         """Create a car sprite with pre-rotated images.
 
-        The base car image must point upwards (north).
+        Args:
+            x: float, starting positions
+            y: float
+            car_image: pygame.Surface
+            rotations: int, number of possible car positions in one rotation
+        The base car image must face upwards.
         """
         pygame.sprite.Sprite.__init__(self)
 
@@ -455,3 +476,32 @@ def handle_all_car_collisions(car_group: pygame.sprite.Group[CarSprite]) -> None
             car_b.rect.center = (round(car_b.position.x), round(car_b.position.y))
             car_a.speed = car_a.velocity.length()
             car_b.speed = car_b.velocity.length()
+
+
+def reset_game(
+    screen_width: int,
+    screen_height: int,
+    ball_image: pygame.Surface,
+    car_group: Group[CarSprite],
+    start_positions: list[tuple[int, int]],
+) -> BallSprite:
+    """Creates a new ball and resets car positions.
+
+    Args:
+        screen_width: int
+        screen_height: int,
+        ball_image: pygame.Surface,
+        car_group: Group[CarSprite],
+        start_positions: list[tuple[int, int]]
+
+    Returns:
+        ball: BallSprite
+    """
+    ball = BallSprite(x=screen_width // 2, y=screen_height // 2, image=ball_image)
+    for car, (x, y) in zip(car_group, start_positions, strict=True):
+        car.position.update(x, y)
+        car.velocity.update(0.0, 0.0)
+        car.speed = 0.0
+        car.heading = 0.0
+        car.rect.center = (round(x), round(y))
+    return ball

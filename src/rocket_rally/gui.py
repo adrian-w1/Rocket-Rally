@@ -18,10 +18,10 @@ class PlayingGame:
         """Initialize self."""
         pygame.init()
 
-        info = pygame.display.Info()
-        self.screen_width = 1200
-        self.screen_height = 800
-        screen = pygame.display.set_mode((1200, 800))
+        self.info = pygame.display.Info()
+        self.screen_width: int = 1200
+        self.screen_height: int = 800
+        self.screen = pygame.display.set_mode((self.screen_width, self.screen_height))
 
         image_paths = [
             importlib.resources.files('rocket_rally') / 'assets' / 'cars' / 'red.png',
@@ -43,7 +43,7 @@ class PlayingGame:
             for path in image_paths
         ]
         # muss auf server passieren !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-        start_positions = [
+        self.start_positions = [
             (self.screen_width // 4, self.screen_height // 4),
             (3 * self.screen_width // 4, self.screen_height // 4),
             (self.screen_width // 4, 3 * self.screen_height // 4),
@@ -53,6 +53,9 @@ class PlayingGame:
         # initialize walls
 
         self.walls = lg.create_screen_walls(self.screen_width, self.screen_height)
+
+        # initalize goals
+
         self.goals = lg.create_goals(self.screen_width, self.screen_height)
 
         # initialize ball
@@ -64,7 +67,8 @@ class PlayingGame:
         # initialize cars
 
         self.cars = [
-            lg.CarSprite(x, y, img) for img, (x, y) in zip(car_images, start_positions, strict=True)
+            lg.CarSprite(x, y, img)
+            for img, (x, y) in zip(car_images, self.start_positions, strict=True)
         ]
 
         self.car_group = pygame.sprite.Group(self.cars)
@@ -82,6 +86,7 @@ class PlayingGame:
         """Draw game."""
         self.screen.fill('gray')
         self.walls.draw(self.screen)
+        self.goals.draw(self.screen)
         for wall in self.walls:
             pygame.draw.rect(self.screen, (255, 0, 0), wall.rect, 2)
         self.screen.blit(self.ball_image, self.ball.rect)
