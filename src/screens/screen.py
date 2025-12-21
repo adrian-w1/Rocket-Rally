@@ -10,10 +10,18 @@ import pygame
 
 from .constants import BG_COLOR, BLACK, HEIGHT, WIDTH
 
+
 class AppProtocol(Protocol):
     """Protocol for the main application to allow screen navigation."""
-    def go_to(self, name: str) -> None: ...
-    """Navigate to a screen by name."""
+    def go_to(self, name: str) -> None:
+        """Navigate to a screen by name.
+
+        Parameters
+        ----------
+        name : str
+            The name of the screen to navigate to.
+        """
+        ...
 
 
 class Screen:

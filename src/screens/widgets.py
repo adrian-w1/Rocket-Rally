@@ -4,7 +4,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 import pygame
 
@@ -73,7 +76,7 @@ class TextInput:
         """Initialize a TextInput widget."""
         self.rect = pygame.Rect(rect)
         self.font = font
-        self.text = ""
+        self.text = ''
         self.active = False
         self.placeholder = placeholder
         self.max_length = max_length

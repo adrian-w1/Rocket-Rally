@@ -3,10 +3,12 @@
 """Game screen with HUD, timer, pause, and score display."""
 
 from __future__ import annotations
+
 import pygame
-from .screen import Screen, AppProtocol
+
+from .constants import BLACK, BUTTON_COLOR
+from .screen import AppProtocol, Screen
 from .widgets import Button
-from .constants import BUTTON_COLOR, BLACK
 
 
 class GameScreen(Screen):

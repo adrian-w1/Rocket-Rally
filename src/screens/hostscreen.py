@@ -3,11 +3,14 @@
 """Host screen for creating a new game."""
 
 import pygame
-from .screen import Screen, AppProtocol
+
+from .constants import BLACK, GREEN, RED
+from .screen import AppProtocol, Screen
 from .widgets import Button, TextInput
-from .constants import BLACK, RED, GREEN
+
 
 class HostScreen(Screen):
+    """Host screen for entering username and server name."""
     def __init__(self, app: AppProtocol) -> None:
         """Initialize the HostScreen with input fields and buttons."""
         super().__init__(app)

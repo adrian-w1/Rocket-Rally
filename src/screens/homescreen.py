@@ -2,10 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """Home screen with main menu."""
 
-import pygame
 import sys
-from .screen import Screen, AppProtocol
+
+import pygame
+
 from .constants import BLACK
+from .screen import AppProtocol, Screen
 from .widgets import Button
 
 

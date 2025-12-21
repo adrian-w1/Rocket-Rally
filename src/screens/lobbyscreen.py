@@ -5,9 +5,10 @@
 from collections.abc import Callable
 
 import pygame
-from .screen import Screen, AppProtocol
-from .widgets import Button
+
 from .constants import BLACK, BUTTON_COLOR
+from .screen import AppProtocol, Screen
+from .widgets import Button
 
 
 class LobbyScreen(Screen):
@@ -106,7 +107,8 @@ class LobbyScreen(Screen):
         )
 
     def _try_pick_user_from_list(self, lst: list[str],
-                                 pos: tuple[int, int], pos_func: Callable[[int], tuple[int, int]]) -> bool:
+                                 pos: tuple[int, int],
+                                 pos_func: Callable[[int], tuple[int, int]]) -> bool:
         """Return True and start dragging if a user in lst is under pos (removing it from lst)."""
         for i, user in enumerate(lst):
             user_x, user_y = pos_func(i)

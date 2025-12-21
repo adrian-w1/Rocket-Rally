@@ -2,18 +2,21 @@
 # SPDX-License-Identifier: Apache-2.0
 """Main App."""
 
-import pygame
 import sys
 
-from .constants import WIDTH, HEIGHT
+import pygame
+
+from .constants import HEIGHT, WIDTH
+from .gamescreen import GameScreen
 from .homescreen import HomeScreen
 from .hostscreen import HostScreen
 from .joinscreen import JoinScreen
 from .lobbyscreen import LobbyScreen
 from .settingsscreen import SettingsScreen
-from .gamescreen import GameScreen
+
 
 class App:
+    """Main application class to manage screens and the main loop."""
     def __init__(self) -> None:
         """Initialize the main application and set up the window and screens."""
         pygame.init()

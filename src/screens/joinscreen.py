@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Join screen for entering username and server."""
 
-from .constants import BLACK, RED, GREEN
 import pygame
-from .screen import Screen, AppProtocol
+
+from .constants import BLACK, GREEN, RED
+from .screen import AppProtocol, Screen
 from .widgets import Button, TextInput
 
 
