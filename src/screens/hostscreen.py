@@ -16,8 +16,8 @@ class HostScreen(Screen):
         self.option_font = pygame.font.SysFont(None, 30)
 
         self.options = [
-            ("Return", (-300, -250), lambda: app.go_to("home"), RED),
-            ("Start", (0, 250), lambda: app.go_to("lobby"), GREEN),
+            ('Return', (-300, -250), lambda: app.go_to('home'), RED),
+            ('Start', (0, 250), lambda: app.go_to('lobby'), GREEN),
         ]
 
         self.buttons = []
@@ -27,13 +27,13 @@ class HostScreen(Screen):
         self.username_input: TextInput = TextInput(
             rect=(self.box_rect.x + 200, self.box_rect.y + 120, input_w, input_h),
             font=self.option_font,
-            placeholder="Username",
+            placeholder='Username',
         )
 
         self.server_input: TextInput = TextInput(
             rect=(self.box_rect.x + 200, self.box_rect.y + 190, input_w, input_h),
             font=self.option_font,
-            placeholder="Server name",
+            placeholder='Server name',
         )
 
         for text, location, callback, color in self.options:
@@ -42,7 +42,6 @@ class HostScreen(Screen):
             rect.centery = self.box_rect.centery + location[1]
             self.buttons.append(Button(rect, text, self.option_font, callback, bg_color=color))
 
-    
     def handle_event(self, event: pygame.event.Event) -> None:
         """Handle events for input fields and buttons."""
         # inputs first (click to focus, typing)
@@ -57,14 +56,20 @@ class HostScreen(Screen):
         """Draw the host screen UI."""
         super().draw(surface)
 
-        title_surf = self.title_font.render("HOST A GAME", True, BLACK)
+        title_surf = self.title_font.render('HOST A GAME',
+                                            True, # noqa: FBT003
+                                            BLACK)
         title_rect = title_surf.get_rect(center=(self.box_rect.centerx, self.box_rect.y + 50))
         surface.blit(title_surf, title_rect)
 
         # labels and inputs
         label_font = self.option_font
-        user_lbl = label_font.render("Username:", True, BLACK)
-        server_lbl = label_font.render("Server name:", True, BLACK)
+        user_lbl = label_font.render('Username:',
+                                     True, # noqa: FBT003
+                                     BLACK)
+        server_lbl = label_font.render('Server name:',
+                                       True, # noqa: FBT003
+                                       BLACK)
         surface.blit(user_lbl, (self.box_rect.x + 40, self.box_rect.y + 130))
         surface.blit(server_lbl, (self.box_rect.x + 40, self.box_rect.y + 200))
 
@@ -76,4 +81,3 @@ class HostScreen(Screen):
 
     def update(self, dt: float) -> None:
         """Update the host screen state (placeholder)."""
-        pass

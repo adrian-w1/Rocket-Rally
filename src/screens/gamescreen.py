@@ -37,7 +37,7 @@ class GameScreen(Screen):
         btn_y = self.box_rect.y + 10
         self.pause_btn = Button(
             rect=(self.box_rect.x + 20, btn_y, 60, 40),
-            text="II",
+            text='II',
             font=self.hud_font,
             callback=self.toggle_pause,
             bg_color=BUTTON_COLOR,
@@ -52,7 +52,7 @@ class GameScreen(Screen):
 
         self.resume_btn = Button(
             rect=(menu_x + 30, menu_y + 28, menu_w - 60, 48),
-            text="Resume",
+            text='Resume',
             font=self.hud_font,
             callback=self.toggle_pause,
             bg_color=(255, 255, 255),
@@ -68,7 +68,7 @@ class GameScreen(Screen):
 
         self.quit_btn = Button(
             rect=(menu_x + 30, menu_y + 28 + 160, menu_w - 60, 48),
-            text="Quit",
+            text='Quit',
             font=self.hud_font,
             callback=self._quit_to_home,
             bg_color=(255, 255, 255),
@@ -103,7 +103,7 @@ class GameScreen(Screen):
         seconds = ms // 1000
         m = seconds // 60
         s = seconds % 60
-        return f"{m:02d}:{s:02d}"
+        return f'{m:02d}:{s:02d}'
 
     def draw(self, surface: pygame.Surface) -> None:
         """Render HUD and pause menu when active."""
@@ -114,8 +114,10 @@ class GameScreen(Screen):
         self.pause_btn.draw(surface)
 
         # Score centered at top inside dialog
-        score_text = f"{self.team_a_score}-{self.team_b_score}"
-        score_surf = self.title_font.render(score_text, True, BLACK)
+        score_text = f'{self.team_a_score}-{self.team_b_score}'
+        score_surf = self.title_font.render(score_text,
+                                            True, # noqa: FBT003
+                                            BLACK)
         score_rect = score_surf.get_rect(center=(self.box_rect.centerx, self.box_rect.y + 30))
         surface.blit(score_surf, score_rect)
 
@@ -127,7 +129,9 @@ class GameScreen(Screen):
             elapsed = self.pause_start - self.start_ticks - self.paused_accum
 
         time_s = self._format_time(max(0, int(elapsed)))
-        time_surf = self.hud_font.render(time_s, True, BLACK)
+        time_surf = self.hud_font.render(time_s,
+                                         True, # noqa: FBT003
+                                         BLACK)
         time_rect = time_surf.get_rect(
             topright=(
                 self.box_rect.x + self.box_rect.width - 20,
@@ -164,4 +168,4 @@ class GameScreen(Screen):
 
     def _quit_to_home(self) -> None:
         """Quit to home screen."""
-        self.app.go_to("home")
+        self.app.go_to('home')

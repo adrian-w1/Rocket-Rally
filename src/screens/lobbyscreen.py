@@ -6,7 +6,6 @@ import pygame
 from .screen import Screen, AppProtocol
 from .widgets import *
 from .constants import BLACK, BUTTON_COLOR
-from typing import List, Tuple, Optional
 
 
 class LobbyScreen(Screen):
@@ -20,18 +19,18 @@ class LobbyScreen(Screen):
         self.user_font = pygame.font.SysFont(None, 28)
 
         # Users in lobby (starts with placeholder or from hostscreen input)
-        self.available_users: list[str] = ["User 1", "User 2", "User 3", "User 4"]
-        self.team_a: List[str] = []
-        self.team_b: List[str] = []
-        self.selected_user: Optional[str] = None
-        self.dragging_user: Optional[str] = None
-        self.drag_offset: Tuple[int, int] = (0, 0)
+        self.available_users: list[str] = ['User 1', 'User 2', 'User 3', 'User 4']
+        self.team_a: list[str] = []
+        self.team_b: list[str] = []
+        self.selected_user: str | None = None
+        self.dragging_user: str | None = None
+        self.drag_offset: tuple[int, int] = (0, 0)
 
         # Bottom buttons (inside dialog, above bottom)
         btn_y = self.box_rect.y + self.box_rect.height - 80
         self.ready_btn = Button(
             rect=(self.box_rect.x + 50, btn_y, 180, 50),
-            text="Ready",
+            text='Ready',
             font=self.label_font,
             callback=self.on_ready,
             bg_color=BUTTON_COLOR,
@@ -39,7 +38,7 @@ class LobbyScreen(Screen):
 
         self.start_btn = Button(
             rect=(self.box_rect.x + self.box_rect.width // 2 - 90, btn_y, 180, 50),
-            text="Start Game",
+            text='Start Game',
             font=self.label_font,
             callback=self.on_start,
             bg_color=BUTTON_COLOR,
@@ -47,7 +46,7 @@ class LobbyScreen(Screen):
 
         self.exit_btn = Button(
             rect=(self.box_rect.x + self.box_rect.width - 230, btn_y, 180, 50),
-            text="Exit",
+            text='Exit',
             font=self.label_font,
             callback=self.on_exit,
             bg_color=BUTTON_COLOR,
@@ -55,17 +54,17 @@ class LobbyScreen(Screen):
 
     def on_ready(self) -> None:
         """Handle the Ready button press."""
-        print("Ready button pressed")
+        print('Ready button pressed')
 
     def on_start(self) -> None:
         """Handle the Start Game button press."""
-        print(f"Start Game: Team A={self.team_a}, Team B={self.team_b}")
+        print(f'Start Game: Team A={self.team_a}, Team B={self.team_b}')
         # Start the actual game screen (HUD with timer/score)
-        self.app.go_to("game")
+        self.app.go_to('game')
 
     def on_exit(self) -> None:
         """Handle the Exit button press."""
-        self.app.go_to("home")
+        self.app.go_to('home')
 
     def handle_event(self, event: pygame.event.Event) -> None:
         """Handle drag-and-drop and button events."""
@@ -125,10 +124,8 @@ class LobbyScreen(Screen):
                 if self.dragging_user in self.available_users:
                     self.available_users.remove(self.dragging_user)
                 self.team_b.append(self.dragging_user)
-            else:
-                # Dropped in middle, add back to available
-                if self.dragging_user not in self.available_users:
-                    self.available_users.append(self.dragging_user)
+            elif self.dragging_user not in self.available_users:
+                self.available_users.append(self.dragging_user)
 
             self.dragging_user = None
 
@@ -141,7 +138,9 @@ class LobbyScreen(Screen):
             user_rect = pygame.Rect(x, y, 160, 35)
             pygame.draw.rect(surface, color, user_rect)
             pygame.draw.rect(surface, BLACK, user_rect, 1)
-            user_surf = self.user_font.render(user, True, BLACK)
+            user_surf = self.user_font.render(user,
+                                              True, # noqa: FBT003
+                                              BLACK)
             user_rect_center = user_surf.get_rect(center=user_rect.center)
             surface.blit(user_surf, user_rect_center)
 
@@ -158,7 +157,9 @@ class LobbyScreen(Screen):
         )
         pygame.draw.rect(surface, (150, 150, 255), drag_rect)
         pygame.draw.rect(surface, BLACK, drag_rect, 2)
-        user_surf = self.user_font.render(self.dragging_user, True, BLACK)
+        user_surf = self.user_font.render(self.dragging_user,
+                                          True, # noqa: FBT003
+                                          BLACK)
         user_rect_center = user_surf.get_rect(center=drag_rect.center)
         surface.blit(user_surf, user_rect_center)
 
@@ -167,16 +168,22 @@ class LobbyScreen(Screen):
         super().draw(surface)
 
         # Title
-        title_surf = self.title_font.render("LOBBY", True, BLACK)
+        title_surf = self.title_font.render('LOBBY',
+                                            True, # noqa: FBT003
+                                            BLACK)
         title_rect = title_surf.get_rect(center=(self.box_rect.centerx, self.box_rect.y + 30))
         surface.blit(title_surf, title_rect)
 
         # Team A label (inside dialog, left)
-        team_a_lbl = self.label_font.render("Team A", True, BLACK)
+        team_a_lbl = self.label_font.render('Team A',
+                                            True, # noqa: FBT003
+                                            BLACK)
         surface.blit(team_a_lbl, (self.box_rect.x + 50, self.box_rect.y + 70))
 
         # Team B label (inside dialog, right, symmetric)
-        team_b_lbl = self.label_font.render("Team B", True, BLACK)
+        team_b_lbl = self.label_font.render('Team B',
+                                            True, # noqa: FBT003
+                                            BLACK)
         tb_x = self.box_rect.x + self.box_rect.width - 50
         tb_y = self.box_rect.y + 70
         team_b_rect = team_b_lbl.get_rect(topright=(tb_x, tb_y))

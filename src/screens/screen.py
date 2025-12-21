@@ -25,11 +25,9 @@ class Screen:
 
     def handle_event(self, event: pygame.event.Event) -> None:
         """Handle a pygame event (to be overridden by subclasses)."""
-        pass
 
     def update(self, dt: float) -> None:
         """Update the screen state (to be overridden by subclasses)."""
-        pass
 
     def draw(self, surface: pygame.Surface) -> None:
         """Draw the screen background and dialog box."""

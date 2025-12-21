@@ -19,10 +19,10 @@ class HomeScreen(Screen):
         self.option_font = pygame.font.SysFont(None, 40)
 
         self.options = [
-            ("Host a game", lambda: app.go_to("host")),
-            ("Join game", lambda: app.go_to("join")),
-            ("Settings", lambda: app.go_to("settings")),
-            ("Quit", self.quit_game),
+            ('Host a game', lambda: app.go_to('host')),
+            ('Join game', lambda: app.go_to('join')),
+            ('Settings', lambda: app.go_to('settings')),
+            ('Quit', self.quit_game),
         ]
 
         self.buttons = []
@@ -48,7 +48,9 @@ class HomeScreen(Screen):
     def draw(self, surface: pygame.Surface) -> None:
         """Draw the home screen UI."""
         super().draw(surface)
-        title_surf = self.title_font.render("MENU", True, BLACK)
+        title_surf = self.title_font.render('MENU',
+                                            True, # noqa: FBT003
+                                            BLACK)
         title_rect = title_surf.get_rect(center=(self.box_rect.centerx, self.box_rect.y + 100))
         surface.blit(title_surf, title_rect)
 

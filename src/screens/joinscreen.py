@@ -9,6 +9,13 @@ from .widgets import Button, TextInput
 
 
 class JoinScreen(Screen):
+    """Join screen for entering username and server.
+
+    This screen provides text inputs for a username and a server name and
+    buttons to return to the home screen or to join a game. It holds the
+    input widgets and action buttons used by the join UI.
+    """
+
     def __init__(self, app: AppProtocol) -> None:
         """Initialize the JoinScreen with input fields and buttons."""
         super().__init__(app)
@@ -17,8 +24,8 @@ class JoinScreen(Screen):
         self.option_font = pygame.font.SysFont(None, 30)
 
         self.options = [
-            ("Return", (-300, -250), lambda: app.go_to("home"), RED),
-            ("Join", (0, 250), lambda: app.go_to("home"), GREEN),
+            ('Return', (-300, -250), lambda: app.go_to('home'), RED),
+            ('Join', (0, 250), lambda: app.go_to('home'), GREEN),
         ]
 
         # Text inputs
@@ -26,13 +33,13 @@ class JoinScreen(Screen):
         self.username_input: TextInput = TextInput(
             rect=(self.box_rect.x + 200, self.box_rect.y + 120, input_w, input_h),
             font=self.option_font,
-            placeholder="Username",
+            placeholder='Username',
         )
 
         self.server_input: TextInput = TextInput(
             rect=(self.box_rect.x + 200, self.box_rect.y + 190, input_w, input_h),
             font=self.option_font,
-            placeholder="Server name",
+            placeholder='Server name',
         )
 
         self.buttons = []
@@ -55,14 +62,20 @@ class JoinScreen(Screen):
         """Draw the join screen UI."""
         super().draw(surface)
 
-        title_surf = self.title_font.render("JOIN A GAME", True, BLACK)
+        title_surf = self.title_font.render('JOIN A GAME',
+                                            True, # noqa: FBT003
+                                            BLACK)
         title_rect = title_surf.get_rect(center=(self.box_rect.centerx, self.box_rect.y + 50))
         surface.blit(title_surf, title_rect)
 
         # labels and inputs
         label_font = self.option_font
-        user_lbl = label_font.render("Username:", True, BLACK)
-        server_lbl = label_font.render("Server name:", True, BLACK)
+        user_lbl = label_font.render('Username:',
+                                     True, # noqa: FBT003
+                                     BLACK)
+        server_lbl = label_font.render('Server name:',
+                                       True, # noqa: FBT003
+                                       BLACK)
         surface.blit(user_lbl, (self.box_rect.x + 40, self.box_rect.y + 130))
         surface.blit(server_lbl, (self.box_rect.x + 40, self.box_rect.y + 200))
 
@@ -74,4 +87,3 @@ class JoinScreen(Screen):
 
     def update(self, dt: float) -> None:
         """Update the join screen state (placeholder)."""
-        pass
