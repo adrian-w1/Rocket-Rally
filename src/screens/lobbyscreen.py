@@ -20,7 +20,7 @@ class LobbyScreen(Screen):
         self.user_font = pygame.font.SysFont(None, 28)
 
         # Users in lobby (starts with placeholder or from hostscreen input)
-        self.available_users: List[str] = ['User 1', 'User 2', 'User 3', 'User 4']
+        self.available_users: list[str] = ["User 1", "User 2", "User 3", "User 4"]
         self.team_a: List[str] = []
         self.team_b: List[str] = []
         self.selected_user: Optional[str] = None
@@ -31,7 +31,7 @@ class LobbyScreen(Screen):
         btn_y = self.box_rect.y + self.box_rect.height - 80
         self.ready_btn = Button(
             rect=(self.box_rect.x + 50, btn_y, 180, 50),
-            text='Ready',
+            text="Ready",
             font=self.label_font,
             callback=self.on_ready,
             bg_color=BUTTON_COLOR,
@@ -39,7 +39,7 @@ class LobbyScreen(Screen):
 
         self.start_btn = Button(
             rect=(self.box_rect.x + self.box_rect.width // 2 - 90, btn_y, 180, 50),
-            text='Start Game',
+            text="Start Game",
             font=self.label_font,
             callback=self.on_start,
             bg_color=BUTTON_COLOR,
@@ -47,7 +47,7 @@ class LobbyScreen(Screen):
 
         self.exit_btn = Button(
             rect=(self.box_rect.x + self.box_rect.width - 230, btn_y, 180, 50),
-            text='Exit',
+            text="Exit",
             font=self.label_font,
             callback=self.on_exit,
             bg_color=BUTTON_COLOR,
@@ -55,17 +55,17 @@ class LobbyScreen(Screen):
 
     def on_ready(self) -> None:
         """Handle the Ready button press."""
-        print('Ready button pressed')
+        print("Ready button pressed")
 
     def on_start(self) -> None:
         """Handle the Start Game button press."""
-        print(f'Start Game: Team A={self.team_a}, Team B={self.team_b}')
+        print(f"Start Game: Team A={self.team_a}, Team B={self.team_b}")
         # Start the actual game screen (HUD with timer/score)
-        self.app.go_to('game')
+        self.app.go_to("game")
 
     def on_exit(self) -> None:
         """Handle the Exit button press."""
-        self.app.go_to('home')
+        self.app.go_to("home")
 
     def handle_event(self, event: pygame.event.Event) -> None:
         """Handle drag-and-drop and button events."""
@@ -167,16 +167,16 @@ class LobbyScreen(Screen):
         super().draw(surface)
 
         # Title
-        title_surf = self.title_font.render('LOBBY', True, BLACK)
+        title_surf = self.title_font.render("LOBBY", True, BLACK)
         title_rect = title_surf.get_rect(center=(self.box_rect.centerx, self.box_rect.y + 30))
         surface.blit(title_surf, title_rect)
 
         # Team A label (inside dialog, left)
-        team_a_lbl = self.label_font.render('Team A', True, BLACK)
+        team_a_lbl = self.label_font.render("Team A", True, BLACK)
         surface.blit(team_a_lbl, (self.box_rect.x + 50, self.box_rect.y + 70))
 
         # Team B label (inside dialog, right, symmetric)
-        team_b_lbl = self.label_font.render('Team B', True, BLACK)
+        team_b_lbl = self.label_font.render("Team B", True, BLACK)
         tb_x = self.box_rect.x + self.box_rect.width - 50
         tb_y = self.box_rect.y + 70
         team_b_rect = team_b_lbl.get_rect(topright=(tb_x, tb_y))

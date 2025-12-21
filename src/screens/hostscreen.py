@@ -6,7 +6,6 @@ import pygame
 from .screen import Screen, AppProtocol
 from .widgets import *
 from .constants import BLACK, RED, GREEN
-from typing import Any
 
 class HostScreen(Screen):
     def __init__(self, app: AppProtocol) -> None:
@@ -17,8 +16,10 @@ class HostScreen(Screen):
         self.option_font = pygame.font.SysFont(None, 30)
 
         self.options = [
-            ("Return", (-300, -250), lambda: app.go_to("home"), RED),  # red
-            ('Start', (0, 250), lambda: app.go_to('lobby'), GREEN),  # green
+            ("Return", (-300, -250), lambda: app.go_to("home"), RED),
+            ("Start", (0, 250), lambda: 
+                                    (print(f"Username: {self.username_input.text} Server: {self.server_input.text}"), 
+                                     app.go_to("lobby")), GREEN),
         ]
 
         self.buttons = []

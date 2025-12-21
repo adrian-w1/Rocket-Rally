@@ -4,7 +4,7 @@
 
 import pygame
 from .constants import BLACK, WIDTH, HEIGHT, BG_COLOR
-from typing import Any, Protocol
+from typing import Protocol
 
 class AppProtocol(Protocol):
     def go_to(self, name: str) -> None: ...

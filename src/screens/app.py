@@ -23,16 +23,16 @@ class App:
 
         # Keep screen classes and instantiate a fresh instance on navigation
         self.screens = {
-            'home': HomeScreen,
-            'host': HostScreen,
-            'join': JoinScreen,
-            'lobby': LobbyScreen,
-            'settings': SettingsScreen,
-            'game': GameScreen,
+            "home": HomeScreen,
+            "host": HostScreen,
+            "join": JoinScreen,
+            "lobby": LobbyScreen,
+            "settings": SettingsScreen,
+            "game": GameScreen,
         }
 
         # instantiate the initial screen
-        self.current_screen = self.screens['home'](self)
+        self.current_screen = self.screens["home"](self)
 
     def go_to(self, name: str) -> None:
         """Navigate to a screen by name, creating a fresh instance.
@@ -41,7 +41,7 @@ class App:
         """
         cls = self.screens.get(name)
         if cls is None:
-            raise KeyError(f'No such screen: {name}')
+            raise KeyError(f"No such screen: {name}")
         self.current_screen = cls(self)
 
     def run(self) -> None:
