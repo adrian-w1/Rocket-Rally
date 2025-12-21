@@ -17,6 +17,7 @@ from .settingsscreen import SettingsScreen
 
 class App:
     """Main application class to manage screens and the main loop."""
+
     def __init__(self) -> None:
         """Initialize the main application and set up the window and screens."""
         pygame.init()

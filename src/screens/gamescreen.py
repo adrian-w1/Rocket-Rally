@@ -117,9 +117,11 @@ class GameScreen(Screen):
 
         # Score centered at top inside dialog
         score_text = f'{self.team_a_score}-{self.team_b_score}'
-        score_surf = self.title_font.render(score_text,
-                                            True, # noqa: FBT003
-                                            BLACK)
+        score_surf = self.title_font.render(
+            score_text,
+            True,  # noqa: FBT003
+            BLACK,
+        )
         score_rect = score_surf.get_rect(center=(self.box_rect.centerx, self.box_rect.y + 30))
         surface.blit(score_surf, score_rect)
 
@@ -131,9 +133,11 @@ class GameScreen(Screen):
             elapsed = self.pause_start - self.start_ticks - self.paused_accum
 
         time_s = self._format_time(max(0, int(elapsed)))
-        time_surf = self.hud_font.render(time_s,
-                                         True, # noqa: FBT003
-                                         BLACK)
+        time_surf = self.hud_font.render(
+            time_s,
+            True,  # noqa: FBT003
+            BLACK,
+        )
         time_rect = time_surf.get_rect(
             topright=(
                 self.box_rect.x + self.box_rect.width - 20,

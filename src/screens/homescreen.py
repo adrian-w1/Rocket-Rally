@@ -35,8 +35,9 @@ class HomeScreen(Screen):
             rect = pygame.Rect(0, 0, 250, 60)
             rect.centerx = self.box_rect.centerx
             rect.y = start_y + i * spacing
-            self.buttons.append(Button(rect, text, self.option_font, callback,
-                                       bg_color=(255, 255, 255)))
+            self.buttons.append(
+                Button(rect, text, self.option_font, callback, bg_color=(255, 255, 255))
+            )
 
     def quit_game(self) -> None:
         """Quit the game and exit the application."""
@@ -51,9 +52,11 @@ class HomeScreen(Screen):
     def draw(self, surface: pygame.Surface) -> None:
         """Draw the home screen UI."""
         super().draw(surface)
-        title_surf = self.title_font.render('MENU',
-                                            True, # noqa: FBT003
-                                            BLACK)
+        title_surf = self.title_font.render(
+            'MENU',
+            True,  # noqa: FBT003
+            BLACK,
+        )
         title_rect = title_surf.get_rect(center=(self.box_rect.centerx, self.box_rect.y + 100))
         surface.blit(title_surf, title_rect)
 

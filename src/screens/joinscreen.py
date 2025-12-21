@@ -63,20 +63,26 @@ class JoinScreen(Screen):
         """Draw the join screen UI."""
         super().draw(surface)
 
-        title_surf = self.title_font.render('JOIN A GAME',
-                                            True, # noqa: FBT003
-                                            BLACK)
+        title_surf = self.title_font.render(
+            'JOIN A GAME',
+            True,  # noqa: FBT003
+            BLACK,
+        )
         title_rect = title_surf.get_rect(center=(self.box_rect.centerx, self.box_rect.y + 50))
         surface.blit(title_surf, title_rect)
 
         # labels and inputs
         label_font = self.option_font
-        user_lbl = label_font.render('Username:',
-                                     True, # noqa: FBT003
-                                     BLACK)
-        server_lbl = label_font.render('Server name:',
-                                       True, # noqa: FBT003
-                                       BLACK)
+        user_lbl = label_font.render(
+            'Username:',
+            True,  # noqa: FBT003
+            BLACK,
+        )
+        server_lbl = label_font.render(
+            'Server name:',
+            True,  # noqa: FBT003
+            BLACK,
+        )
         surface.blit(user_lbl, (self.box_rect.x + 40, self.box_rect.y + 130))
         surface.blit(server_lbl, (self.box_rect.x + 40, self.box_rect.y + 200))
 

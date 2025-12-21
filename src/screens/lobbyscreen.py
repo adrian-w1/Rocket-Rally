@@ -106,9 +106,9 @@ class LobbyScreen(Screen):
             lambda i: (self.box_rect.x + self.box_rect.width - 190, self.box_rect.y + 130 + i * 40),
         )
 
-    def _try_pick_user_from_list(self, lst: list[str],
-                                 pos: tuple[int, int],
-                                 pos_func: Callable[[int], tuple[int, int]]) -> bool:
+    def _try_pick_user_from_list(
+        self, lst: list[str], pos: tuple[int, int], pos_func: Callable[[int], tuple[int, int]]
+    ) -> bool:
         """Return True and start dragging if a user in lst is under pos (removing it from lst)."""
         for i, user in enumerate(lst):
             user_x, user_y = pos_func(i)
@@ -145,8 +145,9 @@ class LobbyScreen(Screen):
 
         self.dragging_user = None
 
-    def _draw_user_list(self, surface: pygame.Surface, users: list[str],
-                        x: int, color: tuple[int, int, int]) -> None:
+    def _draw_user_list(
+        self, surface: pygame.Surface, users: list[str], x: int, color: tuple[int, int, int]
+    ) -> None:
         """Draw a list of users at the specified x position inside the dialog."""
         for i, user in enumerate(users):
             if user == self.dragging_user:
@@ -155,9 +156,11 @@ class LobbyScreen(Screen):
             user_rect = pygame.Rect(x, y, 160, 35)
             pygame.draw.rect(surface, color, user_rect)
             pygame.draw.rect(surface, BLACK, user_rect, 1)
-            user_surf = self.user_font.render(user,
-                                              True, # noqa: FBT003
-                                              BLACK)
+            user_surf = self.user_font.render(
+                user,
+                True,  # noqa: FBT003
+                BLACK,
+            )
             user_rect_center = user_surf.get_rect(center=user_rect.center)
             surface.blit(user_surf, user_rect_center)
 
@@ -174,9 +177,11 @@ class LobbyScreen(Screen):
         )
         pygame.draw.rect(surface, (150, 150, 255), drag_rect)
         pygame.draw.rect(surface, BLACK, drag_rect, 2)
-        user_surf = self.user_font.render(self.dragging_user,
-                                          True, # noqa: FBT003
-                                          BLACK)
+        user_surf = self.user_font.render(
+            self.dragging_user,
+            True,  # noqa: FBT003
+            BLACK,
+        )
         user_rect_center = user_surf.get_rect(center=drag_rect.center)
         surface.blit(user_surf, user_rect_center)
 
@@ -185,22 +190,28 @@ class LobbyScreen(Screen):
         super().draw(surface)
 
         # Title
-        title_surf = self.title_font.render('LOBBY',
-                                            True, # noqa: FBT003
-                                            BLACK)
+        title_surf = self.title_font.render(
+            'LOBBY',
+            True,  # noqa: FBT003
+            BLACK,
+        )
         title_rect = title_surf.get_rect(center=(self.box_rect.centerx, self.box_rect.y + 30))
         surface.blit(title_surf, title_rect)
 
         # Team A label (inside dialog, left)
-        team_a_lbl = self.label_font.render('Team A',
-                                            True, # noqa: FBT003
-                                            BLACK)
+        team_a_lbl = self.label_font.render(
+            'Team A',
+            True,  # noqa: FBT003
+            BLACK,
+        )
         surface.blit(team_a_lbl, (self.box_rect.x + 50, self.box_rect.y + 70))
 
         # Team B label (inside dialog, right, symmetric)
-        team_b_lbl = self.label_font.render('Team B',
-                                            True, # noqa: FBT003
-                                            BLACK)
+        team_b_lbl = self.label_font.render(
+            'Team B',
+            True,  # noqa: FBT003
+            BLACK,
+        )
         tb_x = self.box_rect.x + self.box_rect.width - 50
         tb_y = self.box_rect.y + 70
         team_b_rect = team_b_lbl.get_rect(topright=(tb_x, tb_y))
@@ -230,4 +241,3 @@ class LobbyScreen(Screen):
         self.ready_btn.draw(surface)
         self.start_btn.draw(surface)
         self.exit_btn.draw(surface)
-
