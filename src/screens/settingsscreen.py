@@ -1,20 +1,16 @@
 # Copyright 2025 Projektpraktikum Python.
 # SPDX-License-Identifier: Apache-2.0
-"""Settings screen."""
+"""Settings screen with a return button."""
 
 from .constants import BLACK
-
-
 import pygame
 from .screen import Screen, AppProtocol
 from .widgets import Button
-from typing import Any
 
 
 class SettingsScreen(Screen):
-    """Settings screen placeholder with a single Return button."""
-
     def __init__(self, app: AppProtocol) -> None:
+        """Initialize the SettingsScreen with a return button."""
         super().__init__(app)
         self.title_font = pygame.font.SysFont(None, 80)
         self.label_font = pygame.font.SysFont(None, 36)
@@ -34,10 +30,12 @@ class SettingsScreen(Screen):
         self.app.go_to('home')
 
     def handle_event(self, event: pygame.event.Event) -> None:
+        """Handle events for the return button."""
         # Forward events to the return button
         self.return_btn.handle_event(event)
 
     def draw(self, surface: pygame.Surface) -> None:
+        """Draw the settings screen UI."""
         super().draw(surface)
         title_surf = self.title_font.render("SETTINGS", True, BLACK)
         title_rect = title_surf.get_rect(center=(self.box_rect.centerx, self.box_rect.y + 60))

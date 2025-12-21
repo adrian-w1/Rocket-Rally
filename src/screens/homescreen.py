@@ -1,6 +1,6 @@
 # Copyright 2025 Projektpraktikum Python.
 # SPDX-License-Identifier: Apache-2.0
-"""Home screen."""
+"""Home screen with main menu."""
 
 import pygame
 import sys
@@ -11,12 +11,8 @@ from typing import Any
 
 
 class HomeScreen(Screen):
-    """Minimal, modular menu screen.
-
-    This screen only renders a menu and provides quit/placeholder actions.
-    """
-
     def __init__(self, app: AppProtocol) -> None:
+        """Initialize the HomeScreen with menu options and buttons."""
         super().__init__(app)
         self.title_font = pygame.font.SysFont(None, 80)
         self.option_font = pygame.font.SysFont(None, 40)
@@ -39,14 +35,17 @@ class HomeScreen(Screen):
             self.buttons.append(Button(rect, text, self.option_font, callback, bg_color=(255, 255, 255)))
 
     def quit_game(self) -> None:
+        """Quit the game and exit the application."""
         pygame.quit()
         sys.exit()
 
     def handle_event(self, event: pygame.event.Event) -> None:
+        """Handle events for the home screen buttons."""
         for b in self.buttons:
             b.handle_event(event)
 
     def draw(self, surface: pygame.Surface) -> None:
+        """Draw the home screen UI."""
         super().draw(surface)
         title_surf = self.title_font.render("MENU", True, BLACK, )
         title_rect = title_surf.get_rect(center=(self.box_rect.centerx, self.box_rect.y + 100))

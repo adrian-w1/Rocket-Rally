@@ -1,6 +1,6 @@
 # Copyright 2025 Projektpraktikum Python.
 # SPDX-License-Identifier: Apache-2.0
-"""Widgets."""
+"""UI widgets: Button and TextInput for pygame."""
 
 from __future__ import annotations
 import pygame
@@ -10,6 +10,7 @@ from typing import Callable, Union
 
 class Button:
     def __init__(self, rect: Union[pygame.Rect, tuple[int, int, int, int]], text: str, font: pygame.font.Font, callback: Callable[[], None], bg_color: tuple[int, int, int] = BUTTON_COLOR) -> None:
+        """Initialize a Button widget."""
         self.rect = pygame.Rect(rect)
         self.text = text
         self.font = font
@@ -17,11 +18,13 @@ class Button:
         self.bg_color = bg_color
 
     def handle_event(self, event: pygame.event.Event) -> None:
+        """Handle mouse click events for the button."""
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             if self.rect.collidepoint(event.pos):
                 self.callback()
 
     def draw(self, surface: pygame.Surface) -> None:
+        """Draw the button on the given surface."""
         mouse_pos = pygame.mouse.get_pos()
         if self.rect.collidepoint(mouse_pos):
             color = BUTTON_HOVER
@@ -45,6 +48,7 @@ class TextInput:
     """
 
     def __init__(self, rect: Union[pygame.Rect, tuple[int, int, int, int]], font: pygame.font.Font, placeholder: str = "", max_length: int = 32, bg_color: tuple[int, int, int] = (255, 255, 255)) -> None:
+        """Initialize a TextInput widget."""
         self.rect = pygame.Rect(rect)
         self.font = font
         self.text = ""
@@ -57,6 +61,7 @@ class TextInput:
         self.text_color = BLACK
 
     def handle_event(self, event: pygame.event.Event) -> None:
+        """Handle mouse and keyboard events for the text input."""
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             self.active = self.rect.collidepoint(event.pos)
 
@@ -72,6 +77,7 @@ class TextInput:
                     self.text += event.unicode
 
     def draw(self, surface: pygame.Surface) -> None:
+        """Draw the text input on the given surface."""
         # background
         pygame.draw.rect(surface, self.bg_color, self.rect)
         # border (highlight when active)

@@ -15,6 +15,7 @@ from .gamescreen import GameScreen
 
 class App:
     def __init__(self) -> None:
+        """Initialize the main application and set up the window and screens."""
         pygame.init()
         pygame.display.set_caption("Rocket Rally")
         self.window = pygame.display.set_mode((WIDTH, HEIGHT))
@@ -34,7 +35,7 @@ class App:
         self.current_screen = self.screens['home'](self)
 
     def go_to(self, name: str) -> None:
-        """Navigate to `name` by creating a fresh screen instance.
+        """Navigate to a screen by name, creating a fresh instance.
 
         This ensures screens start with default state each time.
         """
@@ -44,6 +45,7 @@ class App:
         self.current_screen = cls(self)
 
     def run(self) -> None:
+        """Main application loop: handle events, update, and draw."""
         while True:
             dt = self.clock.tick(60) / 1000.0
 

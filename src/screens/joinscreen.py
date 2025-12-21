@@ -1,8 +1,8 @@
 # Copyright 2025 Projektpraktikum Python.
 # SPDX-License-Identifier: Apache-2.0
-"""Join screen."""
+"""Join screen for entering username and server."""
 
-from .constants import RED, BLACK, GREEN
+from .constants import BLACK, RED, GREEN
 import pygame
 from .screen import Screen, AppProtocol
 from .widgets import Button, TextInput
@@ -10,7 +10,8 @@ from typing import Any
 
 
 class JoinScreen(Screen):
-    def __init__(self, app: AppProtocol) -> None:  # Add type for app if known
+    def __init__(self, app: AppProtocol) -> None:
+        """Initialize the JoinScreen with input fields and buttons."""
         super().__init__(app)
         # Minimal Join screen with two text inputs (username, server)
         self.title_font = pygame.font.SysFont(None, 50)
@@ -43,6 +44,7 @@ class JoinScreen(Screen):
             self.buttons.append(Button(rect, text, self.option_font, callback, bg_color=color))
 
     def handle_event(self, event: pygame.event.Event) -> None:
+        """Handle events for input fields and buttons."""
         # inputs first
         self.username_input.handle_event(event)
         self.server_input.handle_event(event)
@@ -51,6 +53,7 @@ class JoinScreen(Screen):
             b.handle_event(event)
 
     def draw(self, surface: pygame.Surface) -> None:
+        """Draw the join screen UI."""
         super().draw(surface)
 
         title_surf = self.title_font.render('JOIN A GAME', True, BLACK)
@@ -71,4 +74,5 @@ class JoinScreen(Screen):
             b.draw(surface)
 
     def update(self, dt: float) -> None:
+        """Update the join screen state (placeholder)."""
         pass

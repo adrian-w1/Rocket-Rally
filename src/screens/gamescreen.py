@@ -1,6 +1,6 @@
 # Copyright 2025 Projektpraktikum Python.
 # SPDX-License-Identifier: Apache-2.0
-"""Game screen."""
+"""Game screen with HUD, timer, pause, and score display."""
 
 from __future__ import annotations
 import pygame
@@ -17,7 +17,8 @@ class GameScreen(Screen):
     - Shows a small pause area (button) at top-left; toggles pause state.
     """
 
-    def __init__(self, app: AppProtocol) -> None:  # Add type for app if known
+    def __init__(self, app: AppProtocol) -> None:
+        """Initialize the GameScreen with HUD, timer, and pause controls."""
         super().__init__(app)
         self.title_font = pygame.font.SysFont(None, 64)
         self.hud_font = pygame.font.SysFont(None, 48)
@@ -98,6 +99,7 @@ class GameScreen(Screen):
         _ = dt
 
     def _format_time(self, ms: int) -> str:
+        """Format milliseconds as MM:SS string."""
         seconds = ms // 1000
         m = seconds // 60
         s = seconds % 60

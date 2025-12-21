@@ -1,11 +1,11 @@
 # Copyright 2025 Projektpraktikum Python.
 # SPDX-License-Identifier: Apache-2.0
-"""Settings screen."""
+"""Lobby screen for team/user management."""
 
 import pygame
 from .screen import Screen, AppProtocol
 from .widgets import *
-from .constants import BUTTON_COLOR, BLACK
+from .constants import BLACK, BUTTON_COLOR
 from typing import List, Tuple, Optional
 
 
@@ -13,6 +13,7 @@ class LobbyScreen(Screen):
     """Lobby screen showing Team A and Team B, available users in middle."""
 
     def __init__(self, app: AppProtocol) -> None:
+        """Initialize the LobbyScreen with teams, users, and buttons."""
         super().__init__(app)
         self.title_font = pygame.font.SysFont(None, 60)
         self.label_font = pygame.font.SysFont(None, 40)
@@ -53,18 +54,21 @@ class LobbyScreen(Screen):
         )
 
     def on_ready(self) -> None:
+        """Handle the Ready button press."""
         print('Ready button pressed')
 
     def on_start(self) -> None:
+        """Handle the Start Game button press."""
         print(f'Start Game: Team A={self.team_a}, Team B={self.team_b}')
         # Start the actual game screen (HUD with timer/score)
         self.app.go_to('game')
 
     def on_exit(self) -> None:
+        """Handle the Exit button press."""
         self.app.go_to('home')
 
     def handle_event(self, event: pygame.event.Event) -> None:
-        """Handle mouse and button events for drag-and-drop."""
+        """Handle drag-and-drop and button events."""
         # Check button clicks
         self.ready_btn.handle_event(event)
         self.start_btn.handle_event(event)
@@ -128,7 +132,7 @@ class LobbyScreen(Screen):
 
             self.dragging_user = None
 
-    def _draw_user_list(self, surface: pygame.Surface, users: List[str], x: int, color: Tuple[int, int, int]) -> None:
+    def _draw_user_list(self, surface: pygame.Surface, users: list[str], x: int, color: tuple[int, int, int]) -> None:
         """Draw a list of users at the specified x position inside the dialog."""
         for i, user in enumerate(users):
             if user == self.dragging_user:

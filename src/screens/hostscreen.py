@@ -1,15 +1,16 @@
 # Copyright 2025 Projektpraktikum Python.
 # SPDX-License-Identifier: Apache-2.0
-"""Host screen."""
+"""Host screen for creating a new game."""
 
 import pygame
 from .screen import Screen, AppProtocol
 from .widgets import *
-from .constants import RED, GREEN, BLACK
+from .constants import BLACK, RED, GREEN
 from typing import Any
 
 class HostScreen(Screen):
     def __init__(self, app: AppProtocol) -> None:
+        """Initialize the HostScreen with input fields and buttons."""
         super().__init__(app)
         # Placeholder for HostScreen implementation
         self.title_font = pygame.font.SysFont(None, 50)
@@ -44,6 +45,7 @@ class HostScreen(Screen):
 
     
     def handle_event(self, event: pygame.event.Event) -> None:
+        """Handle events for input fields and buttons."""
         # inputs first (click to focus, typing)
         self.username_input.handle_event(event)
         self.server_input.handle_event(event)
@@ -53,6 +55,7 @@ class HostScreen(Screen):
             b.handle_event(event)
 
     def draw(self, surface: pygame.Surface) -> None:
+        """Draw the host screen UI."""
         super().draw(surface)
 
         title_surf = self.title_font.render("HOST A GAME", True, BLACK)
@@ -73,4 +76,5 @@ class HostScreen(Screen):
             b.draw(surface)
 
     def update(self, dt: float) -> None:
+        """Update the host screen state (placeholder)."""
         pass
