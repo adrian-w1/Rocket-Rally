@@ -42,9 +42,11 @@ class SettingsScreen(Screen):
     def draw(self, surface: pygame.Surface) -> None:
         """Draw the settings screen UI."""
         super().draw(surface)
-        title_surf = self.title_font.render('SETTINGS',
-                                           True, # noqa: FBT003
-                                           BLACK)
+        title_surf = self.title_font.render(
+            'SETTINGS',
+            True,  # noqa: FBT003
+            BLACK,
+        )
         title_rect = title_surf.get_rect(center=(self.box_rect.centerx, self.box_rect.y + 60))
         surface.blit(title_surf, title_rect)
 
