@@ -1,3 +1,7 @@
+# Copyright 2025 Projektpraktikum Python.
+# SPDX-License-Identifier: Apache-2.0
+"""Main game."""
+
 from .app import App
 
 def main() -> None:

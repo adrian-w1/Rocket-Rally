@@ -1,3 +1,7 @@
+# Copyright 2025 Projektpraktikum Python.
+# SPDX-License-Identifier: Apache-2.0
+"""Constants for the game."""
+
 WIDTH = 1000
 HEIGHT = 800
 

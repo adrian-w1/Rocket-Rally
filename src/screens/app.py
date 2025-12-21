@@ -1,3 +1,7 @@
+# Copyright 2025 Projektpraktikum Python.
+# SPDX-License-Identifier: Apache-2.0
+"""Main App."""
+
 import pygame
 import sys
 

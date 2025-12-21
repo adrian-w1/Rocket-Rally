@@ -1,3 +1,7 @@
+# Copyright 2025 Projektpraktikum Python.
+# SPDX-License-Identifier: Apache-2.0
+"""Join screen."""
+
 from .constants import RED, BLACK, GREEN
 import pygame
 from .screen import Screen, AppProtocol

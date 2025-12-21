@@ -1,3 +1,7 @@
+# Copyright 2025 Projektpraktikum Python.
+# SPDX-License-Identifier: Apache-2.0
+"""Home screen."""
+
 import pygame
 import sys
 from .screen import Screen, AppProtocol

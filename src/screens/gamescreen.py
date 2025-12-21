@@ -1,3 +1,7 @@
+# Copyright 2025 Projektpraktikum Python.
+# SPDX-License-Identifier: Apache-2.0
+"""Game screen."""
+
 from __future__ import annotations
 import pygame
 from .screen import Screen, AppProtocol

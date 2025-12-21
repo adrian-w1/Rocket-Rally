@@ -1,4 +1,10 @@
+# Copyright 2025 Projektpraktikum Python.
+# SPDX-License-Identifier: Apache-2.0
+"""Settings screen."""
+
 from .constants import BLACK
+
+
 import pygame
 from .screen import Screen, AppProtocol
 from .widgets import Button

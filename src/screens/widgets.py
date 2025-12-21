@@ -1,3 +1,7 @@
+# Copyright 2025 Projektpraktikum Python.
+# SPDX-License-Identifier: Apache-2.0
+"""Widgets."""
+
 from __future__ import annotations
 import pygame
 from .constants import BUTTON_COLOR, BUTTON_HOVER, BLACK

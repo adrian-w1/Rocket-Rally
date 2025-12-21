@@ -1,3 +1,7 @@
+# Copyright 2025 Projektpraktikum Python.
+# SPDX-License-Identifier: Apache-2.0
+"""Screen."""
+
 import pygame
 from .constants import BLACK, BG_COLOR, WIDTH, HEIGHT
 from typing import Protocol
