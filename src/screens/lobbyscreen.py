@@ -106,7 +106,7 @@ class LobbyScreen(Screen):
         )
 
     def _try_pick_user_from_list(self, lst: list[str],
-                                 pos: tuple[int, int], pos_func: Callable) -> bool:
+                                 pos: tuple[int, int], pos_func: Callable[[int], tuple[int, int]]) -> bool:
         """Return True and start dragging if a user in lst is under pos (removing it from lst)."""
         for i, user in enumerate(lst):
             user_x, user_y = pos_func(i)
