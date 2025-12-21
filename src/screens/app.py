@@ -1,8 +1,6 @@
-import sys
-import os
-
 import pygame
 import sys
+
 from .constants import WIDTH, HEIGHT
 from .homescreen import HomeScreen
 from .hostscreen import HostScreen
@@ -10,7 +8,6 @@ from .joinscreen import JoinScreen
 from .lobbyscreen import LobbyScreen
 from .settingsscreen import SettingsScreen
 from .gamescreen import GameScreen
-
 
 class App:
     def __init__(self) -> None:
@@ -55,7 +52,3 @@ class App:
             self.current_screen.update(dt)
             self.current_screen.draw(self.window)
             pygame.display.flip()
-
-if __name__ == "__main__":
-    app = App()
-    app.run()
