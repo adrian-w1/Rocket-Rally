@@ -18,8 +18,7 @@ class JoinScreen(Screen):
 
         self.options = [
             ("Return", (-300, -250), lambda: app.go_to("home"), RED),
-            ("Join", (0, 250), lambda: (print(f"Username: {self.username_input.text} "
-                                           f"Server: {self.server_input.text}"), app.go_to("home")), GREEN),
+            ("Join", (0, 250), lambda: app.go_to("home"), GREEN),
         ]
 
         # Text inputs

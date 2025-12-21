@@ -17,9 +17,7 @@ class HostScreen(Screen):
 
         self.options = [
             ("Return", (-300, -250), lambda: app.go_to("home"), RED),
-            ("Start", (0, 250), lambda: 
-                                    (print(f"Username: {self.username_input.text} Server: {self.server_input.text}"), 
-                                     app.go_to("lobby")), GREEN),
+            ("Start", (0, 250), lambda: app.go_to("lobby"), GREEN),
         ]
 
         self.buttons = []
