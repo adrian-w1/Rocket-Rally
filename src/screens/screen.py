@@ -1,5 +1,5 @@
 import pygame
-import src.screens.constants as constants
+from .constants import BLACK, BG_COLOR, WIDTH, HEIGHT
 from typing import Protocol
 
 class AppProtocol(Protocol):
@@ -12,8 +12,8 @@ class Screen:
         box_width = 800
         box_height = 600
         self.box_rect = pygame.Rect(
-            (constants.WIDTH - box_width) // 2,
-            (constants.HEIGHT - box_height) // 2,
+            (WIDTH - box_width) // 2,
+            (HEIGHT - box_height) // 2,
             box_width,
             box_height,
         )
@@ -25,5 +25,5 @@ class Screen:
         pass
 
     def draw(self, surface: pygame.Surface) -> None:
-        surface.fill(constants.BG_COLOR)
-        pygame.draw.rect(surface, constants.BLACK, self.box_rect, 2)
+        surface.fill(BG_COLOR)
+        pygame.draw.rect(surface, BLACK, self.box_rect, 2)
