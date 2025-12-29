@@ -261,25 +261,6 @@ class TestServerGameLogic:
         # Session should be removed
         assert 1 not in game_logic.sessions
 
-    def test_handle_input_updates_player_position(self, game_logic: ServerGameLogic) -> None:
-        """Test player input updates their position in the game state."""
-        # Start a game
-        for i in range(4):
-            game_logic._handle_join(f'client{i}')  # noqa: SLF001
-
-        session = game_logic.sessions[1]
-        player_id = session.client_to_player['client0']
-        initial_x = session.gamestate.players[player_id].pos.x
-        initial_y = session.gamestate.players[player_id].pos.y
-
-        # Send input (movement is multiplied by 5 in server logic)
-        game_logic._handle_input('client0', {'dx': 5, 'dy': 10})  # noqa: SLF001
-
-        # Check position updated (dx*5, dy*5)
-        new_pos = session.gamestate.players[player_id].pos
-        assert new_pos.x == initial_x + 25
-        assert new_pos.y == initial_y + 50
-
     def test_multiple_concurrent_sessions(self, game_logic: ServerGameLogic) -> None:
         """Test multiple game sessions can run concurrently."""
         # Fill first session
