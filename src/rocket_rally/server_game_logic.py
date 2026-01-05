@@ -59,25 +59,24 @@ class GameSession:
 
     def add_player(self, client_id: str) -> str:
         """Add a player to the session. Returns the player ID."""
-        all_pids = [(i, f'p{i}') for i in range(1, 5)]
         taken = set(self.client_to_player.values())
 
-        for pid in all_pids:
-            if pid[1] not in taken:
-                # player_index is 1-based, list is 0-based
-                player_index, player_id = pid[0] - 1, pid[1]
-                break
+        # Find first available player ID using next similar to what we did in lecture
+        pid_enum = next(
+            pid for pid in PlayerID
+            if pid.name not in taken
+        )
+
+        pid = pid_enum.name
+        idx = pid_enum.value  # 0-based, matches STARTING_POSITIONS
 
         self.client_ids.append(client_id)
-        self.client_to_player[client_id] = player_id
+        self.client_to_player[client_id] = pid
 
-        # Create player at starting position
-        x, y = STARTING_POSITIONS[player_index]
-        self.gamestate.players[player_id] = Player(player_id)
-        self.gamestate.players[player_id].pos.x = x
-        self.gamestate.players[player_id].pos.y = y
+        self.gamestate.players[pid] = p = Player(pid)
+        p.pos.x, p.pos.y = STARTING_POSITIONS[idx]
 
-        return player_id
+        return pid
 
     def remove_player(self, client_id: str) -> None:
         """Remove a player from the session."""
