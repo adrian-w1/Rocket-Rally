@@ -58,14 +58,25 @@ class GameSession:
 
 
     def add_player(self, client_id: str) -> str:
-        """Add a player to the session. Returns the player ID."""
+        """Add a player to the session. Returns the player ID.
+
+        Raises:
+            ValueError: If the client is already in the session or session is full.
+        """
+        if client_id in self.client_to_player:
+            msg = f'Client {client_id} is already in the session'
+            raise ValueError(msg)
+
         taken = set(self.client_to_player.values())
 
         # Find first available player ID using next similar to what we did in lecture
         pid_enum = next(
-            pid for pid in PlayerID
-            if pid.name not in taken
+            (pid for pid in PlayerID if pid.name not in taken),
+            None,
         )
+        if pid_enum is None:
+            msg = 'Session is full'
+            raise ValueError(msg)
 
         pid = pid_enum.name
         idx = pid_enum.value  # 0-based, matches STARTING_POSITIONS
@@ -78,10 +89,17 @@ class GameSession:
         return pid
 
     def remove_player(self, client_id: str) -> None:
-        """Remove a player from the session."""
-        player_id = self.client_to_player.pop(client_id, None)
-        if player_id:
-            self.gamestate.players.pop(player_id, None)
+        """Remove a player from the session.
+
+        Raises:
+            ValueError: If the client is not in the session.
+        """
+        if client_id not in self.client_to_player:
+            msg = f'Client {client_id} is not in the session'
+            raise ValueError(msg)
+
+        player_id = self.client_to_player.pop(client_id)
+        self.gamestate.players.pop(player_id, None)
 
     def is_full(self) -> bool:
         """Check if session has 4 players."""
@@ -159,13 +177,11 @@ class ServerGameLogic:
 
     def _handle_leave(self, client_id: str) -> None:
         """Handle a client leaving during the playing state and waiting state."""
-        # https://www.w3schools.com/python/gloss_python_remove_dictionary_items.asp
-        # used several times throughout the code
         session_id = self.client_to_session.pop(client_id, None)
         if session_id is None:
             return
 
-        session = self.sessions[session_id]
+        session = self.sessions.get(session_id)
         if session is None:
             return
 
@@ -180,7 +196,7 @@ class ServerGameLogic:
             self._send_to_session(session, {'type': 'game_over', 'reason': 'player_left'})
 
             # Clean up remaining players from tracking
-            for remaining_client in list(session.client_to_player.keys()):
+            for remaining_client in session.client_to_player:
                 self.client_to_session.pop(remaining_client, None)
 
             # Remove session
@@ -203,17 +219,16 @@ class ServerGameLogic:
 
     def _handle_input(self, client_id: str, msg: dict[str, object]) -> None:
         """Handle player input."""
-        # The following three checks were suggested by ChatGPT
-        # first check if the client is in a session
-        session_id = self.client_to_session[client_id]
+        # using the get method following this: https://www.datacamp.com/tutorial/python-keyerror
+        session_id = self.client_to_session.get(client_id)
         if session_id is None:
             return
-        # Then check if the session is in the playing state
-        session = self.sessions[session_id]
+
+        session = self.sessions.get(session_id)
         if session is None or session.state != SessionState.PLAYING:
             return
-        # Double check that the player_id exsists and is contained in gamestate
-        player_id = session.client_to_player[client_id]
+
+        player_id = session.client_to_player.get(client_id)
         if player_id is None or player_id not in session.gamestate.players:
             return
 
