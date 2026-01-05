@@ -12,7 +12,6 @@ import pygame
 
 from rocket_rally.gamestate import (
     Gamestate,
-    GamestateDict,
     SimpleBall,
     gamestate_from_dict,
     gamestate_to_lg,
@@ -21,6 +20,11 @@ from rocket_rally.gui import PlayingGame
 
 if TYPE_CHECKING:
     from rocket_rally.logic import CarSprite
+    from rocket_rally.message_format import (
+        ServerToClientMessage,
+        StateMessage,
+        WaitingMessage,
+    )
 
     from .client import GameClient
 
@@ -55,12 +59,12 @@ class GameLogic:
         """Process all pending messages from the server."""
         try:
             while True:
-                msg = self.client.receive_queue.get_nowait()
+                msg = cast('ServerToClientMessage', self.client.receive_queue.get_nowait())
                 self._handle_message(msg)
         except queue.Empty:
             pass
 
-    def _handle_message(self, msg: dict[str, object]) -> None:
+    def _handle_message(self, msg: ServerToClientMessage) -> None:
         """Handle a single message based on current state."""
         msg_type = msg.get('type')
         # if one player disconnects, we will reset EVERYONE to the menu
@@ -85,39 +89,37 @@ class GameLogic:
         # NOTE: it is important that we reset this here, we have seen otherwise weird behavior
         self.gamestate = Gamestate({}, SimpleBall(), 0)
 
-    def _handle_connecting_state(self, msg_type: object, msg: dict[str, object]) -> None:
+    def _handle_connecting_state(
+        self, msg_type: object, msg: ServerToClientMessage
+    ) -> None:
         """Handle messages in CONNECTING state."""
         match msg_type:
             case 'waiting':
                 self.state = ClientState.WAITING_FOR_PLAYERS
-                player_count = msg.get('player_count')
-                self.player_count = (
-                    int(player_count) if isinstance(player_count, (int, float)) else 0
-                )
+                self.player_count = cast('WaitingMessage', msg)['player_count']
             case 'game_start':
                 # 4th player joins and game starts immediately
                 self.state = ClientState.PLAYING
 
-    def _handle_waiting_state(self, msg_type: object, msg: dict[str, object]) -> None:
+    def _handle_waiting_state(
+        self, msg_type: object, msg: ServerToClientMessage
+    ) -> None:
         """Handle messages in WAITING_FOR_PLAYERS state."""
         match msg_type:
             case 'waiting':
-                player_count = msg.get('player_count')
-                self.player_count = (
-                    int(player_count) if isinstance(player_count, (int, float)) else 0
-                )
-            case 'game_start':
-                self.state = ClientState.PLAYING
+                self.player_count = cast('WaitingMessage', msg)['player_count']
             case 'game_start':
                 self.state = ClientState.PLAYING
             case 'game_over':
                 self._reset_to_menu()
                 self.client.signal_disconnect()
 
-    def _handle_playing_state(self, msg_type: object, msg: dict[str, object]) -> None:
+    def _handle_playing_state(
+        self, msg_type: object, msg: ServerToClientMessage
+    ) -> None:
         """Handle messages in PLAYING state."""
-        if msg_type == 'state' and isinstance(msg.get('players'), dict):
-            self.gamestate = gamestate_from_dict(cast('GamestateDict', msg))
+        if msg_type == 'state':
+            self.gamestate = gamestate_from_dict(cast('StateMessage', msg))
         elif msg_type == 'game_over':
             self._reset_to_menu()
             self.client.signal_disconnect()

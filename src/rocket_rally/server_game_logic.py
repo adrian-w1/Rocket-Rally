@@ -7,13 +7,25 @@ from __future__ import annotations
 import asyncio
 import json
 from enum import Enum, auto
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
-from rocket_rally.gamestate import Gamestate, Player, SimpleBall, gamestate_to_json
+from rocket_rally.gamestate import (
+    Gamestate,
+    Player,
+    SimpleBall,
+    gamestate_to_json,
+)
 from rocket_rally.gui import PlayingGame
 from rocket_rally.logic import handle_all_car_collisions, reset_game
 
 if TYPE_CHECKING:
+    from rocket_rally.message_format import (
+        GameOverMessage,
+        GameStartMessage,
+        InputMessage,
+        ServerToClientMessage,
+        WaitingMessage,
+    )
     from rocket_rally.server import Server
 
 # Starting positions for 4 players
@@ -137,13 +149,13 @@ class ServerGameLogic:
         self.next_session_id += 1
         return session
 
-    def _send_to_session(self, session: GameSession, msg: dict[str, object]) -> None:
+    def _send_to_session(self, session: GameSession, msg: ServerToClientMessage) -> None:
         """Send a message to all clients in a session."""
         # As defined in Issue #22, we mark the end of the message with a newline
         msg_bytes = (json.dumps(msg) + '\n').encode()
         self.server.send_queue.put_nowait((list(session.client_to_player.keys()), msg_bytes))
 
-    def _send_to_client(self, client_id: str, msg: dict[str, object]) -> None:
+    def _send_to_client(self, client_id: str, msg: ServerToClientMessage) -> None:
         """Send a message to a specific client."""
         # As defined in Issue #22, we mark the end of the message with a newline
         msg_bytes = (json.dumps(msg) + '\n').encode()
@@ -167,13 +179,16 @@ class ServerGameLogic:
             # Start the game
             session.state = SessionState.PLAYING
             session.physics.init_window()
-            self._send_to_session(session, {'type': 'game_start'})
+            game_start_msg: GameStartMessage = {'type': 'game_start'}
+            self._send_to_session(session, game_start_msg)
             print(f'Session {session.session_id} started!')
         else:
             # Send waiting status to all players in session and add player count to it
-            self._send_to_session(
-                session, {'type': 'waiting', 'player_count': session.player_count()}
-            )
+            waiting_msg: WaitingMessage = {
+                'type': 'waiting',
+                'player_count': session.player_count(),
+            }
+            self._send_to_session(session, waiting_msg)
 
     def _handle_leave(self, client_id: str) -> None:
         """Handle a client leaving during the playing state and waiting state."""
@@ -189,7 +204,8 @@ class ServerGameLogic:
             session.remove_player(client_id)
 
             # Notify remaining players
-            self._send_to_session(session, {'type': 'game_over', 'reason': 'player_left'})
+            game_over_msg: GameOverMessage = {'type': 'game_over', 'reason': 'player_left'}
+            self._send_to_session(session, game_over_msg)
 
             # Clean up remaining players from tracking
             for remaining_client in session.client_to_player:
@@ -209,11 +225,13 @@ class ServerGameLogic:
                 print(f'Session {session.session_id} removed (empty)')
             else:
                 # Update remaining players
-                self._send_to_session(
-                    session, {'type': 'waiting', 'player_count': session.player_count()}
-                )
+                waiting_msg: WaitingMessage = {
+                    'type': 'waiting',
+                    'player_count': session.player_count(),
+                }
+                self._send_to_session(session, waiting_msg)
 
-    def _handle_input(self, client_id: str, msg: dict[str, object]) -> None:
+    def _handle_input(self, client_id: str, msg: InputMessage) -> None:
         """Handle player input."""
         session = self.client_to_session.get(client_id)
         if session is None or session.state != SessionState.PLAYING:
@@ -225,16 +243,16 @@ class ServerGameLogic:
 
         # Apply movement
         # NOTE: @daniel and @adrian, pls improve this later
-        if 'dx' in msg and isinstance(msg['dx'], (int, float)):
-            if msg['dy'] == -1:
-                session.physics.cars[PlayerID[player_id].value].accelerate(0.3)
-            if msg['dy'] == 1:
-                session.physics.cars[PlayerID[player_id].value].accelerate(-0.2)
-        if 'dy' in msg and isinstance(msg['dy'], (int, float)):
-            if msg['dx'] == -1:
-                session.physics.cars[PlayerID[player_id].value].turn(-4.0)
-            if msg['dx'] == 1:
-                session.physics.cars[PlayerID[player_id].value].turn(4.0)
+        dx, dy = msg['dx'], msg['dy']
+        car = session.physics.cars[PlayerID[player_id].value]
+        if dy == -1:
+            car.accelerate(0.3)
+        if dy == 1:
+            car.accelerate(-0.2)
+        if dx == -1:
+            car.turn(-4.0)
+        if dx == 1:
+            car.turn(4.0)
 
     def process_updates(self) -> None:
         """Process game updates.
@@ -254,7 +272,7 @@ class ServerGameLogic:
                     case 'leave':
                         self._handle_leave(client_id)
                     case 'input':
-                        self._handle_input(client_id, msg)
+                        self._handle_input(client_id, cast('InputMessage', msg))
         except asyncio.QueueEmpty:
             pass
 

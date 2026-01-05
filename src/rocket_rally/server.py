@@ -13,8 +13,12 @@ import asyncio
 import contextlib
 import json
 import signal
+from typing import TYPE_CHECKING
 
 from .server_game_logic import ServerGameLogic
+
+if TYPE_CHECKING:
+    from rocket_rally.message_format import ClientToServerMessage, LeaveMessage
 
 SERVER_IP, PORT = '127.0.0.1', 8888
 
@@ -27,7 +31,7 @@ class Server:
         self.clients: dict[asyncio.StreamWriter, str] = {}  # writer -> client_id
         self.client_id_to_writer: dict[str, asyncio.StreamWriter] = {}  # client_id -> writer
         # We are using asyncio queues because we are using no threads on the server
-        self.receive_queue: asyncio.Queue[tuple[str, dict[str, object]]] = asyncio.Queue()
+        self.receive_queue: asyncio.Queue[tuple[str, ClientToServerMessage]] = asyncio.Queue()
         # Send queue now contains (client_ids, message) tuples for targeted sending
         self.send_queue: asyncio.Queue[tuple[list[str], bytes]] = asyncio.Queue()
         self.stop_event = asyncio.Event()
@@ -66,7 +70,8 @@ class Server:
         finally:
             # remove clients from the list
             print(f'Closing {client_id}')
-            self.receive_queue.put_nowait((client_id, {'type': 'leave'}))
+            leave_msg: LeaveMessage = {'type': 'leave'}
+            self.receive_queue.put_nowait((client_id, leave_msg))
             self.clients.pop(writer, None)
             self.client_id_to_writer.pop(client_id, None)
             writer.close()

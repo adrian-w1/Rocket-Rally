@@ -16,6 +16,13 @@ from .client_game_logic import GameLogic
 if TYPE_CHECKING:
     from asyncio import AbstractEventLoop
 
+    from rocket_rally.message_format import (
+        ClientToServerMessage,
+        DisconnectedMessage,
+        JoinMessage,
+        ServerToClientMessage,
+    )
+
 SERVER_IP, PORT = '127.0.0.1', 8888
 
 
@@ -42,7 +49,7 @@ class GameClient:
         self.port = port
         # Queues in asyncio are not thread safe (see https://docs.python.org/3/library/asyncio-queue.html)
         # that is why we are using normal queues
-        self.receive_queue: queue.Queue[dict[str, object]] = queue.Queue()
+        self.receive_queue: queue.Queue[ServerToClientMessage] = queue.Queue()
         self.send_queue: queue.Queue[bytes] = queue.Queue()
         # Step 1: threading.Event for shutdown communication between threads
         # This event signals both threads to stop - can be set by either thread
@@ -55,7 +62,7 @@ class GameClient:
         self._async_connect_event: asyncio.Event | None = None
         self._async_disconnect_event: asyncio.Event | None = None
 
-    def put_to_send_queue(self, data: dict[str, object]) -> None:
+    def put_to_send_queue(self, data: ClientToServerMessage) -> None:
         """Put data to the send queue."""
         # we always add a newline to the message as this signals the end
         msg_json = json.dumps(data) + '\n'
@@ -86,7 +93,8 @@ class GameClient:
                     continue
                 if not data:
                     # Server closed connection
-                    self.receive_queue.put_nowait({'type': 'disconnected'})
+                    disconnected_msg: DisconnectedMessage = {'type': 'disconnected'}
+                    self.receive_queue.put_nowait(disconnected_msg)
                     if self._async_disconnect_event:
                         self._async_disconnect_event.set()
                     break
@@ -143,7 +151,8 @@ class GameClient:
             except (ConnectionRefusedError, OSError):
                 print('Could not connect to server.')
                 # Send disconnected message to game logic
-                self.receive_queue.put_nowait({'type': 'disconnected'})
+                disconnected_msg: DisconnectedMessage = {'type': 'disconnected'}
+                self.receive_queue.put_nowait(disconnected_msg)
                 continue
 
             # Network tasks
@@ -151,7 +160,8 @@ class GameClient:
             receiver_task = asyncio.create_task(self.network_receiver(reader))
 
             # Send join message to server to request joining a session
-            self.put_to_send_queue({'type': 'join'})
+            join_msg: JoinMessage = {'type': 'join'}
+            self.put_to_send_queue(join_msg)
 
             # Wait for disconnect_event or stop_event (interrupt-based)
             await self._async_disconnect_event.wait()
