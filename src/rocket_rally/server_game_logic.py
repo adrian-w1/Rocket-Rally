@@ -52,10 +52,10 @@ class GameSession:
         """Initialize a game session."""
         self.session_id = session_id
         self.state = SessionState.WAITING_FOR_PLAYERS
-        self.client_ids: list[str] = []  # Ordered list of client IDs (their ips/ports)
         self.client_to_player: dict[str, str] = {}  # client_id -> player_id (p1, p2, etc.)
         self.gamestate = Gamestate({}, SimpleBall(), 0)
         self.physics = PlayingGame()
+
 
     def add_player(self, client_id: str) -> str:
         """Add a player to the session. Returns the player ID."""
@@ -70,7 +70,6 @@ class GameSession:
         pid = pid_enum.name
         idx = pid_enum.value  # 0-based, matches STARTING_POSITIONS
 
-        self.client_ids.append(client_id)
         self.client_to_player[client_id] = pid
 
         self.gamestate.players[pid] = p = Player(pid)
@@ -80,23 +79,21 @@ class GameSession:
 
     def remove_player(self, client_id: str) -> None:
         """Remove a player from the session."""
-        if client_id in self.client_ids:
-            self.client_ids.remove(client_id)
         player_id = self.client_to_player.pop(client_id, None)
         if player_id:
             self.gamestate.players.pop(player_id, None)
 
     def is_full(self) -> bool:
         """Check if session has 4 players."""
-        return len(self.client_ids) >= 4
+        return len(self.client_to_player) >= 4
 
     def is_empty(self) -> bool:
         """Check if session has no players."""
-        return len(self.client_ids) == 0
+        return len(self.client_to_player) == 0
 
     def player_count(self) -> int:
         """Get current player count."""
-        return len(self.client_ids)
+        return len(self.client_to_player)
 
 
 class ServerGameLogic:
@@ -126,7 +123,7 @@ class ServerGameLogic:
         """Send a message to all clients in a session."""
         # As defined in Issue #22, we mark the end of the message with a newline
         msg_bytes = (json.dumps(msg) + '\n').encode()
-        self.server.send_queue.put_nowait((list(session.client_ids), msg_bytes))
+        self.server.send_queue.put_nowait((list(session.client_to_player.keys()), msg_bytes))
 
     def _send_to_client(self, client_id: str, msg: dict[str, object]) -> None:
         """Send a message to a specific client."""
@@ -183,7 +180,7 @@ class ServerGameLogic:
             self._send_to_session(session, {'type': 'game_over', 'reason': 'player_left'})
 
             # Clean up remaining players from tracking
-            for remaining_client in list(session.client_ids):
+            for remaining_client in list(session.client_to_player.keys()):
                 self.client_to_session.pop(remaining_client, None)
 
             # Remove session
@@ -263,7 +260,9 @@ class ServerGameLogic:
                 state_msg = gamestate_to_json(session.gamestate)
                 # we can put one item as tuple in the send queue at once
                 # here for all clients get the same message at once
-                self.server.send_queue.put_nowait((list(session.client_ids), state_msg.encode()))
+                self.server.send_queue.put_nowait(
+                    (list(session.client_to_player.keys()), state_msg.encode())
+                )
 
     def update_session(self, session: GameSession) -> None:
         """Updates physics of a session."""
