@@ -70,12 +70,13 @@ class GameLogic:
             self._reset_to_menu()
             return
         # Otherwise do different things depending on state
-        if self.state == ClientState.CONNECTING:
-            self._handle_connecting_state(msg_type, msg)
-        elif self.state == ClientState.WAITING_FOR_PLAYERS:
-            self._handle_waiting_state(msg_type, msg)
-        elif self.state == ClientState.PLAYING:
-            self._handle_playing_state(msg_type, msg)
+        match self.state:
+            case ClientState.CONNECTING:
+                self._handle_connecting_state(msg_type, msg)
+            case ClientState.WAITING_FOR_PLAYERS:
+                self._handle_waiting_state(msg_type, msg)
+            case ClientState.PLAYING:
+                self._handle_playing_state(msg_type, msg)
 
     def _reset_to_menu(self) -> None:
         """Reset client state to menu."""
@@ -86,26 +87,32 @@ class GameLogic:
 
     def _handle_connecting_state(self, msg_type: object, msg: dict[str, object]) -> None:
         """Handle messages in CONNECTING state."""
-        if msg_type == 'waiting':
-            self.state = ClientState.WAITING_FOR_PLAYERS
-            player_count = msg.get('player_count')
-            self.player_count = int(player_count) if isinstance(player_count, (int, float)) else 0
-        elif msg_type == 'game_start':
-            # 4th player joins and game starts immediately
-            self.state = ClientState.PLAYING
+        match msg_type:
+            case 'waiting':
+                self.state = ClientState.WAITING_FOR_PLAYERS
+                player_count = msg.get('player_count')
+                self.player_count = (
+                    int(player_count) if isinstance(player_count, (int, float)) else 0
+                )
+            case 'game_start':
+                # 4th player joins and game starts immediately
+                self.state = ClientState.PLAYING
 
     def _handle_waiting_state(self, msg_type: object, msg: dict[str, object]) -> None:
         """Handle messages in WAITING_FOR_PLAYERS state."""
-        if msg_type == 'waiting':
-            # additionally, we receive the player count with the waiting message
-            # AI suggested this for better UX and we liked the idea
-            player_count = msg.get('player_count')
-            self.player_count = int(player_count) if isinstance(player_count, (int, float)) else 0
-        elif msg_type == 'game_start':
-            self.state = ClientState.PLAYING
-        elif msg_type == 'game_over':
-            self._reset_to_menu()
-            self.client.signal_disconnect()
+        match msg_type:
+            case 'waiting':
+                player_count = msg.get('player_count')
+                self.player_count = (
+                    int(player_count) if isinstance(player_count, (int, float)) else 0
+                )
+            case 'game_start':
+                self.state = ClientState.PLAYING
+            case 'game_start':
+                self.state = ClientState.PLAYING
+            case 'game_over':
+                self._reset_to_menu()
+                self.client.signal_disconnect()
 
     def _handle_playing_state(self, msg_type: object, msg: dict[str, object]) -> None:
         """Handle messages in PLAYING state."""

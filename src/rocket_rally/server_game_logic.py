@@ -246,13 +246,13 @@ class ServerGameLogic:
             while True:
                 client_id, msg = self.server.receive_queue.get_nowait()
                 msg_type = msg.get('type')
-
-                if msg_type == 'join':
-                    self._handle_join(client_id)
-                elif msg_type == 'leave':
-                    self._handle_leave(client_id)
-                elif msg_type == 'input':
-                    self._handle_input(client_id, msg)
+                match msg_type: # pylint: disable=match-case-missing-default
+                    case 'join':
+                        self._handle_join(client_id)
+                    case 'leave':
+                        self._handle_leave(client_id)
+                    case 'input':
+                        self._handle_input(client_id, msg)
         except asyncio.QueueEmpty:
             pass
 
