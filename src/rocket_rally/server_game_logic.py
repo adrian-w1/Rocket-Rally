@@ -120,21 +120,21 @@ class ServerGameLogic:
     def __init__(self, server: Server) -> None:
         """Initialize the server game logic."""
         self.server = server
-        self.sessions: dict[int, GameSession] = {}  # session_id -> session
-        self.client_to_session: dict[str, int] = {}  # client_id -> session_id
+        self.sessions: set[GameSession] = set()  # all active sessions
+        self.client_to_session: dict[str, GameSession] = {}  # client_id -> session directly
         self.next_session_id = 1  # we start at 1
 
     def _find_or_create_waiting_session(self) -> GameSession:
         """Find an existing waiting session or create a new one."""
         # Look for a session that is waiting and not full
-        for session in self.sessions.values():
+        for session in self.sessions:
             if session.state == SessionState.WAITING_FOR_PLAYERS and not session.is_full():
                 return session
 
         # Otherwise, create new session
         session = GameSession(self.next_session_id)
-        self.sessions[self.next_session_id] = session
-        self.next_session_id += 1  # important fix: increment after each session.
+        self.sessions.add(session)
+        self.next_session_id += 1
         return session
 
     def _send_to_session(self, session: GameSession, msg: dict[str, object]) -> None:
@@ -157,7 +157,7 @@ class ServerGameLogic:
         # Find or create a session and store reference to it
         session = self._find_or_create_waiting_session()
         session.add_player(client_id)
-        self.client_to_session[client_id] = session.session_id
+        self.client_to_session[client_id] = session
 
         count = session.player_count()
         print(f'Client {client_id} joined session {session.session_id} ({count}/4)')
@@ -177,15 +177,11 @@ class ServerGameLogic:
 
     def _handle_leave(self, client_id: str) -> None:
         """Handle a client leaving during the playing state and waiting state."""
-        session_id = self.client_to_session.pop(client_id, None)
-        if session_id is None:
-            return
-
-        session = self.sessions.get(session_id)
+        session = self.client_to_session.pop(client_id, None)
         if session is None:
             return
 
-        print(f'Client {client_id} left session {session_id}')
+        print(f'Client {client_id} left session {session.session_id}')
 
         if session.state == SessionState.PLAYING:
             # Game was in progress - end it for everyone
@@ -199,9 +195,9 @@ class ServerGameLogic:
             for remaining_client in session.client_to_player:
                 self.client_to_session.pop(remaining_client, None)
 
-            # Remove session
-            self.sessions.pop(session_id, None)
-            print(f'Session {session_id} ended (player left)')
+            # Remove session, using discard according to this: https://discuss.python.org/t/sets-discard-vs-remove/12269
+            self.sessions.discard(session)
+            print(f'Session {session.session_id} ended (player left)')
 
         elif session.state == SessionState.WAITING_FOR_PLAYERS:
             # Still waiting - just remove the player
@@ -209,8 +205,8 @@ class ServerGameLogic:
 
             if session.is_empty():
                 # Remove empty session
-                self.sessions.pop(session_id, None)
-                print(f'Session {session_id} removed (empty)')
+                self.sessions.discard(session)
+                print(f'Session {session.session_id} removed (empty)')
             else:
                 # Update remaining players
                 self._send_to_session(
@@ -219,12 +215,7 @@ class ServerGameLogic:
 
     def _handle_input(self, client_id: str, msg: dict[str, object]) -> None:
         """Handle player input."""
-        # using the get method following this: https://www.datacamp.com/tutorial/python-keyerror
-        session_id = self.client_to_session.get(client_id)
-        if session_id is None:
-            return
-
-        session = self.sessions.get(session_id)
+        session = self.client_to_session.get(client_id)
         if session is None or session.state != SessionState.PLAYING:
             return
 
@@ -268,7 +259,7 @@ class ServerGameLogic:
             pass
 
         # Broadcast state to all playing sessions
-        for session in self.sessions.values():
+        for session in self.sessions:
             if session.state == SessionState.PLAYING:
                 self.update_session(session)
                 # using our helper function to convert the game state to a json string
