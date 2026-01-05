@@ -117,9 +117,7 @@ class GameLogic:
     def _handle_playing_state(self, msg_type: object, msg: dict[str, object]) -> None:
         """Handle messages in PLAYING state."""
         if msg_type == 'state' and isinstance(msg.get('players'), dict):
-            # AI suggested the following lines as the smartest way to do it with the cast function
-            msg_no_type = {k: v for k, v in msg.items() if k != 'type'}
-            self.gamestate = gamestate_from_dict(cast('GamestateDict', msg_no_type))
+            self.gamestate = gamestate_from_dict(cast('GamestateDict', msg))
         elif msg_type == 'game_over':
             self._reset_to_menu()
             self.client.signal_disconnect()
@@ -165,15 +163,15 @@ class GameLogic:
 
     def draw(self, screen: pygame.Surface) -> None:
         """Draw based on current state."""
-        if self.state == ClientState.MENU:
-            self._draw_menu(screen)
-        elif self.state == ClientState.CONNECTING:
-            self._draw_connecting(screen)
-        elif self.state == ClientState.WAITING_FOR_PLAYERS:
-            self._draw_waiting(screen)
-        elif self.state == ClientState.PLAYING:
-            self._draw_game(screen)
-
+        match self.state:
+            case ClientState.MENU:
+                self._draw_menu(screen)
+            case ClientState.CONNECTING:
+                self._draw_connecting(screen)
+            case ClientState.WAITING_FOR_PLAYERS:
+                self._draw_waiting(screen)
+            case ClientState.PLAYING:
+                self._draw_game(screen)
         pygame.display.flip()
 
     def _draw_menu(self, screen: pygame.Surface) -> None:
