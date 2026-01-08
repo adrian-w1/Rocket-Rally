@@ -1,34 +1,26 @@
 # Copyright 2025 Projektpraktikum Python.
 # SPDX-License-Identifier: Apache-2.0
-"""Base Screen class and AppProtocol."""
+"""Base Screen class and GameLogicProtocol."""
 
 from __future__ import annotations
-
-from typing import Protocol
 
 import pygame
 
 from .constants import BG_COLOR, BLACK, HEIGHT, WIDTH
+from typing import Protocol
 
-
-class AppProtocol(Protocol):
-    """Protocol for the main application to allow screen navigation."""
+class GameLogicProtocol(Protocol):
+    """Protocol for game logic interface."""
 
     def go_to(self, name: str) -> None:
-        """Navigate to a screen by name.
-
-        Parameters
-        ----------
-        name : str
-            The name of the screen to navigate to.
-        """
-        ...
-
+        """Switch to the given screen/state."""
+    def get_number_of_players(self) -> int:
+        """Return the number of players connected."""
 
 class Screen:
     """Base class for different screens in the application."""
 
-    def __init__(self, app: AppProtocol) -> None:
+    def __init__(self, app: GameLogicProtocol) -> None:
         """Initialize the base Screen with a reference to the app and dialog box rect."""
         self.app = app
         box_width = 800

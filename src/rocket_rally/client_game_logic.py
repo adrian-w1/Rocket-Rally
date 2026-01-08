@@ -22,6 +22,11 @@ from rocket_rally.gamestate import (
     gamestate_to_lg,
 )
 from rocket_rally.gui import PlayingGame
+from screens.gamescreen import GameScreen
+from screens.homescreen import HomeScreen
+from screens.hostscreen import HostScreen
+from screens.lobbyscreen import LobbyScreen
+from screens.settingsscreen import SettingsScreen
 
 if TYPE_CHECKING:
     from rocket_rally.logic import CarSprite
@@ -55,7 +60,10 @@ class ClientState(Enum):
     CONNECTING = auto()
     WAITING_FOR_PLAYERS = auto()
     TEAM_SELECTION = auto()
+    ALL_PLAYERS_CONNECTED = auto()
     PLAYING = auto()
+    PAUSED = auto()
+    SETTINGS = auto()
 
 
 class GameLogic:
@@ -170,10 +178,12 @@ class GameLogic:
                 self.state = ClientState.TEAM_SELECTION
             case 'game_start':
                 # 4th player joins and game starts immediately
-                self.state = ClientState.PLAYING
+                self.player_count = 4
+                self.state = ClientState.ALL_PLAYERS_CONNECTED
             case _:
                 # Fail-safe: ignore unexpected messages
                 print(f'Ignoring unexpected message in CONNECTING state: {msg_type}')
+
 
     def _handle_waiting_state(self, msg_type: object, msg: ServerToClientMessage) -> None:
         """Handle messages in WAITING_FOR_PLAYERS state.
@@ -192,7 +202,8 @@ class GameLogic:
                 self._handle_team_selection_message(msg)
                 self.state = ClientState.TEAM_SELECTION
             case 'game_start':
-                self.state = ClientState.PLAYING
+                self.player_count = 4
+                self.state = ClientState.ALL_PLAYERS_CONNECTED
             case 'game_over':
                 self._reset_to_menu()
                 self.client.signal_disconnect()
@@ -280,6 +291,19 @@ class GameLogic:
                 self.state = ClientState.CONNECTING
                 self.client.signal_connect()
                 return
+            """
+            # Then check for player to press 'Enter' during menu
+            # NOTE: @doruk & @adrian we can later add some menu options here and add states in FSM
+            if (
+                event.type == pygame.KEYDOWN
+                and self.state == ClientState.MENU
+                and event.key == pygame.K_RETURN
+            ):
+                # Start connecting
+                self.state = ClientState.CONNECTING
+                self.client.signal_connect()
+            """
+            self.screen_instance.handle_event(event)
 
     def _process_team_selection_input(self, events: list[pygame.event.Event]) -> None:
         """Process team selection input."""
@@ -321,6 +345,7 @@ class GameLogic:
         Args:
             screen: The pygame surface to draw on.
         """
+        """
         match self.state:
             case ClientState.MENU:
                 self._draw_menu(screen)
@@ -332,6 +357,13 @@ class GameLogic:
                 self._draw_team_selection(screen)
             case ClientState.PLAYING:
                 self._draw_game(screen)
+        pygame.display.flip()
+        """
+
+        self.screen_instance.draw(screen)
+        if self.state in (ClientState.PLAYING, ClientState.PAUSED):
+            self._draw_game(screen)
+
         pygame.display.flip()
 
     def _draw_menu(self, screen: pygame.Surface) -> None:
@@ -459,6 +491,60 @@ class GameLogic:
         self.game_playing.draw_game()
         # add draw rectangle function here if necesarry
 
+    def setup_screen_instance(self) -> None:
+        """Setup the current screen instance based on state."""
+        screens = {
+            ClientState.MENU: HomeScreen,
+            ClientState.CONNECTING: HostScreen,
+            ClientState.WAITING_FOR_PLAYERS: LobbyScreen,
+            ClientState.ALL_PLAYERS_CONNECTED: LobbyScreen,
+            ClientState.PLAYING: GameScreen,
+            ClientState.PAUSED: GameScreen,
+            ClientState.SETTINGS: SettingsScreen,
+        }
+
+        cls = screens.get(self.state)
+        if cls is None:
+            err = f'No such screen: {self.state}'
+            raise KeyError(err)
+        self.screen_instance = cls(self)
+
+    def get_number_of_players(self) -> int:
+        """Return the number of players connected."""
+        return self.player_count
+
+    def go_to(self, state: str) -> None:
+        """Change the current screen/state."""
+        if state == 'home':
+            self.state = ClientState.MENU
+        elif state in {'host', 'join'}:
+            self.state = ClientState.CONNECTING
+        elif state == 'lobby':
+            self.client.signal_connect()
+            self.state = ClientState.WAITING_FOR_PLAYERS
+        elif state == 'settings':
+            self.state = ClientState.SETTINGS
+        elif state == 'game':
+            if self.state == ClientState.ALL_PLAYERS_CONNECTED:
+                self.state = ClientState.PLAYING
+        else:
+            err = f'No such state: {state}'
+            raise KeyError(err)
+        self.setup_screen_instance()
+
+    def check_paused_state(self) -> None:
+        """Check and update the paused state based on the current screen."""
+        if self.state == ClientState.PLAYING:
+            game_screen = self.screen_instance
+            assert isinstance(game_screen, GameScreen)
+            if game_screen.is_paused():
+                self.state = ClientState.PAUSED
+        elif self.state == ClientState.PAUSED:
+            game_screen = self.screen_instance
+            assert isinstance(game_screen, GameScreen)
+            if not game_screen.is_paused():
+                self.state = ClientState.PLAYING
+
     def run_game_loop(self) -> None:
         """Run the game loop on the main thread.
 
@@ -468,15 +554,18 @@ class GameLogic:
         """
         pygame.init()
         pygame.display.set_icon(self.game_playing.game_icon)
-        screen = pygame.display.set_mode((800, 600))
+        screen = pygame.display.set_mode((1000, 800))
         pygame.display.set_caption('Rocket Rally Client')
         clock = pygame.time.Clock()
+        self.go_to('home')  # Setup initial screen instance
 
         try:
             while not self.client.stop_event.is_set():
+
                 # Process messages and input
                 self.process_messages()
                 self.process_input()
+                self.check_paused_state()
 
                 if (
                     self._previous_state != ClientState.PLAYING

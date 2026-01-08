@@ -7,14 +7,13 @@ import sys
 import pygame
 
 from .constants import BLACK
-from .screen import AppProtocol, Screen
+from .screen import Screen, GameLogicProtocol
 from .widgets import Button
-
 
 class HomeScreen(Screen):
     """Minimal, modular menu screen."""
 
-    def __init__(self, app: AppProtocol) -> None:
+    def __init__(self, app: GameLogicProtocol) -> None:
         """Initialize the HomeScreen with menu options and buttons."""
         super().__init__(app)
         self.title_font = pygame.font.SysFont(None, 80)

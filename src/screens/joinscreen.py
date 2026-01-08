@@ -5,9 +5,8 @@
 import pygame
 
 from .constants import BLACK, GREEN, RED
-from .screen import AppProtocol, Screen
+from .screen import Screen, GameLogicProtocol
 from .widgets import Button, TextInput
-
 
 class JoinScreen(Screen):
     """Join screen for entering username and server.
@@ -17,7 +16,7 @@ class JoinScreen(Screen):
     input widgets and action buttons used by the join UI.
     """
 
-    def __init__(self, app: AppProtocol) -> None:
+    def __init__(self, app: GameLogicProtocol) -> None:
         """Initialize the JoinScreen with input fields and buttons."""
         super().__init__(app)
         # Minimal Join screen with two text inputs (username, server)

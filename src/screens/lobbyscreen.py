@@ -7,14 +7,14 @@ from collections.abc import Callable
 import pygame
 
 from .constants import BLACK, BUTTON_COLOR
-from .screen import AppProtocol, Screen
+from .screen import Screen, GameLogicProtocol
 from .widgets import Button
 
 
 class LobbyScreen(Screen):
     """Lobby screen showing Team A and Team B, available users in middle."""
 
-    def __init__(self, app: AppProtocol) -> None:
+    def __init__(self, app: GameLogicProtocol) -> None:
         """Initialize the LobbyScreen with teams, users, and buttons."""
         super().__init__(app)
         self.title_font = pygame.font.SysFont(None, 60)
@@ -22,7 +22,7 @@ class LobbyScreen(Screen):
         self.user_font = pygame.font.SysFont(None, 28)
 
         # Users in lobby (starts with placeholder or from hostscreen input)
-        self.available_users: list[str] = ['User 1', 'User 2', 'User 3', 'User 4']
+        self.available_users: list[str] = []
         self.team_a: list[str] = []
         self.team_b: list[str] = []
         self.selected_user: str | None = None
@@ -189,9 +189,20 @@ class LobbyScreen(Screen):
         """Draw the lobby screen with Team A/B and available users."""
         super().draw(surface)
 
+        # Get current number of players from game logic
+        num_players = self.app.get_number_of_players()
+
+        # Update available users based on number of players
+        self.available_users = [f"Player {i + 1}" for i in range(num_players if num_players > 0 else 0)]
+
+        # Remove players already in teams
+        for player in self.team_a + self.team_b:
+            if player in self.available_users:
+                self.available_users.remove(player)
+
         # Title
         title_surf = self.title_font.render(
-            'LOBBY',
+            "LOBBY",
             True,  # noqa: FBT003
             BLACK,
         )

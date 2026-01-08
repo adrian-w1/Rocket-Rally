@@ -7,14 +7,13 @@ from __future__ import annotations
 import pygame
 
 from .constants import BLACK
-from .screen import AppProtocol, Screen
+from .screen import Screen, GameLogicProtocol
 from .widgets import Button
-
 
 class SettingsScreen(Screen):
     """Settings screen placeholder with a single Return button."""
 
-    def __init__(self, app: AppProtocol) -> None:
+    def __init__(self, app: GameLogicProtocol) -> None:
         """Initialize the SettingsScreen with a return button."""
         super().__init__(app)
         self.title_font = pygame.font.SysFont(None, 80)

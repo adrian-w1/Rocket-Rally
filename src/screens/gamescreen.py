@@ -7,9 +7,8 @@ from __future__ import annotations
 import pygame
 
 from .constants import BLACK, BUTTON_COLOR
-from .screen import AppProtocol, Screen
+from .screen import Screen, GameLogicProtocol
 from .widgets import Button
-
 
 class GameScreen(Screen):
     """Main game screen with HUD: score, timer and a pause area.
@@ -19,7 +18,7 @@ class GameScreen(Screen):
     - Shows a small pause area (button) at top-left; toggles pause state.
     """
 
-    def __init__(self, app: AppProtocol) -> None:
+    def __init__(self, app: GameLogicProtocol) -> None:
         """Initialize the GameScreen with HUD, timer, and pause controls."""
         super().__init__(app)
         self.title_font = pygame.font.SysFont(None, 64)
@@ -84,6 +83,10 @@ class GameScreen(Screen):
         else:
             self.paused = False
             self.paused_accum += pygame.time.get_ticks() - self.pause_start
+
+    def is_paused(self) -> bool:
+        """Return whether the game is currently paused."""
+        return self.paused
 
     def handle_event(self, event: pygame.event.Event) -> None:
         """Route events to pause controls or pause-menu buttons when paused."""

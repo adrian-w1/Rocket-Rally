@@ -5,14 +5,13 @@
 import pygame
 
 from .constants import BLACK, GREEN, RED
-from .screen import AppProtocol, Screen
+from .screen import Screen, GameLogicProtocol
 from .widgets import Button, TextInput
-
 
 class HostScreen(Screen):
     """Host screen for entering username and server name."""
 
-    def __init__(self, app: AppProtocol) -> None:
+    def __init__(self, app: GameLogicProtocol) -> None:
         """Initialize the HostScreen with input fields and buttons."""
         super().__init__(app)
         # Placeholder for HostScreen implementation
