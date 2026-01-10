@@ -84,7 +84,20 @@ class PlayingGame:
 
     def draw_game(self) -> None:
         """Draw game."""
+        field_image = self.create_image(
+            pygame.image.load(
+                str(importlib.resources.files('rocket_rally') / 'assets' / 'field.png')
+            ).convert_alpha(),
+            1,
+        )
+
+        field_height = field_image.get_height()
+
+        y_pos = (self.screen_height - field_height) // 2
+
         self.screen.fill('gray')
+
+        self.screen.blit(field_image(0, y_pos))
         self.walls.draw(self.screen)
         self.goals.draw(self.screen)
         for wall in self.walls:
