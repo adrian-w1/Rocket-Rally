@@ -22,6 +22,12 @@ class PlayingGame:
         self.screen_width: int = 1200
         self.screen_height: int = 800
         self.screen = pygame.display.set_mode((self.screen_width, self.screen_height))
+        self.field_image = self.create_image(
+            pygame.image.load(
+                str(importlib.resources.files('rocket_rally') / 'assets' / 'field.png')
+            ).convert_alpha(),
+            1,
+        )
 
         image_paths = [
             importlib.resources.files('rocket_rally') / 'assets' / 'cars' / 'red.png',
@@ -84,20 +90,13 @@ class PlayingGame:
 
     def draw_game(self) -> None:
         """Draw game."""
-        field_image = self.create_image(
-            pygame.image.load(
-                str(importlib.resources.files('rocket_rally') / 'assets' / 'field.png')
-            ).convert_alpha(),
-            1,
-        )
+        self.field_height = self.field_image.get_height()
 
-        field_height = field_image.get_height()
-
-        y_pos = (self.screen_height - field_height) // 2
+        y_pos = (self.screen_height - self.field_height) // 2
 
         self.screen.fill('gray')
 
-        self.screen.blit(field_image(0, y_pos))
+        self.screen.blit(self.field_image,(0, y_pos))
         self.walls.draw(self.screen)
         self.goals.draw(self.screen)
         for wall in self.walls:
