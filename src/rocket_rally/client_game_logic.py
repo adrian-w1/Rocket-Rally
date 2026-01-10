@@ -561,7 +561,6 @@ class GameLogic:
 
         try:
             while not self.client.stop_event.is_set():
-
                 # Process messages and input
                 self.process_messages()
                 self.process_input()

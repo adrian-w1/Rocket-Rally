@@ -16,8 +16,10 @@ class GameLogicProtocol(Protocol):
 
     def go_to(self, name: str) -> None:
         """Switch to the given screen/state."""
+
     def get_number_of_players(self) -> int:
         """Return the number of players connected."""
+
 
 class Screen:
     """Base class for different screens in the application."""
