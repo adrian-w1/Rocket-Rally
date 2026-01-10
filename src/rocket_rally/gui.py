@@ -96,7 +96,7 @@ class PlayingGame:
 
         self.screen.fill('gray')
 
-        self.screen.blit(self.field_image,(0, y_pos))
+        self.screen.blit(self.field_image, (0, y_pos))
         self.walls.draw(self.screen)
         self.goals.draw(self.screen)
         for wall in self.walls:
