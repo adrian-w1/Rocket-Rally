@@ -357,7 +357,7 @@ class GameLogic:
                 self._draw_team_selection(screen)
             case ClientState.PLAYING:
                 self._draw_game(screen)
-        pygame.display.flip()
+        screen.fill((0, 0, 0))
         """
 
         self.screen_instance.draw(screen)
