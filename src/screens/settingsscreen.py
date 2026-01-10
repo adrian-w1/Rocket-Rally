@@ -7,8 +7,9 @@ from __future__ import annotations
 import pygame
 
 from .constants import BLACK
-from .screen import Screen, GameLogicProtocol
+from .screen import GameLogicProtocol, Screen
 from .widgets import Button
+
 
 class SettingsScreen(Screen):
     """Settings screen placeholder with a single Return button."""

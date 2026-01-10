@@ -7,8 +7,9 @@ import sys
 import pygame
 
 from .constants import BLACK
-from .screen import Screen, GameLogicProtocol
+from .screen import GameLogicProtocol, Screen
 from .widgets import Button
+
 
 class HomeScreen(Screen):
     """Minimal, modular menu screen."""

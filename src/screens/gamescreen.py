@@ -7,8 +7,9 @@ from __future__ import annotations
 import pygame
 
 from .constants import BLACK, BUTTON_COLOR
-from .screen import Screen, GameLogicProtocol
+from .screen import GameLogicProtocol, Screen
 from .widgets import Button
+
 
 class GameScreen(Screen):
     """Main game screen with HUD: score, timer and a pause area.

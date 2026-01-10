@@ -5,8 +5,9 @@
 import pygame
 
 from .constants import BLACK, GREEN, RED
-from .screen import Screen, GameLogicProtocol
+from .screen import GameLogicProtocol, Screen
 from .widgets import Button, TextInput
+
 
 class JoinScreen(Screen):
     """Join screen for entering username and server.

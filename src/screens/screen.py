@@ -4,10 +4,12 @@
 
 from __future__ import annotations
 
+from typing import Protocol
+
 import pygame
 
 from .constants import BG_COLOR, BLACK, HEIGHT, WIDTH
-from typing import Protocol
+
 
 class GameLogicProtocol(Protocol):
     """Protocol for game logic interface."""

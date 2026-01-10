@@ -7,7 +7,7 @@ from collections.abc import Callable
 import pygame
 
 from .constants import BLACK, BUTTON_COLOR
-from .screen import Screen, GameLogicProtocol
+from .screen import GameLogicProtocol, Screen
 from .widgets import Button
 
 
@@ -193,7 +193,7 @@ class LobbyScreen(Screen):
         num_players = self.app.get_number_of_players()
 
         # Update available users based on number of players
-        self.available_users = [f"Player {i + 1}" for i in range(num_players if num_players > 0 else 0)]
+        self.available_users = [f'Player {i + 1}' for i in range(max(0, num_players))]
 
         # Remove players already in teams
         for player in self.team_a + self.team_b:
@@ -202,7 +202,7 @@ class LobbyScreen(Screen):
 
         # Title
         title_surf = self.title_font.render(
-            "LOBBY",
+            'LOBBY',
             True,  # noqa: FBT003
             BLACK,
         )
