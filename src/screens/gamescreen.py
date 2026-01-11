@@ -144,7 +144,7 @@ class GameScreen(Screen):
         )
         time_rect = time_surf.get_rect(
             topright=(
-                surface.get_width()- 20,
+                surface.get_width() - 20,
                 18,
             )
         )
