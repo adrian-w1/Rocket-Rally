@@ -306,12 +306,12 @@ class ServerGameLogic:
 
         for g in session.physics.goals:
             if g.check_for_goal(session.physics.ball):
-                session.physics.ball = reset_game(
-                    session.physics.screen_width,
-                    session.physics.screen_height,
-                    session.physics.ball_image,
+                reset_game(
+                    session.physics.ball,
                     session.physics.car_group,
+                    session.physics.ball_start_position,
                     session.physics.start_positions,
+                    session.physics.start_angles_cars,
                 )
 
         session.physics.ball.handle_ball_wall_collisions(session.physics.walls)

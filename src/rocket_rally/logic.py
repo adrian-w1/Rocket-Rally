@@ -524,29 +524,31 @@ def handle_all_car_collisions(car_group: pygame.sprite.Group[CarSprite]) -> None
 
 
 def reset_game(
-    screen_width: int,
-    screen_height: int,
-    ball_image: pygame.Surface,
+    ball: BallSprite,
     car_group: Group[CarSprite],
+    ball_start_position: list[tuple[int, int]],
     start_positions: list[tuple[int, int]],
-) -> BallSprite:
-    """Creates a new ball and resets car positions.
+    start_angles: list[float],
+) -> None:
+    """Resets car and ball positions.
 
     Args:
-        screen_width: int value normally 1200
-        screen_height: int normally 800
-        ball_image: pygame.Surface
+        ball: BallSprite
         car_group: Group[CarSprite]
+        ball_start_position: list[tuple[int, int]]
         start_positions: list[tuple[int, int]]
-
-    Returns:
-        ball: new BallSprite in game center
+        start_angles: list[float]
     """
-    ball = BallSprite(x=screen_width // 2, y=screen_height // 2, image=ball_image)
-    for car, (x, y) in zip(car_group, start_positions, strict=True):
+    # Reset ball
+    bx, by = ball_start_position[0]
+    ball.pos.update(bx, by)
+    ball.vel.update(0.0, 0.0)
+    ball.rect.center = (round(bx), round(by))
+
+    # Reset cars
+    for car, (x, y), heading in zip(car_group, start_positions, start_angles, strict=True):
         car.position.update(x, y)
         car.velocity.update(0.0, 0.0)
         car.speed = 0.0
-        car.heading = 0.0
-        car.rect.center = (round(x), round(y))
-    return ball
+        car.heading = heading
+        car.update_from_pos()

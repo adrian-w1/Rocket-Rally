@@ -3,6 +3,7 @@
 """GUI für Rocket Rally Game."""
 
 import importlib.resources
+import math
 
 import pygame
 
@@ -56,6 +57,14 @@ class PlayingGame:
             (3 * self.screen_width // 4, 3 * self.screen_height // 4),
         ]
 
+        self.start_angles_cars = [
+            0.0,
+            math.pi,
+            0.0,
+            math.pi,
+        ]
+        self.ball_start_position = [(self.screen_width // 2, self.screen_height // 2)]
+
         # initialize walls
 
         self.walls = lg.create_screen_walls(self.screen_width, self.screen_height)
@@ -72,11 +81,16 @@ class PlayingGame:
 
         # initialize cars
 
-        self.cars = [
-            lg.CarSprite(x, y, img)
-            for img, (x, y) in zip(car_images, self.start_positions, strict=True)
-        ]
+        self.cars = []
+        for img, (x, y), heading in zip(
+            car_images, self.start_positions, self.start_angles_cars, strict=True
+        ):
+            car = lg.CarSprite(x, y, img)
+            car.heading = heading
+            car.update_from_pos()
+            self.cars.append(car)
 
+        # car sprite group necessary for collision detection
         self.car_group = pygame.sprite.Group(self.cars)
 
     def create_image(self, image: pygame.Surface, size: float) -> pygame.Surface:
