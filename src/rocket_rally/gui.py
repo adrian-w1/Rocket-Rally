@@ -102,10 +102,11 @@ class PlayingGame:
         for wall in self.walls:
             pygame.draw.rect(self.screen, (255, 0, 0), wall.rect, 2)
         self.screen.blit(self.ball_image, self.ball.rect)
+        # pygame.draw.rect(self.screen, (0, 255, 0), self.ball.rect, 2)
         self.car_group.draw(self.screen)
 
-        for c in self.car_group:
-            pygame.draw.rect(self.screen, (255, 0, 0), c.rect, 2)
+        # for c in self.car_group:
+        # pygame.draw.rect(self.screen, (255, 0, 0), c.rect, 2)
 
     def init_window(self) -> None:
         """Initialize Window."""
