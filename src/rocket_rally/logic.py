@@ -41,7 +41,11 @@ class WallSprite(pygame.sprite.Sprite):
 def create_screen_walls(
     screen_width: int, screen_height: int, wall_width: int = 20, h_factor: float = 0.35
 ) -> Group[WallSprite]:
-    """Create 4 wall sprites around the edges of the screen.
+    """Creates wall sprites setting the boundaries of the game.
+
+    h(eight)_factor: screen_height * h_factor => height of wall above goal and beneath.
+    To create group of walls: walls = create_screen_walls(screen_width, screen_height).
+    Wall positions are eyeballed atm -> find better solution later.
 
     Args:
         screen_width: int
@@ -49,29 +53,29 @@ def create_screen_walls(
         wall_width: int
         h_factor: float
 
-    h(eight)_factor: screen_height * h_factor => height of wall above goal and beneath.
-    To create group of walls: walls = create_screen_walls(screen_width, screen_height).
+    Return:
+        Sprite group containing all of the walls
     """
     walls: Group[WallSprite] = pygame.sprite.Group()
 
     # Top wall
-    walls.add(WallSprite(0, 0, screen_width, wall_width))
+    walls.add(WallSprite(0, 50, screen_width, wall_width))
     # Bottom wall
-    walls.add(WallSprite(0, screen_height - wall_width, screen_width, wall_width))
+    walls.add(WallSprite(0, screen_height - 53, screen_width, wall_width))
     # Left top wall
-    walls.add(WallSprite(0, 0, wall_width, round(screen_height * h_factor)))
+    walls.add(WallSprite(95, 0, wall_width, round(screen_height * h_factor)))
     # Left bottom wall
     walls.add(
-        WallSprite(0, round(screen_height * 0.65), wall_width, round(screen_height * h_factor))
+        WallSprite(95, round(screen_height * 0.65), wall_width, round(screen_height * h_factor))
     )
     # left wall behind goal
-    walls.add(WallSprite(0, round(screen_height * h_factor), 5, round(screen_height * 0.3)))
+    walls.add(WallSprite(70, round(screen_height * h_factor), 5, round(screen_height * 0.3)))
     # Right top wall
-    walls.add(WallSprite(screen_width - wall_width, 0, wall_width, round(screen_height * h_factor)))
+    walls.add(WallSprite(screen_width - 112, 0, wall_width, round(screen_height * h_factor)))
     # Right bottom wall
     walls.add(
         WallSprite(
-            screen_width - wall_width,
+            screen_width - 112,
             round(screen_height * 0.65),
             wall_width,
             round(screen_height * h_factor),
@@ -79,7 +83,22 @@ def create_screen_walls(
     )
     # right wall behind goal
     walls.add(
-        WallSprite(screen_width - 5, round(screen_height * 0.35), 5, round(screen_height * 0.3))
+        WallSprite(screen_width - 83, round(screen_height * 0.35), 5, round(screen_height * 0.3))
+    )
+    # for now the round corners of the playing field are roughly filled with a block,
+    # possibly change to exact pixel mask later
+
+    # top left corner
+    walls.add(WallSprite(95 + wall_width, 50 + wall_width, wall_width, wall_width))
+    # top right corner
+    walls.add(WallSprite(screen_width - 112 - wall_width, 50 + wall_width, wall_width, wall_width))
+    # bottom left corner
+    walls.add(WallSprite(95 + wall_width, screen_height - 53 - wall_width, wall_width, wall_width))
+    # bottom right corner
+    walls.add(
+        WallSprite(
+            screen_width - 112 - wall_width, screen_height - 53 - wall_width, wall_width, wall_width
+        )
     )
     return walls
 
@@ -123,11 +142,11 @@ def create_goals(screen_width: int, screen_height: int, goal_width: int = 20) ->
     goals: Group[GoalSprite] = pygame.sprite.Group()
 
     # left goal
-    goals.add(GoalSprite(0, round(screen_height * 0.3), goal_width, round(screen_height * 0.4)))
+    goals.add(GoalSprite(70, round(screen_height * 0.3), goal_width, round(screen_height * 0.4)))
     # right goal
     goals.add(
         GoalSprite(
-            screen_width - goal_width,
+            screen_width - 103,
             round(screen_height * 0.3),
             goal_width,
             round(screen_height * 0.4),
@@ -164,7 +183,7 @@ class BallSprite(pygame.sprite.Sprite):
         self.pos: Vector2 = Vector2(x, y)
         self.vel: Vector2 = Vector2(0.0, 0.0)
         self.friction: float = 0.99
-        self.bounce: float = 0.9
+        self.bounce: float = 0.7
 
         # Source for understanding pixel masks: https://www.youtube.com/watch?v=tJiKYMQJnYg and
         # https://www.pygame.org/docs/ref/sprite.html#pygame.sprite.Group
@@ -277,8 +296,8 @@ class CarSprite(pygame.sprite.Sprite):
         self.rect: pygame.Rect = self.image.get_rect(center=(int(x), int(y)))
 
         # Physics parameters
-        self.max_speed: float = 8.0
-        self.max_reverse_speed: float = 4.0
+        self.max_speed: float = 5.5
+        self.max_reverse_speed: float = 3.0
         self.heading: float = 0.0  # the direction where the car is looking
         self.speed: float = 0.0  # how fast the car is moving, always positive
 
@@ -359,6 +378,8 @@ class CarSprite(pygame.sprite.Sprite):
         Args:
             walls: A pygame sprite group containing WallSprite objects.
         """
+        bounce: float = 0.3  # parameter to tweak how far the car bounces back when it hits a wall
+
         for wall in walls:
             # Skip mask checks if rects don't touch
             if not self.rect.colliderect(wall.rect):
@@ -386,21 +407,21 @@ class CarSprite(pygame.sprite.Sprite):
                     # Horizontal collision
                     if dx_right < dx_left:
                         # Hit right wall
-                        self.position.x -= dx_right
+                        self.position.x -= bounce * dx_right
                     else:
                         # Hit left wall
-                        self.position.x += dx_left
-                    self.velocity.x *= -0.3
+                        self.position.x += bounce * dx_left
+                    self.velocity.x *= -0.03
 
                 elif min_dy <= min_dx:
                     # Vertical collision
                     if dy_bottom < dy_top:
                         # Hit bottom wall
-                        self.position.y -= dy_bottom
+                        self.position.y -= bounce * dy_bottom
                     else:
                         # Hit top wall
-                        self.position.y += dy_top
-                    self.velocity.y *= -0.3
+                        self.position.y += bounce * dy_top
+                    self.velocity.y *= -0.03
 
                 # Sync rectangle & speed
                 self.update_from_pos()
@@ -442,11 +463,11 @@ class CarSprite(pygame.sprite.Sprite):
         # Transfer component of car velocity along push direction
         if car_impact_speed > 0:
             ball.vel += normal * car_impact_speed * 0.4
-            kick_strength = car_impact_speed * 1.4 + 2.0
+            kick_strength = car_impact_speed * 1.4
             ball.vel += normal * kick_strength
         else:
             ball.vel = ball.vel.reflect(normal) * 0.6
-            ball.vel += normal * (self.speed * 0.2 + 1.0)
+            ball.vel += normal * (self.speed * 0.2)
 
 
 # NOT a car method just a function to call
@@ -512,14 +533,14 @@ def reset_game(
     """Creates a new ball and resets car positions.
 
     Args:
-        screen_width: int
-        screen_height: int,
-        ball_image: pygame.Surface,
-        car_group: Group[CarSprite],
+        screen_width: int value normally 1200
+        screen_height: int normally 800
+        ball_image: pygame.Surface
+        car_group: Group[CarSprite]
         start_positions: list[tuple[int, int]]
 
     Returns:
-        ball: BallSprite
+        ball: new BallSprite in game center
     """
     ball = BallSprite(x=screen_width // 2, y=screen_height // 2, image=ball_image)
     for car, (x, y) in zip(car_group, start_positions, strict=True):

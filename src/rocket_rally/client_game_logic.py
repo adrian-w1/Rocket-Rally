@@ -227,6 +227,7 @@ class GameLogic:
 
         # Draw
         self.game_playing.draw_game()
+        # add draw rectangle function here if necesarry
 
     def run_game_loop(self) -> None:
         """Run the game loop on the main thread."""

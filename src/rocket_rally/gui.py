@@ -41,11 +41,11 @@ class PlayingGame:
             pygame.image.load(
                 str(importlib.resources.files('rocket_rally') / 'assets' / 'icon.png')
             ),
-            0.03,
+            0.06,
         )
 
         car_images = [
-            self.create_image(pygame.image.load(str(path)).convert_alpha(), 0.05)
+            self.create_image(pygame.image.load(str(path)).convert_alpha(), 0.035)
             for path in image_paths
         ]
         # muss auf server passieren !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
@@ -97,16 +97,21 @@ class PlayingGame:
         self.screen.fill('gray')
 
         self.screen.blit(self.field_image, (0, y_pos))
-        self.walls.draw(self.screen)
-        self.goals.draw(self.screen)
-        for wall in self.walls:
-            pygame.draw.rect(self.screen, (255, 0, 0), wall.rect, 2)
         self.screen.blit(self.ball_image, self.ball.rect)
-        # pygame.draw.rect(self.screen, (0, 255, 0), self.ball.rect, 2)
         self.car_group.draw(self.screen)
 
-        # for c in self.car_group:
-        # pygame.draw.rect(self.screen, (255, 0, 0), c.rect, 2)
+    def draw_rectangles(self) -> None:
+        """Draw rectangle hitbox and walls.
+
+        Use function in server game logic to draw walls, goals and rectangles.
+        """
+        pygame.draw.rect(self.screen, (0, 255, 0), self.ball.rect, 2)
+        for c in self.car_group:
+            pygame.draw.rect(self.screen, (255, 0, 0), c.rect, 2)
+        for wall in self.walls:
+            pygame.draw.rect(self.screen, (255, 0, 0), wall.rect, 2)
+        self.walls.draw(self.screen)
+        self.goals.draw(self.screen)
 
     def init_window(self) -> None:
         """Initialize Window."""
