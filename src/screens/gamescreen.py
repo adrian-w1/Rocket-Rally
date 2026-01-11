@@ -36,9 +36,9 @@ class GameScreen(Screen):
         self.paused_accum = 0
 
         # Pause button in dialog (small)
-        btn_y = self.box_rect.y + 10
+        btn_y = 10
         self.pause_btn = Button(
-            rect=(self.box_rect.x + 20, btn_y, 60, 40),
+            rect=(20, btn_y, 60, 40),
             text='II',
             font=self.hud_font,
             callback=self.toggle_pause,
@@ -47,8 +47,8 @@ class GameScreen(Screen):
 
         # Pause-menu buttons (centered) - created but only used when paused
         menu_w, menu_h = 220, 260
-        menu_x = self.box_rect.centerx - menu_w // 2
-        menu_y = self.box_rect.centery - menu_h // 2
+        menu_x = 600 - menu_w // 2
+        menu_y = 400 - menu_h // 2
 
         self.menu_rect = pygame.Rect(menu_x, menu_y, menu_w, menu_h)
 
@@ -113,7 +113,7 @@ class GameScreen(Screen):
 
     def draw(self, surface: pygame.Surface) -> None:
         """Render HUD and pause menu when active."""
-        super().draw(surface)
+        # super().draw(surface)  # noqa: ERA001
 
         # Draw HUD: pause at left, score center, timer right
         # Pause button
@@ -126,7 +126,7 @@ class GameScreen(Screen):
             True,  # noqa: FBT003
             BLACK,
         )
-        score_rect = score_surf.get_rect(center=(self.box_rect.centerx, self.box_rect.y + 30))
+        score_rect = score_surf.get_rect(center=(surface.get_width() // 2, 30))
         surface.blit(score_surf, score_rect)
 
         # Timer at top-right inside dialog
@@ -144,8 +144,8 @@ class GameScreen(Screen):
         )
         time_rect = time_surf.get_rect(
             topright=(
-                self.box_rect.x + self.box_rect.width - 20,
-                self.box_rect.y + 18,
+                surface.get_width()- 20,
+                18,
             )
         )
         surface.blit(time_surf, time_rect)

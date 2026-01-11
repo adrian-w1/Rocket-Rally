@@ -360,10 +360,10 @@ class GameLogic:
         screen.fill((0, 0, 0))
         """
 
-        self.screen_instance.draw(screen)
         if self.state in (ClientState.PLAYING, ClientState.PAUSED):
             self._draw_game(screen)
 
+        self.screen_instance.draw(screen)
         pygame.display.flip()
 
     def _draw_menu(self, screen: pygame.Surface) -> None:
@@ -465,6 +465,9 @@ class GameLogic:
         Args:
             _screen: The pygame surface (unused, rendering done via PlayingGame).
         """
+        if not self.gamestate.players:
+            return
+
         new_state = gamestate_to_lg(self.gamestate, self.game_playing.cars, self.game_playing.ball)
 
         for i, sprite in enumerate(self.game_playing.cars):
