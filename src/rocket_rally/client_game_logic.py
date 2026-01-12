@@ -89,9 +89,7 @@ class GameLogic:
         # NOTE: it is important that we reset this here, we have seen otherwise weird behavior
         self.gamestate = Gamestate({}, SimpleBall(), 0)
 
-    def _handle_connecting_state(
-        self, msg_type: object, msg: ServerToClientMessage
-    ) -> None:
+    def _handle_connecting_state(self, msg_type: object, msg: ServerToClientMessage) -> None:
         """Handle messages in CONNECTING state."""
         match msg_type:
             case 'waiting':
@@ -101,9 +99,7 @@ class GameLogic:
                 # 4th player joins and game starts immediately
                 self.state = ClientState.PLAYING
 
-    def _handle_waiting_state(
-        self, msg_type: object, msg: ServerToClientMessage
-    ) -> None:
+    def _handle_waiting_state(self, msg_type: object, msg: ServerToClientMessage) -> None:
         """Handle messages in WAITING_FOR_PLAYERS state."""
         match msg_type:
             case 'waiting':
@@ -114,9 +110,7 @@ class GameLogic:
                 self._reset_to_menu()
                 self.client.signal_disconnect()
 
-    def _handle_playing_state(
-        self, msg_type: object, msg: ServerToClientMessage
-    ) -> None:
+    def _handle_playing_state(self, msg_type: object, msg: ServerToClientMessage) -> None:
         """Handle messages in PLAYING state."""
         if msg_type == 'state':
             self.gamestate = gamestate_from_dict(cast('StateMessage', msg))

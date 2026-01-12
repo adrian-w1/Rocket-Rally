@@ -68,7 +68,6 @@ class GameSession:
         self.gamestate = Gamestate({}, SimpleBall(), 0)
         self.physics = PlayingGame()
 
-
     def add_player(self, client_id: str) -> str:
         """Add a player to the session. Returns the player ID.
 
@@ -266,7 +265,7 @@ class ServerGameLogic:
             while True:
                 client_id, msg = self.server.receive_queue.get_nowait()
                 msg_type = msg.get('type')
-                match msg_type: # pylint: disable=match-case-missing-default
+                match msg_type:  # pylint: disable=match-case-missing-default
                     case 'join':
                         self._handle_join(client_id)
                     case 'leave':
