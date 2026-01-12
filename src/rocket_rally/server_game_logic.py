@@ -241,19 +241,6 @@ class ServerGameLogic:
             return
 
         # Apply movement
-<<<<<<< HEAD
-        # NOTE: @daniel and @adrian, pls improve this later
-        dx, dy = msg['dx'], msg['dy']
-        car = session.physics.cars[PlayerID[player_id].value]
-        if dy == -1:
-            car.accelerate(0.3)
-        if dy == 1:
-            car.accelerate(-0.2)
-        if dx == -1:
-            car.turn(-4.0)
-        if dx == 1:
-            car.turn(4.0)
-=======
         if 'dx' in msg and isinstance(msg['dx'], (int, float)):
             if msg['dy'] == -1:
                 session.physics.cars[PlayerID[player_id].value].accelerate(0.1)
@@ -264,7 +251,6 @@ class ServerGameLogic:
                 session.physics.cars[PlayerID[player_id].value].turn(-4.0)
             if msg['dx'] == 1:
                 session.physics.cars[PlayerID[player_id].value].turn(4.0)
->>>>>>> b0d02fc (Adjust wall positions and car speed parameters)
 
     def process_updates(self) -> None:
         """Process game updates.
