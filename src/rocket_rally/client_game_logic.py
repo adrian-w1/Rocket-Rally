@@ -350,6 +350,8 @@ class GameLogic:
         current state until the stop event is set.
         """
         pygame.init()
+        small_icon = pygame.transform.scale(self.game_playing.game_icon, (32, 32))
+        pygame.display.set_icon(small_icon)
         screen = pygame.display.set_mode((800, 600))
         pygame.display.set_caption('Rocket Rally Client')
         clock = pygame.time.Clock()

@@ -30,23 +30,23 @@ class PlayingGame:
             1,
         )
 
-        image_paths = [
-            importlib.resources.files('rocket_rally') / 'assets' / 'cars' / 'red.png',
-            importlib.resources.files('rocket_rally') / 'assets' / 'cars' / 'red_2.png',
-            importlib.resources.files('rocket_rally') / 'assets' / 'cars' / 'white.png',
-            importlib.resources.files('rocket_rally') / 'assets' / 'cars' / 'yellow.png',
-        ]
+        icon_path = importlib.resources.files('rocket_rally') / 'assets' / 'game_icon.png'
+        self.game_icon = pygame.image.load(str(icon_path)).convert_alpha()
 
-        # https://www.artstation.com/artwork/aeJ59
+        image_paths = [
+            importlib.resources.files('rocket_rally') / 'assets' / 'cars' / 'orange.png',
+            importlib.resources.files('rocket_rally') / 'assets' / 'cars' / 'blue.png',
+        ] * 2
+
         self.ball_image = self.create_image(
             pygame.image.load(
                 str(importlib.resources.files('rocket_rally') / 'assets' / 'icon.png')
             ),
-            0.06,
+            0.03,
         )
 
         car_images = [
-            self.create_image(pygame.image.load(str(path)).convert_alpha(), 0.035)
+            self.create_image(pygame.image.load(str(path)).convert_alpha(), 0.05)
             for path in image_paths
         ]
         # muss auf server passieren !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
@@ -63,6 +63,7 @@ class PlayingGame:
             0.0,
             math.pi,
         ]
+
         self.ball_start_position = [(self.screen_width // 2, self.screen_height // 2)]
 
         # initialize walls
@@ -82,15 +83,18 @@ class PlayingGame:
         # initialize cars
 
         self.cars = []
+
         for img, (x, y), heading in zip(
             car_images, self.start_positions, self.start_angles_cars, strict=True
         ):
             car = lg.CarSprite(x, y, img)
+
             car.heading = heading
+
             car.update_from_pos()
+
             self.cars.append(car)
 
-        # car sprite group necessary for collision detection
         self.car_group = pygame.sprite.Group(self.cars)
 
     def create_image(self, image: pygame.Surface, size: float) -> pygame.Surface:
@@ -118,13 +122,18 @@ class PlayingGame:
         """Draw rectangle hitbox and walls.
 
         Use function in server game logic to draw walls, goals and rectangles.
+
         """
         pygame.draw.rect(self.screen, (0, 255, 0), self.ball.rect, 2)
+
         for c in self.car_group:
             pygame.draw.rect(self.screen, (255, 0, 0), c.rect, 2)
+
         for wall in self.walls:
             pygame.draw.rect(self.screen, (255, 0, 0), wall.rect, 2)
+
         self.walls.draw(self.screen)
+
         self.goals.draw(self.screen)
 
     def init_window(self) -> None:
