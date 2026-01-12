@@ -40,9 +40,9 @@ class PlayingGame:
 
         self.ball_image = self.create_image(
             pygame.image.load(
-                str(importlib.resources.files('rocket_rally') / 'assets' / 'icon.png')
+                str(importlib.resources.files('rocket_rally') / 'assets' / 'ball.png')
             ),
-            0.03,
+            0.07,
         )
 
         car_images = [
