@@ -59,7 +59,7 @@ class GameLogic:
         """Process all pending messages from the server."""
         try:
             while True:
-                msg = cast('ServerToClientMessage', self.client.receive_queue.get_nowait())
+                msg = self.client.receive_queue.get_nowait()
                 self._handle_message(msg)
         except queue.Empty:
             pass
