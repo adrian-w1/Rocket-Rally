@@ -567,7 +567,8 @@ class GameLogic:
                 # Process messages and input
                 self.process_messages()
                 self.process_input()
-                self.check_paused_state()
+                # PAUSED STATE CHECK DISABLED FOR MVP
+                # self.check_paused_state()
 
                 if (
                     self._previous_state != ClientState.PLAYING

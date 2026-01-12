@@ -31,14 +31,20 @@ class LobbyScreen(Screen):
 
         # Bottom buttons (inside dialog, above bottom)
         btn_y = self.box_rect.y + self.box_rect.height - 80
+
         self.ready_btn = Button(
             rect=(self.box_rect.x + 50, btn_y, 180, 50),
             text='Ready',
             font=self.label_font,
-            callback=self.on_ready,
+            # callback=self.on_ready,  # noqa: ERA001
+            # Ruff disabled, later to be refactored
+            # @Florian: After server is ready to habdle ready state,
+            # we should also add the functionality here to send ready signal to server here.
+            callback=self.on_start,
             bg_color=BUTTON_COLOR,
         )
-
+        # Only READY button for MVP
+        """
         self.start_btn = Button(
             rect=(self.box_rect.x + self.box_rect.width // 2 - 90, btn_y, 180, 50),
             text='Start Game',
@@ -46,6 +52,7 @@ class LobbyScreen(Screen):
             callback=self.on_start,
             bg_color=BUTTON_COLOR,
         )
+        """
 
         self.exit_btn = Button(
             rect=(self.box_rect.x + self.box_rect.width - 230, btn_y, 180, 50),
@@ -73,7 +80,8 @@ class LobbyScreen(Screen):
         """Handle drag-and-drop and button events by delegating to helpers."""
         # Check button clicks
         self.ready_btn.handle_event(event)
-        self.start_btn.handle_event(event)
+        # Only READY button for MVP
+        # self.start_btn.handle_event(event)
         self.exit_btn.handle_event(event)
 
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
@@ -250,5 +258,6 @@ class LobbyScreen(Screen):
 
         # Draw buttons
         self.ready_btn.draw(surface)
-        self.start_btn.draw(surface)
+        # Only READY button for MVP
+        # self.start_btn.draw(surface)
         self.exit_btn.draw(surface)
