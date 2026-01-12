@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: CC-BY-4.0
 # Copyright 2025 Projektpraktikum Python.
 """Physics logic for game objects: Walls, goals, ball, and car."""
 
