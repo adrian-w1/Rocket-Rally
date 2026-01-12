@@ -81,7 +81,7 @@ class LobbyScreen(Screen):
         # Check button clicks
         self.ready_btn.handle_event(event)
         # Only READY button for MVP
-        # self.start_btn.handle_event(event)
+        # self.start_btn.handle_event(event)  # noqa: ERA001
         self.exit_btn.handle_event(event)
 
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
@@ -259,5 +259,5 @@ class LobbyScreen(Screen):
         # Draw buttons
         self.ready_btn.draw(surface)
         # Only READY button for MVP
-        # self.start_btn.draw(surface)
+        # self.start_btn.draw(surface)  # noqa: ERA001
         self.exit_btn.draw(surface)

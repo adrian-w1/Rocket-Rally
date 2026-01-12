@@ -21,8 +21,9 @@ class HomeScreen(Screen):
         self.option_font = pygame.font.SysFont(None, 40)
 
         self.options = [
-            # HOST A GAME OPTION DISABLED FOR MVP, server is separate now, players onli join to games.
-            # ('Host a game', lambda: app.go_to('host')),
+            # HOST A GAME OPTION DISABLED FOR MVP, server is separate now,
+            # players only join to games.
+            # ('Host a game', lambda: app.go_to('host')),  # noqa: ERA001
             ('Join game', lambda: app.go_to('lobby')),
             ('Settings', lambda: app.go_to('settings')),
             ('Quit', self.quit_game),

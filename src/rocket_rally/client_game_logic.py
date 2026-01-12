@@ -568,7 +568,7 @@ class GameLogic:
                 self.process_messages()
                 self.process_input()
                 # PAUSED STATE CHECK DISABLED FOR MVP
-                # self.check_paused_state()
+                # self.check_paused_state()  # noqa: ERA001
 
                 if (
                     self._previous_state != ClientState.PLAYING
