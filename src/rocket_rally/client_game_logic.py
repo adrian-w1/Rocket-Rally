@@ -232,8 +232,7 @@ class GameLogic:
     def run_game_loop(self) -> None:
         """Run the game loop on the main thread."""
         pygame.init()
-        small_icon = pygame.transform.scale(self.game_playing.game_icon, (32, 32))
-        pygame.display.set_icon(small_icon)
+        pygame.display.set_icon(self.game_playing.game_icon)
         screen = pygame.display.set_mode((800, 600))
         pygame.display.set_caption('Rocket Rally Client')
         clock = pygame.time.Clock()
