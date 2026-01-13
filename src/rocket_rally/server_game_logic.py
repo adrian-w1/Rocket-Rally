@@ -1,6 +1,10 @@
 # Copyright 2025 Projektpraktikum Python.
 # SPDX-License-Identifier: Apache-2.0
-"""Server Game Logic."""
+"""Server-side game logic module.
+
+This module contains the ServerGameLogic class that manages game sessions,
+processes client messages, and broadcasts game state updates.
+"""
 
 from __future__ import annotations
 
@@ -49,7 +53,15 @@ class PlayerID(Enum):
 class SessionState(Enum):
     """Session state machine states.
 
-    NOTE: this is only for the single Game Session and not the server state machine.
+    Defines the possible states for a single game session.
+
+    Note:
+        This is only for the single Game Session and not the server state machine.
+
+    Attributes:
+        WAITING_FOR_PLAYERS: Session is waiting for 4 players to join.
+        PLAYING: Game is in progress.
+        GAME_OVER: Game has ended.
     """
 
     WAITING_FOR_PLAYERS = auto()
@@ -58,10 +70,22 @@ class SessionState(Enum):
 
 
 class GameSession:
-    """A game session that hosts up to 4 players."""
+    """A game session that hosts up to 4 players.
+
+    Attributes:
+        session_id: Unique identifier for this session.
+        state: Current session state.
+        client_to_player: Mapping of client IDs to player IDs (p1, p2, etc.).
+        gamestate: Current game state for this session.
+        physics: PlayingGame instance for physics simulation.
+    """
 
     def __init__(self, session_id: int) -> None:
-        """Initialize a game session."""
+        """Initialize a game session.
+
+        Args:
+            session_id: Unique identifier for this session.
+        """
         self.session_id = session_id
         self.state = SessionState.WAITING_FOR_PLAYERS
         self.client_to_player: dict[str, str] = {}  # client_id -> player_id (p1, p2, etc.)
@@ -69,7 +93,13 @@ class GameSession:
         self.physics = PlayingGame()
 
     def add_player(self, client_id: str) -> str:
-        """Add a player to the session. Returns the player ID.
+        """Add a player to the session.
+
+        Args:
+            client_id: The unique identifier of the client to add.
+
+        Returns:
+            The assigned player ID (p1, p2, p3, or p4).
 
         Raises:
             ValueError: If the client is already in the session or session is full.
@@ -102,6 +132,9 @@ class GameSession:
     def remove_player(self, client_id: str) -> None:
         """Remove a player from the session.
 
+        Args:
+            client_id: The unique identifier of the client to remove.
+
         Raises:
             ValueError: If the client is not in the session.
         """
@@ -113,30 +146,60 @@ class GameSession:
         self.gamestate.players.pop(player_id, None)
 
     def is_full(self) -> bool:
-        """Check if session has 4 players."""
+        """Check if session has 4 players.
+
+        Returns:
+            True if the session has 4 players, False otherwise.
+        """
         return len(self.client_to_player) >= 4
 
     def is_empty(self) -> bool:
-        """Check if session has no players."""
+        """Check if session has no players.
+
+        Returns:
+            True if the session has no players, False otherwise.
+        """
         return len(self.client_to_player) == 0
 
     def player_count(self) -> int:
-        """Get current player count."""
+        """Get current player count.
+
+        Returns:
+            The number of players currently in the session.
+        """
         return len(self.client_to_player)
 
 
 class ServerGameLogic:
-    """Server Game Logic class handling sessions and game state updates."""
+    """Server Game Logic class handling sessions and game state updates.
+
+    Manages multiple game sessions, processes incoming client messages,
+    updates game physics, and broadcasts state to connected clients.
+
+    Attributes:
+        server: Reference to the Server instance for network communication.
+        sessions: Set of all active game sessions.
+        client_to_session: Mapping of client IDs to their current session.
+        next_session_id: Counter for generating unique session IDs.
+    """
 
     def __init__(self, server: Server) -> None:
-        """Initialize the server game logic."""
+        """Initialize the server game logic.
+
+        Args:
+            server: The Server instance for network communication.
+        """
         self.server = server
         self.sessions: set[GameSession] = set()  # all active sessions
         self.client_to_session: dict[str, GameSession] = {}  # client_id -> session directly
         self.next_session_id = 1  # we start at 1
 
     def _find_or_create_waiting_session(self) -> GameSession:
-        """Find an existing waiting session or create a new one."""
+        """Find an existing waiting session or create a new one.
+
+        Returns:
+            A GameSession that is waiting for players and not full.
+        """
         # Look for a session that is waiting and not full
         for session in self.sessions:
             if session.state == SessionState.WAITING_FOR_PLAYERS and not session.is_full():
@@ -149,13 +212,23 @@ class ServerGameLogic:
         return session
 
     def _send_to_session(self, session: GameSession, msg: ServerToClientMessage) -> None:
-        """Send a message to all clients in a session."""
+        """Send a message to all clients in a session.
+
+        Args:
+            session: The game session whose clients should receive the message.
+            msg: The message to send.
+        """
         # As defined in Issue #22, we mark the end of the message with a newline
         msg_bytes = (json.dumps(msg) + '\n').encode()
         self.server.send_queue.put_nowait((list(session.client_to_player.keys()), msg_bytes))
 
     def _send_to_client(self, client_id: str, msg: ServerToClientMessage) -> None:
-        """Send a message to a specific client."""
+        """Send a message to a specific client.
+
+        Args:
+            client_id: The unique identifier of the target client.
+            msg: The message to send.
+        """
         # As defined in Issue #22, we mark the end of the message with a newline
         msg_bytes = (json.dumps(msg) + '\n').encode()
         self.server.send_queue.put_nowait(([client_id], msg_bytes))
@@ -163,7 +236,13 @@ class ServerGameLogic:
     def _handle_join(self, client_id: str) -> None:
         """Handle a client joining.
 
+        Finds or creates a waiting session and adds the client. If the session
+        becomes full, starts the game. Otherwise, broadcasts waiting status.
+
         Fail-safe: If client is already in a session, ignore the join request.
+
+        Args:
+            client_id: The unique identifier of the joining client.
         """
         # Fail-safe: ignore if client already in a session
         if client_id in self.client_to_session:
@@ -198,7 +277,14 @@ class ServerGameLogic:
             self._send_to_session(session, waiting_msg)
 
     def _handle_leave(self, client_id: str) -> None:
-        """Handle a client leaving during the playing state and waiting state."""
+        """Handle a client leaving during the playing state and waiting state.
+
+        If the game is in progress, ends the game for all players. If waiting,
+        removes the player and updates remaining players.
+
+        Args:
+            client_id: The unique identifier of the leaving client.
+        """
         session = self.client_to_session.pop(client_id, None)
         if session is None:
             return
@@ -239,7 +325,15 @@ class ServerGameLogic:
                 self._send_to_session(session, waiting_msg)
 
     def _handle_input(self, client_id: str, msg: InputMessage) -> None:
-        """Handle player input."""
+        """Handle player input.
+
+        Applies movement input to the player's car. Only processes input if
+        the client is in a playing session.
+
+        Args:
+            client_id: The unique identifier of the client sending input.
+            msg: The input message containing dx and dy values.
+        """
         session = self.client_to_session.get(client_id)
         if session is None or session.state != SessionState.PLAYING:
             return
@@ -263,9 +357,11 @@ class ServerGameLogic:
     def process_updates(self) -> None:
         """Process game updates.
 
-        This function is called at the end of each game loop iteration.
-        It gets and processes all incoming messages on the server that are in the receive queue
-        until it is empty. Then, it broadcasts the game state to all playing sessions.
+        Called at the end of each game loop iteration. Drains the receive queue
+        and processes all pending messages, then broadcasts the game state to
+        all playing sessions.
+
+        Fail-safe: Unknown message types are logged and ignored.
         """
         # Process all pending messages
         try:
@@ -298,7 +394,14 @@ class ServerGameLogic:
                 )
 
     def update_session(self, session: GameSession) -> None:
-        """Updates physics of a session."""
+        """Update physics of a session.
+
+        Updates ball and car physics, handles collisions, and syncs the
+        gamestate with the physics simulation.
+
+        Args:
+            session: The game session to update.
+        """
         session.physics.ball.update()
 
         for g in session.physics.goals:
@@ -337,7 +440,8 @@ class ServerGameLogic:
     async def run_logic_loop(self) -> None:
         """Run the game logic loop at a fixed tick rate.
 
-        The server runs at 60 ticks per second to match client frame rate.
+        Runs at 60 ticks per second to match client frame rate. Each tick
+        processes updates and yields control to the asyncio event loop.
         """
         tick_rate = 60  # ticks per second (match client FPS)
         tick_interval = 1.0 / tick_rate  # important to make it float

@@ -1,6 +1,10 @@
 # Copyright 2025 Projektpraktikum Python.
 # SPDX-License-Identifier: Apache-2.0
-"""Server Executable Entry Point."""
+"""Server executable entry point.
+
+This module contains the Server class that handles client connections,
+message routing, and coordinates with the ServerGameLogic.
+"""
 
 from __future__ import annotations
 
@@ -24,10 +28,26 @@ SERVER_IP, PORT = '127.0.0.1', 8888
 
 
 class Server:
-    """Server class."""
+    """Server class handling client connections and message routing.
+
+    Uses a single-threaded asyncio event loop to handle multiple clients
+    concurrently. Communicates with ServerGameLogic via queues.
+
+    Attributes:
+        clients: Mapping of stream writers to client IDs.
+        client_id_to_writer: Mapping of client IDs to stream writers.
+        receive_queue: Queue for messages received from clients.
+        send_queue: Queue for messages to send to clients.
+        stop_event: Asyncio event for shutdown coordination.
+        game_logic: The ServerGameLogic instance.
+    """
 
     def __init__(self) -> None:
-        """Initialize the server."""
+        """Initialize the server.
+
+        Sets up queues for communication with game logic and creates the
+        ServerGameLogic instance.
+        """
         self.clients: dict[asyncio.StreamWriter, str] = {}  # writer -> client_id
         self.client_id_to_writer: dict[str, asyncio.StreamWriter] = {}  # client_id -> writer
         # We are using asyncio queues because we are using no threads on the server
@@ -38,13 +58,24 @@ class Server:
         self.game_logic = ServerGameLogic(self)
 
     async def run_logic(self) -> None:
-        """Run server logic."""
+        """Run server logic.
+
+        Delegates to the ServerGameLogic's run_logic_loop method.
+        """
         await self.game_logic.run_logic_loop()
 
     async def handle_client(
         self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
     ) -> None:
-        """Handle a client connection."""
+        """Handle a client connection.
+
+        Reads messages from the client and puts them in the receive queue.
+        Sends a leave message when the client disconnects.
+
+        Args:
+            reader: The asyncio stream reader for the client.
+            writer: The asyncio stream writer for the client.
+        """
         addr = writer.get_extra_info('peername')
         client_id = f'{addr[0]}:{addr[1]}'
         print(f'New connection: {client_id}')
@@ -80,7 +111,11 @@ class Server:
                 await asyncio.wait_for(writer.wait_closed(), timeout=1.0)
 
     async def broadcast_sender(self) -> None:
-        """Send messages from send_queue to targeted clients."""
+        """Send messages from send_queue to targeted clients.
+
+        Continuously reads from the send queue and sends messages to the
+        specified client IDs.
+        """
         try:
             while not self.stop_event.is_set():
                 # the items in the send queue are a tuple of (client_ids, message)
@@ -101,12 +136,24 @@ class Server:
             pass
 
     def _handle_signal(self, _signum: int, _frame: object) -> None:
-        """Handle shutdown signals."""
+        """Handle shutdown signals.
+
+        Sets the stop event to trigger graceful shutdown.
+
+        Args:
+            _signum: The signal number (unused).
+            _frame: The current stack frame (unused).
+        """
         print('\nReceived signal. Shutting down...')
         self.stop_event.set()
 
     async def run(self) -> None:
-        """Run the server."""
+        """Run the server.
+
+        Starts the TCP server, game logic loop, and broadcast sender.
+        Handles graceful shutdown when stop_event is set.
+        """
+        # Sigint == Ctrl+C and Sigterm == kill terminal, https://docs.python.org/3/library/signal.html
         for sig in (signal.SIGINT, signal.SIGTERM):
             signal.signal(sig, self._handle_signal)
 
@@ -141,13 +188,20 @@ class Server:
 
 
 async def main() -> None:
-    """Run the server."""
+    """Run the server.
+
+    Creates and runs the Server instance.
+    """
     server = Server()
     await server.run()
 
 
 def run() -> None:
-    """Entry point for the server."""
+    """Entry point for the server.
+
+    Runs the asyncio event loop, suppressing KeyboardInterrupt.
+    """
+    # to wrap within Contextlib suppress was suggested by AI
     with contextlib.suppress(KeyboardInterrupt):
         asyncio.run(main())
 

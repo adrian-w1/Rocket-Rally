@@ -36,6 +36,14 @@ class GameClient:
     - Secondary thread: Runs asyncio networking (non-blocking I/O)
     The shutdown is coordinated via threading.Event for bidirectional communication.
     See the run() method for the detailed shutdown flow (steps 1-5).
+
+    Attributes:
+        server_ip: IP address of the game server.
+        port: Port number of the game server.
+        receive_queue: Queue for messages received from the server.
+        send_queue: Queue for messages to send to the server.
+        stop_event: Threading event for shutdown coordination.
+        asyncio_loop: The asyncio event loop running in the secondary thread.
     """
 
     def __init__(self, server_ip: str, port: int) -> None:
@@ -44,6 +52,10 @@ class GameClient:
         Step 1: Create threading.Event for shutdown communication.
         The stop_event handles bidirectional shutdown signaling between
         the pygame loop (main thread) and asyncio networking (secondary thread).
+
+        Args:
+            server_ip: IP address of the game server.
+            port: Port number of the game server.
         """
         self.server_ip = server_ip
         self.port = port
@@ -63,7 +75,11 @@ class GameClient:
         self._async_disconnect_event: asyncio.Event | None = None
 
     def put_to_send_queue(self, data: ClientToServerMessage) -> None:
-        """Put data to the send queue."""
+        """Put data to the send queue.
+
+        Args:
+            data: The message to send to the server.
+        """
         # we always add a newline to the message as this signals the end
         msg_json = json.dumps(data) + '\n'
         self.send_queue.put_nowait(msg_json.encode())
@@ -82,7 +98,11 @@ class GameClient:
         game.run_game_loop()
 
     async def network_receiver(self, reader: asyncio.StreamReader) -> None:
-        """Receive messages."""
+        """Receive messages.
+
+        Args:
+            reader: The asyncio stream reader for the server connection.
+        """
         try:
             while not self.stop_event.is_set():
                 try:
@@ -111,7 +131,11 @@ class GameClient:
                 self._async_disconnect_event.set()
 
     async def network_sender(self, writer: asyncio.StreamWriter) -> None:
-        """Whenever the send queue is not empty, send the message."""
+        """Whenever the send queue is not empty, send the message.
+
+        Args:
+            writer: The asyncio stream writer for the server connection.
+        """
         try:
             while not self.stop_event.is_set():
                 try:

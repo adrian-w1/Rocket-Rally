@@ -1,6 +1,10 @@
 # Copyright 2025 Projektpraktikum Python.
 # SPDX-License-Identifier: Apache-2.0
-"""Game Logic."""
+"""Client-side game logic module.
+
+This module contains the GameLogic class that handles the client-side game loop,
+input processing, and rendering based on the current client state.
+"""
 
 from __future__ import annotations
 
@@ -32,7 +36,13 @@ if TYPE_CHECKING:
 class ClientState(Enum):
     """Client state machine states.
 
-    According to FSM in Issue #22.
+    Defines the possible states for the client FSM according to Issue #22.
+
+    Attributes:
+        MENU: Initial state, waiting for user to press Enter.
+        CONNECTING: Attempting to connect to the server.
+        WAITING_FOR_PLAYERS: Connected, waiting for enough players to start.
+        PLAYING: Game is in progress.
     """
 
     # Using auto as the value does not matter for us
@@ -44,10 +54,25 @@ class ClientState(Enum):
 
 
 class GameLogic:
-    """Game Logic class handling the game loop, input, and drawing."""
+    """Game Logic class handling the game loop, input, and drawing.
+
+    This class manages the client-side game state, processes server messages,
+    handles user input, and renders the appropriate screen based on the current state.
+
+    Attributes:
+        client: Reference to the GameClient for network communication.
+        gamestate: Current game state received from the server.
+        state: Current client FSM state.
+        player_count: Number of players in the current lobby.
+        game_playing: PlayingGame instance for rendering the game.
+    """
 
     def __init__(self, client: GameClient) -> None:
-        """Initialize the game logic."""
+        """Initialize the game logic.
+
+        Args:
+            client: The GameClient instance for network communication and events.
+        """
         self.client = client  # this is important for the stop event
         self.gamestate = Gamestate({}, SimpleBall(), 0)
         self.state = ClientState.MENU
@@ -56,7 +81,12 @@ class GameLogic:
         self._previous_state = self.state
 
     def process_messages(self) -> None:
-        """Process all pending messages from the server."""
+        """Process all pending messages from the server.
+
+        Drains the receive queue and handles each message based on the current
+        client state. Messages that are not expected in the current state are
+        ignored (fail-safe behavior).
+        """
         try:
             while True:
                 msg = self.client.receive_queue.get_nowait()
@@ -67,7 +97,11 @@ class GameLogic:
     def _handle_message(self, msg: ServerToClientMessage) -> None:
         """Handle a single message based on current state.
 
-        Fail-safe: Messages that are not expected in the current state are ignored.
+        Routes the message to the appropriate state handler. The 'disconnected'
+        message is handled globally and resets the client to the menu state.
+
+        Args:
+            msg: The server message to handle.
         """
         msg_type = msg.get('type')
         # if one player disconnects, we will reset EVERYONE to the menu
@@ -89,7 +123,11 @@ class GameLogic:
                 self._handle_playing_state(msg_type, msg)
 
     def _reset_to_menu(self) -> None:
-        """Reset client state to menu."""
+        """Reset client state to menu.
+
+        Clears the player count and game state, returning the client to the
+        initial menu state.
+        """
         self.state = ClientState.MENU
         self.player_count = 0
         # NOTE: it is important that we reset this here, we have seen otherwise weird behavior
@@ -98,8 +136,12 @@ class GameLogic:
     def _handle_connecting_state(self, msg_type: object, msg: ServerToClientMessage) -> None:
         """Handle messages in CONNECTING state.
 
-        Expected messages: 'waiting', 'game_start'
+        Expected messages: 'waiting', 'game_start'.
         Fail-safe: Other messages are ignored.
+
+        Args:
+            msg_type: The type of the message (e.g., 'waiting', 'game_start').
+            msg: The full server message.
         """
         match msg_type:
             case 'waiting':
@@ -115,8 +157,12 @@ class GameLogic:
     def _handle_waiting_state(self, msg_type: object, msg: ServerToClientMessage) -> None:
         """Handle messages in WAITING_FOR_PLAYERS state.
 
-        Expected messages: 'waiting', 'game_start', 'game_over'
+        Expected messages: 'waiting', 'game_start', 'game_over'.
         Fail-safe: Other messages are ignored.
+
+        Args:
+            msg_type: The type of the message.
+            msg: The full server message.
         """
         match msg_type:
             case 'waiting':
@@ -133,8 +179,12 @@ class GameLogic:
     def _handle_playing_state(self, msg_type: object, msg: ServerToClientMessage) -> None:
         """Handle messages in PLAYING state.
 
-        Expected messages: 'state', 'game_over'
+        Expected messages: 'state', 'game_over'.
         Fail-safe: Other messages are ignored.
+
+        Args:
+            msg_type: The type of the message.
+            msg: The full server message.
         """
         match msg_type:
             case 'state':
@@ -147,7 +197,12 @@ class GameLogic:
                 print(f'Ignoring unexpected message in PLAYING state: {msg_type}')
 
     def process_input(self) -> None:
-        """Process input events based on current state."""
+        """Process input events based on current state.
+
+        Handles pygame events such as QUIT and keyboard input. In MENU state,
+        pressing Enter triggers connection. In PLAYING state, movement input
+        is processed and sent to the server.
+        """
         for event in pygame.event.get():
             # First check the exit always
             if event.type == pygame.QUIT:
@@ -169,7 +224,11 @@ class GameLogic:
             self._process_movement_input()
 
     def _process_movement_input(self) -> None:
-        """Process movement input during gameplay."""
+        """Process movement input during gameplay.
+
+        Reads WASD key states and sends input messages to the server if any
+        movement keys are pressed.
+        """
         # NOTE: @adrian & @daniel, hier könnt ihr das später überarbeiten
         dx, dy = 0, 0
         keys = pygame.key.get_pressed()
@@ -186,7 +245,14 @@ class GameLogic:
             self.client.put_to_send_queue({'type': 'input', 'dx': dx, 'dy': dy})
 
     def draw(self, screen: pygame.Surface) -> None:
-        """Draw based on current state."""
+        """Draw based on current state.
+
+        Renders the appropriate screen based on the current client state and
+        flips the display buffer.
+
+        Args:
+            screen: The pygame surface to draw on.
+        """
         match self.state:
             case ClientState.MENU:
                 self._draw_menu(screen)
@@ -199,7 +265,11 @@ class GameLogic:
         pygame.display.flip()
 
     def _draw_menu(self, screen: pygame.Surface) -> None:
-        """Draw the menu screen."""
+        """Draw the menu screen.
+
+        Args:
+            screen: The pygame surface to draw on.
+        """
         # THIS WAS DONE BY AI (for now)
         # NOTE: @doruk & adrian pls improve the design and add some options perhaps#
         screen.fill((0, 0, 0))
@@ -213,7 +283,11 @@ class GameLogic:
         screen.blit(prompt, (400 - prompt.get_width() // 2, 350))
 
     def _draw_connecting(self, screen: pygame.Surface) -> None:
-        """Draw the connecting screen."""
+        """Draw the connecting screen.
+
+        Args:
+            screen: The pygame surface to draw on.
+        """
         screen.fill((0, 0, 0))
         # THIS WAS DONE BY AI (for now)
         # NOTE: @doruk & adrian pls improve the design and add some options perhaps
@@ -222,7 +296,11 @@ class GameLogic:
         screen.blit(text, (400 - text.get_width() // 2, 280))
 
     def _draw_waiting(self, screen: pygame.Surface) -> None:
-        """Draw the waiting for players screen."""
+        """Draw the waiting for players screen.
+
+        Args:
+            screen: The pygame surface to draw on.
+        """
         # THIS WAS DONE BY AI (for now)
         # NOTE: @doruk & adrian pls improve the design and add some options perhaps
         screen.fill((0, 0, 0))
@@ -235,7 +313,14 @@ class GameLogic:
         screen.blit(text, (400 - text.get_width() // 2, 280))
 
     def _draw_game(self, _screen: pygame.Surface) -> None:
-        """Draw the game state."""
+        """Draw the game state.
+
+        Updates car and ball positions from the server game state and renders
+        the game using the PlayingGame instance.
+
+        Args:
+            _screen: The pygame surface (unused, rendering done via PlayingGame).
+        """
         new_state = gamestate_to_lg(self.gamestate, self.game_playing.cars, self.game_playing.ball)
 
         for i, sprite in enumerate(self.game_playing.cars):
@@ -258,7 +343,12 @@ class GameLogic:
         # add draw rectangle function here if necesarry
 
     def run_game_loop(self) -> None:
-        """Run the game loop on the main thread."""
+        """Run the game loop on the main thread.
+
+        Initializes pygame, creates the display, and runs the main game loop
+        at 60 FPS. The loop processes messages, handles input, and draws the
+        current state until the stop event is set.
+        """
         pygame.init()
         screen = pygame.display.set_mode((800, 600))
         pygame.display.set_caption('Rocket Rally Client')
