@@ -161,7 +161,15 @@ class ServerGameLogic:
         self.server.send_queue.put_nowait(([client_id], msg_bytes))
 
     def _handle_join(self, client_id: str) -> None:
-        """Handle a client joining."""
+        """Handle a client joining.
+
+        Fail-safe: If client is already in a session, ignore the join request.
+        """
+        # Fail-safe: ignore if client already in a session
+        if client_id in self.client_to_session:
+            print(f'Ignoring join from {client_id}: already in a session')
+            return
+
         # just for debugging
         print(f'Processing join for {client_id}')
 
@@ -263,14 +271,17 @@ class ServerGameLogic:
         try:
             while True:
                 client_id, msg = self.server.receive_queue.get_nowait()
-                msg_type = msg.get('type')
-                match msg_type:  # pylint: disable=match-case-missing-default
+                msg_type = cast('str', msg.get('type'))
+                match msg_type:
                     case 'join':
                         self._handle_join(client_id)
                     case 'leave':
                         self._handle_leave(client_id)
                     case 'input':
                         self._handle_input(client_id, cast('InputMessage', msg))
+                    case _:
+                        # Fail-safe: log unknown message types but don't crash the server
+                        print(f'Warning: ignoring unknown message type: {msg_type}')
         except asyncio.QueueEmpty:
             pass
 

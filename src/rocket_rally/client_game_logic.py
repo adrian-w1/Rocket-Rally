@@ -65,7 +65,10 @@ class GameLogic:
             pass
 
     def _handle_message(self, msg: ServerToClientMessage) -> None:
-        """Handle a single message based on current state."""
+        """Handle a single message based on current state.
+
+        Fail-safe: Messages that are not expected in the current state are ignored.
+        """
         msg_type = msg.get('type')
         # if one player disconnects, we will reset EVERYONE to the menu
         # NOTE: we can change this later to only reset the disconnected player
@@ -75,6 +78,9 @@ class GameLogic:
             return
         # Otherwise do different things depending on state
         match self.state:
+            case ClientState.MENU:
+                # Fail-safe: ignore any server messages while in menu
+                print(f'Ignoring message in MENU state: {msg_type}')
             case ClientState.CONNECTING:
                 self._handle_connecting_state(msg_type, msg)
             case ClientState.WAITING_FOR_PLAYERS:
@@ -90,7 +96,11 @@ class GameLogic:
         self.gamestate = Gamestate({}, SimpleBall(), 0)
 
     def _handle_connecting_state(self, msg_type: object, msg: ServerToClientMessage) -> None:
-        """Handle messages in CONNECTING state."""
+        """Handle messages in CONNECTING state.
+
+        Expected messages: 'waiting', 'game_start'
+        Fail-safe: Other messages are ignored.
+        """
         match msg_type:
             case 'waiting':
                 self.state = ClientState.WAITING_FOR_PLAYERS
@@ -98,9 +108,16 @@ class GameLogic:
             case 'game_start':
                 # 4th player joins and game starts immediately
                 self.state = ClientState.PLAYING
+            case _:
+                # Fail-safe: ignore unexpected messages
+                print(f'Ignoring unexpected message in CONNECTING state: {msg_type}')
 
     def _handle_waiting_state(self, msg_type: object, msg: ServerToClientMessage) -> None:
-        """Handle messages in WAITING_FOR_PLAYERS state."""
+        """Handle messages in WAITING_FOR_PLAYERS state.
+
+        Expected messages: 'waiting', 'game_start', 'game_over'
+        Fail-safe: Other messages are ignored.
+        """
         match msg_type:
             case 'waiting':
                 self.player_count = cast('WaitingMessage', msg)['player_count']
@@ -109,14 +126,25 @@ class GameLogic:
             case 'game_over':
                 self._reset_to_menu()
                 self.client.signal_disconnect()
+            case _:
+                # Fail-safe: ignore unexpected messages
+                print(f'Ignoring unexpected message in WAITING state: {msg_type}')
 
     def _handle_playing_state(self, msg_type: object, msg: ServerToClientMessage) -> None:
-        """Handle messages in PLAYING state."""
-        if msg_type == 'state':
-            self.gamestate = gamestate_from_dict(cast('StateMessage', msg))
-        elif msg_type == 'game_over':
-            self._reset_to_menu()
-            self.client.signal_disconnect()
+        """Handle messages in PLAYING state.
+
+        Expected messages: 'state', 'game_over'
+        Fail-safe: Other messages are ignored.
+        """
+        match msg_type:
+            case 'state':
+                self.gamestate = gamestate_from_dict(cast('StateMessage', msg))
+            case 'game_over':
+                self._reset_to_menu()
+                self.client.signal_disconnect()
+            case _:
+                # Fail-safe: ignore unexpected messages
+                print(f'Ignoring unexpected message in PLAYING state: {msg_type}')
 
     def process_input(self) -> None:
         """Process input events based on current state."""
