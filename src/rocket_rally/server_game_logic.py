@@ -554,6 +554,8 @@ class ServerGameLogic:
         session.gamestate.ball.vel.x = session.physics.ball.vel.x
         session.gamestate.ball.vel.y = session.physics.ball.vel.y
         session.gamestate.tick += 1
+        if session.gamestate.tick == 18000:
+            session.state = SessionState.GAME_OVER
 
         session.gamestate.score.left = session.physics.score['left']
         session.gamestate.score.right = session.physics.score['right']
