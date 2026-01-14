@@ -9,14 +9,33 @@ import pygame
 
 from rocket_rally import logic as lg
 
-# uv run python -m src.rocket_rally.gui
-
 
 class PlayingGame:
-    """Initialize game."""
+    """Orchestrates the main game loop and resource management.
+
+    This class is responsible for initializing the Pygame environment,
+    loading graphical assets, and setting up the initial state of game
+    entities like cars, the ball, and the playing field.
+
+    Attributes:
+        screen (pygame.Surface): The main display window.
+        screen_width (int): Horizontal resolution of the game window.
+        screen_height (int): Vertical resolution of the game window.
+        field_image (pygame.Surface): The scaled background image.
+        ball (BallSprite): The active ball instance with physics properties.
+        car_group (pygame.sprite.Group): A collection containing all CarSprite instances.
+        walls (pygame.sprite.Group): Static wall boundaries for collision.
+        goals (pygame.sprite.Group): Goal zones for score detection.
+    """
 
     def __init__(self) -> None:
-        """Initialize self."""
+        """Initializes the game window, loads assets, and spawns all sprites.
+
+        This constructor sets up the Pygame display, resolves file paths
+        for textures using importlib, and calculates starting positions
+        for both cars and the ball. It also initializes the physics
+        groups for walls and goals.
+        """
         pygame.init()
 
         self.info = pygame.display.Info()
@@ -118,7 +137,12 @@ class PlayingGame:
         return pygame.transform.scale(image, (image_width, image_height))
 
     def draw_game(self) -> None:
-        """Draw game."""
+        """Renders the current game state to the screen.
+
+        This method handles the layered drawing process: it clears the screen,
+        calculates the vertical centering for the field, and draws all game
+        entities in the correct stacking order.
+        """
         self.field_height = self.field_image.get_height()
 
         y_pos = (self.screen_height - self.field_height) // 2
@@ -130,7 +154,7 @@ class PlayingGame:
         self.car_group.draw(self.screen)
 
     def draw_rectangles(self) -> None:
-        """Draw rectangle hitbox and walls.
+        """Draw rectangles of sprite entities and walls.
 
         Use function in server game logic to draw walls, goals and rectangles.
 
@@ -148,40 +172,14 @@ class PlayingGame:
         self.goals.draw(self.screen)
 
     def init_window(self) -> None:
-        """Initialize Window."""
+        """Initializes the display surface and renders the initial background state.
+
+        This method creates the Pygame window using the predefined dimensions,
+        applies the base background color, and draws the initial wall layout
+        along with their visual bounding boxes for layout verification.
+        """
         self.screen = pygame.display.set_mode((self.screen_width, self.screen_height))
         self.screen.fill('gray')
         self.walls.draw(self.screen)
         for wall in self.walls:
             pygame.draw.rect(self.screen, (255, 0, 0), wall.rect, 2)
-
-
-# muss auf server passieren !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-""" def register_input(self) -> None:
-    Registers INput.
-    keys = pygame.key.get_pressed()
-    # controls car 1
-    if keys[pygame.K_w]:
-        self.cars[0].accelerate(0.3)
-    if keys[pygame.K_s]:
-        self.cars[0].accelerate(-0.2)
-    if keys[pygame.K_a]:
-        self.cars[0].turn(-4.0)
-    if keys[pygame.K_d]:
-        self.cars[0].turn(4.0)
-
-
-
-
-
-
-self.ball.update()
-self.ball.handle_ball_wall_collisions(self.walls)
-
-for c in car_group:
-    c.update()
-    c.handle_car_wall_collision(self.walls)
-    c.handle_car_ball_collision(self.ball)
-
-lg.handle_all_car_collisions(car_group)
- """
