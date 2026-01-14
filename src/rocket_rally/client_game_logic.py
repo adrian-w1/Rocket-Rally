@@ -381,7 +381,45 @@ class GameLogic:
 
     def _draw_team_selection(self, screen: pygame.Surface) -> None:
         """Draw the team selection screen."""
-        # tbd
+        # this was AI generated for now
+        # @doruk & adrian pls improve the design
+        screen.fill((30, 30, 30))
+        font = pygame.font.Font(None, 48)
+        font_small = pygame.font.Font(None, 32)
+
+        title = font.render('Select Your Team', True, (255, 255, 255))  # noqa: FBT003
+        screen.blit(title, (400 - title.get_width() // 2, 50))
+
+        # Draw team labels
+        left_lbl = font.render('LEFT', True, (100, 150, 255))  # noqa: FBT003
+        right_lbl = font.render('RIGHT', True, (255, 150, 100))  # noqa: FBT003
+        screen.blit(left_lbl, (150 - left_lbl.get_width() // 2, 120))
+        screen.blit(right_lbl, (650 - right_lbl.get_width() // 2, 120))
+
+        # Draw players
+        y = 180
+        for pid, sel in self.team_selections.items():
+            team = sel['team']
+            confirmed = sel['confirmed']
+            is_me = pid == self.my_player_id
+            x = 150 if team == 'left' else 650 if team == 'right' else 400
+            color = (255, 255, 100) if is_me else (200, 200, 200)
+            if confirmed:
+                color = (100, 255, 100)
+            label = f'{pid}' + (' (YOU)' if is_me else '') + (' [OK]' if confirmed else '')
+            txt = font_small.render(label, True, color)  # noqa: FBT003
+            screen.blit(txt, (x - txt.get_width() // 2, y))
+            y += 50
+
+        # Instructions
+        if self.my_confirmed:
+            instr = 'Waiting for others...'
+        elif self.my_team is None:
+            instr = 'Press LEFT or RIGHT to select team'
+        else:
+            instr = 'Press ENTER to confirm'
+        instr_txt = font_small.render(instr, True, (180, 180, 180))  # noqa: FBT003
+        screen.blit(instr_txt, (400 - instr_txt.get_width() // 2, 450))
 
     def _draw_game(self, _screen: pygame.Surface) -> None:
         """Draw the game state.
