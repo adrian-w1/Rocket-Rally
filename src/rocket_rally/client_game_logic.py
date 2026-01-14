@@ -209,9 +209,7 @@ class GameLogic:
             self.my_team = my_sel['team']
             self.my_confirmed = my_sel['confirmed']
 
-    def _handle_team_selection_state(
-        self, msg_type: object, msg: ServerToClientMessage
-    ) -> None:
+    def _handle_team_selection_state(self, msg_type: object, msg: ServerToClientMessage) -> None:
         """Handle messages in TEAM_SELECTION state."""
         match msg_type:
             case 'team_selection':
@@ -267,7 +265,6 @@ class GameLogic:
             case _:
                 pass
 
-
     def _process_menu_input(self, events: list[pygame.event.Event]) -> None:
         """Process menu input.
 
@@ -295,7 +292,6 @@ class GameLogic:
                     if self.my_team is not None:
                         self.client.put_to_send_queue({'type': 'team_confirm'})
 
-
     def _process_movement_input(self) -> None:
         """Process movement input during gameplay.
 
@@ -310,7 +306,6 @@ class GameLogic:
         dy = keys[pygame.K_s] - keys[pygame.K_w]
         if dx != 0 or dy != 0:
             self.client.put_to_send_queue({'type': 'input', 'dx': dx, 'dy': dy})
-
 
     def draw(self, screen: pygame.Surface) -> None:
         """Draw based on current state.
