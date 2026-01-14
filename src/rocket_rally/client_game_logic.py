@@ -247,46 +247,54 @@ class GameLogic:
     def process_input(self) -> None:
         """Process input events based on current state.
 
-        Handles pygame events such as QUIT and keyboard input. In MENU state,
-        pressing Enter triggers connection. In PLAYING state, movement input
-        is processed and sent to the server.
+        Handles pygame events such as QUIT and keyboard input. Routes input
+        to the appropriate handler based on the current client state.
         """
-        for event in pygame.event.get():
-            # First check the exit always
+        # first check if there was an exit event
+        events = pygame.event.get()
+        for event in events:
             if event.type == pygame.QUIT:
                 self.client.stop_event.set()
                 return
-            # Then check for player to press 'Enter' during menu
-            # NOTE: @doruk & @adrian we can later add some menu options here and add states in FSM
-            if (
-                event.type == pygame.KEYDOWN
-                and self.state == ClientState.MENU
-                and event.key == pygame.K_RETURN
-            ):
-                # Start connecting
+        # Only process movement input during PLAYING state
+        # at the top so that inputs are processed quickly
+        match self.state:
+            case ClientState.PLAYING:
+                self._process_movement_input()
+            case ClientState.MENU:
+                self._process_menu_input(events)
+            case ClientState.TEAM_SELECTION:
+                self._process_team_selection_input(events)
+            case _:
+                pass
+
+
+    def _process_menu_input(self, events: list[pygame.event.Event]) -> None:
+        """Process menu input.
+
+        NOTE: @doruk & @adrian we can later add more menu options here.
+        """
+        for event in events:
+            if event.type == pygame.KEYDOWN and event.key == pygame.K_RETURN:
                 self.state = ClientState.CONNECTING
                 self.client.signal_connect()
+                return
 
-            # Handle team selection input
-            if event.type == pygame.KEYDOWN and self.state == ClientState.TEAM_SELECTION:
-                self._process_team_selection_input(event)
-
-        # Only process movement input during PLAYING state
-        if self.state == ClientState.PLAYING:
-            self._process_movement_input()
-
-    def _process_team_selection_input(self, event: pygame.event.Event) -> None:
+    def _process_team_selection_input(self, events: list[pygame.event.Event]) -> None:
         """Process team selection input."""
         if self.my_confirmed:
             return
-        match event.key:
-            case pygame.K_LEFT:
-                self.client.put_to_send_queue({'type': 'team_select', 'team': 'left'})
-            case pygame.K_RIGHT:
-                self.client.put_to_send_queue({'type': 'team_select', 'team': 'right'})
-            case pygame.K_RETURN:
-                if self.my_team is not None:
-                    self.client.put_to_send_queue({'type': 'team_confirm'})
+        for event in events:
+            if event.type != pygame.KEYDOWN:
+                continue
+            match event.key:
+                case pygame.K_LEFT:
+                    self.client.put_to_send_queue({'type': 'team_select', 'team': 'left'})
+                case pygame.K_RIGHT:
+                    self.client.put_to_send_queue({'type': 'team_select', 'team': 'right'})
+                case pygame.K_RETURN:
+                    if self.my_team is not None:
+                        self.client.put_to_send_queue({'type': 'team_confirm'})
 
     def _process_movement_input(self) -> None:
         """Process movement input during gameplay.
