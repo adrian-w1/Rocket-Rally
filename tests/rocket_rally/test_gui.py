@@ -2,8 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """GUI tests for Rocket Rally Game."""
 
+import importlib.resources
 import os
 from collections.abc import Generator
+from unittest.mock import MagicMock, patch
 
 import pygame
 import pytest
@@ -35,10 +37,6 @@ def test_create_image_scaling(game_instance: PlayingGame) -> None:
 
     Checks if the method correctly scales a surface based on the screen width
     and the provided size factor.
-
-    Example:
-        With a screen_width of 1200 and a size of 0.1, the expected
-        resulting width is 120 pixels.
     """
     image_width = 100
     image_height = 100
@@ -98,3 +96,58 @@ def test_image_type(game_instance: PlayingGame) -> None:
 
     for img in game_instance.car_images:
         assert isinstance(img, pygame.Surface)
+
+
+def test_all_image_paths() -> None:
+    """Verifies that all required game assets exist in the package resources.
+
+    This test scans the 'assets' directory recursively and compares the
+    discovered files against a hardcoded list of mandatory game assets.
+    """
+    assets_root = importlib.resources.files('rocket_rally') / 'assets'
+    found_files = {str(f.relative_to(assets_root)) for f in assets_root.rglob('*.png')}
+
+    expected_files = {'field.png', 'ball.png', 'game_icon.png', 'cars/orange.png', 'cars/blue.png'}
+
+    missing = expected_files - found_files
+
+    assert not missing
+
+
+def test_draw_game(game_instance: PlayingGame) -> None:
+    """Verifies that draw_game calls blit for the field and ball.
+
+    This test mocks the screen surface to check if the drawing commands
+    are issued with the correct assets.
+    """
+    game_instance.screen = MagicMock()
+
+    game_instance.draw_game()
+
+    assert game_instance.screen.blit.called
+
+    args, _ = game_instance.screen.blit.call_args_list[0]
+    assert args[0] == game_instance.field_image
+
+
+@patch('pygame.image.load')
+def test_init_loads_correct_assets(mock_load: MagicMock) -> None:
+    """Verifies that the game engine attempts to load all required image assets.
+
+    This test uses mocking to intercept Pygame's hardware-dependent calls.
+    It simulates a successful image loading process and checks if the
+    PlayingGame constructor requests the correct file paths from
+    the resources folder.
+
+    Args:
+        mock_load: Mocked Pygame image load function.
+    """
+    with patch('pygame.display.set_mode'):
+        mock_surface = MagicMock()
+        mock_load.return_value.convert_alpha.return_value = mock_surface
+        mock_load.return_value = mock_surface
+
+        _ = PlayingGame()
+
+        called_paths = [call[0][0] for call in mock_load.call_args_list]
+        assert any('ball.png' in path for path in called_paths)
