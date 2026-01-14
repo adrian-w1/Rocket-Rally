@@ -210,6 +210,8 @@ class ServerGameLogic:
         self.sessions: set[GameSession] = set()  # all active sessions
         self.client_to_session: dict[str, GameSession] = {}  # client_id -> session directly
         self.next_session_id = 1  # we start at 1
+        self.tick_rate = 60  # ticks per second (match client FPS)
+        self.tick_interval = 1.0 / self.tick_rate  # important to make it float
 
     def _find_or_create_waiting_session(self) -> GameSession:
         """Find an existing waiting session or create a new one.
@@ -551,6 +553,7 @@ class ServerGameLogic:
         session.gamestate.ball.pos.y = session.physics.ball.pos.y
         session.gamestate.ball.vel.x = session.physics.ball.vel.x
         session.gamestate.ball.vel.y = session.physics.ball.vel.y
+        session.gamestate.tick += 1
 
         session.gamestate.score.left = session.physics.score['left']
         session.gamestate.score.right = session.physics.score['right']
@@ -561,12 +564,10 @@ class ServerGameLogic:
         Runs at 60 ticks per second to match client frame rate. Each tick
         processes updates and yields control to the asyncio event loop.
         """
-        tick_rate = 60  # ticks per second (match client FPS)
-        tick_interval = 1.0 / tick_rate  # important to make it float
         try:
             while not self.server.stop_event.is_set():
                 self.process_updates()
                 # Give control back to the event loop for broadcasting usw
-                await asyncio.sleep(tick_interval)  # ~16.67ms per tick at 60 TPS
+                await asyncio.sleep(self.tick_interval)  # ~16.67ms per tick at 60 TPS
         except asyncio.CancelledError:
             pass

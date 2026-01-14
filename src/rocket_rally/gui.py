@@ -97,6 +97,8 @@ class PlayingGame:
 
         self.car_group = pygame.sprite.Group(self.cars)
 
+        self.timer = (0, 0)
+        self.font = pygame.font.SysFont(None, 48)
         # goal counter
         self.score = {
             'left': 0,
@@ -123,6 +125,10 @@ class PlayingGame:
         self.screen.blit(self.field_image, (0, y_pos))
         self.screen.blit(self.ball_image, self.ball.rect)
         self.car_group.draw(self.screen)
+        minutes, seconds = self.timer
+        timer_text = f'{minutes:02d}:{seconds:02d}'
+        text_surface = self.font.render(timer_text, True, (255, 255, 255))
+        self.screen.blit(text_surface, (10, 10))
 
         # Draw score temporary, make better later
         font = pygame.font.Font(None, 48)
@@ -155,34 +161,3 @@ class PlayingGame:
         self.walls.draw(self.screen)
         for wall in self.walls:
             pygame.draw.rect(self.screen, (255, 0, 0), wall.rect, 2)
-
-
-# muss auf server passieren !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-""" def register_input(self) -> None:
-    Registers INput.
-    keys = pygame.key.get_pressed()
-    # controls car 1
-    if keys[pygame.K_w]:
-        self.cars[0].accelerate(0.3)
-    if keys[pygame.K_s]:
-        self.cars[0].accelerate(-0.2)
-    if keys[pygame.K_a]:
-        self.cars[0].turn(-4.0)
-    if keys[pygame.K_d]:
-        self.cars[0].turn(4.0)
-
-
-
-
-
-
-self.ball.update()
-self.ball.handle_ball_wall_collisions(self.walls)
-
-for c in car_group:
-    c.update()
-    c.handle_car_wall_collision(self.walls)
-    c.handle_car_ball_collision(self.ball)
-
-lg.handle_all_car_collisions(car_group)
- """

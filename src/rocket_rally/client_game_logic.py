@@ -84,6 +84,7 @@ class GameLogic:
         self.player_count = 0  # Current number of players in lobby, initialized to 0
         self.game_playing = PlayingGame()
         self._previous_state = self.state
+        self.timer = (0, 0)
         # Team selection state
         self.my_player_id: str | None = None
         self.team_selections: dict[str, PlayerTeamSelection] = {}
@@ -235,6 +236,7 @@ class GameLogic:
         match msg_type:
             case 'state':
                 self.gamestate = gamestate_from_dict(cast('StateMessage', msg))
+                self.timer = ((self.gamestate.tick // 60) // 60, (self.gamestate.tick // 60)% 60)
             case 'game_over':
                 self._reset_to_menu()
                 self.client.signal_disconnect()
@@ -445,6 +447,7 @@ class GameLogic:
         self.game_playing.ball.pos.y = server_ball.pos.y
         self.game_playing.ball.rect.center = (round(server_ball.pos.x), round(server_ball.pos.y))
 
+        self.game_playing.timer = self.timer
         # Update score
         self.game_playing.score['left'] = self.gamestate.score.left
         self.game_playing.score['right'] = self.gamestate.score.right
