@@ -26,8 +26,10 @@ from rocket_rally.gui import PlayingGame
 if TYPE_CHECKING:
     from rocket_rally.logic import CarSprite
     from rocket_rally.message_format import (
+        PlayerTeamSelection,
         ServerToClientMessage,
         StateMessage,
+        TeamSelectionStateMessage,
         WaitingMessage,
     )
 
@@ -43,6 +45,7 @@ class ClientState(Enum):
         MENU: Initial state, waiting for user to press Enter.
         CONNECTING: Attempting to connect to the server.
         WAITING_FOR_PLAYERS: Connected, waiting for enough players to start.
+        TEAM_SELECTION: Selecting teams before game starts.
         PLAYING: Game is in progress.
     """
 
@@ -51,6 +54,7 @@ class ClientState(Enum):
     MENU = auto()
     CONNECTING = auto()
     WAITING_FOR_PLAYERS = auto()
+    TEAM_SELECTION = auto()
     PLAYING = auto()
 
 
@@ -80,6 +84,11 @@ class GameLogic:
         self.player_count = 0  # Current number of players in lobby, initialized to 0
         self.game_playing = PlayingGame()
         self._previous_state = self.state
+        # Team selection state
+        self.my_player_id: str | None = None
+        self.team_selections: dict[str, PlayerTeamSelection] = {}
+        self.my_team: str | None = None
+        self.my_confirmed = False
 
     def process_messages(self) -> None:
         """Process all pending messages from the server.
@@ -120,6 +129,8 @@ class GameLogic:
                 self._handle_connecting_state(msg_type, msg)
             case ClientState.WAITING_FOR_PLAYERS:
                 self._handle_waiting_state(msg_type, msg)
+            case ClientState.TEAM_SELECTION:
+                self._handle_team_selection_state(msg_type, msg)
             case ClientState.PLAYING:
                 self._handle_playing_state(msg_type, msg)
 
@@ -133,6 +144,11 @@ class GameLogic:
         self.player_count = 0
         # NOTE: it is important that we reset this here, we have seen otherwise weird behavior
         self.gamestate = Gamestate({}, SimpleBall(), Score(), 0)
+        # Reset team selection state
+        self.my_player_id = None
+        self.team_selections = {}
+        self.my_team = None
+        self.my_confirmed = False
 
     def _handle_connecting_state(self, msg_type: object, msg: ServerToClientMessage) -> None:
         """Handle messages in CONNECTING state.
@@ -148,6 +164,9 @@ class GameLogic:
             case 'waiting':
                 self.state = ClientState.WAITING_FOR_PLAYERS
                 self.player_count = cast('WaitingMessage', msg)['player_count']
+            case 'team_selection':
+                self._handle_team_selection_message(msg)
+                self.state = ClientState.TEAM_SELECTION
             case 'game_start':
                 # 4th player joins and game starts immediately
                 self.state = ClientState.PLAYING
@@ -168,6 +187,9 @@ class GameLogic:
         match msg_type:
             case 'waiting':
                 self.player_count = cast('WaitingMessage', msg)['player_count']
+            case 'team_selection':
+                self._handle_team_selection_message(msg)
+                self.state = ClientState.TEAM_SELECTION
             case 'game_start':
                 self.state = ClientState.PLAYING
             case 'game_over':
@@ -176,6 +198,31 @@ class GameLogic:
             case _:
                 # Fail-safe: ignore unexpected messages
                 print(f'Ignoring unexpected message in WAITING state: {msg_type}')
+
+    def _handle_team_selection_message(self, msg: ServerToClientMessage) -> None:
+        """Handle team_selection message and update local state."""
+        team_msg = cast('TeamSelectionStateMessage', msg)
+        self.team_selections = team_msg['teams']
+        self.my_player_id = team_msg['your_player_id']
+        if self.my_player_id in self.team_selections:
+            my_sel = self.team_selections[self.my_player_id]
+            self.my_team = my_sel['team']
+            self.my_confirmed = my_sel['confirmed']
+
+    def _handle_team_selection_state(
+        self, msg_type: object, msg: ServerToClientMessage
+    ) -> None:
+        """Handle messages in TEAM_SELECTION state."""
+        match msg_type:
+            case 'team_selection':
+                self._handle_team_selection_message(msg)
+            case 'game_start':
+                self.state = ClientState.PLAYING
+            case 'game_over':
+                self._reset_to_menu()
+                self.client.signal_disconnect()
+            case _:
+                print(f'Ignoring unexpected message in TEAM_SELECTION state: {msg_type}')
 
     def _handle_playing_state(self, msg_type: object, msg: ServerToClientMessage) -> None:
         """Handle messages in PLAYING state.
@@ -220,9 +267,26 @@ class GameLogic:
                 self.state = ClientState.CONNECTING
                 self.client.signal_connect()
 
+            # Handle team selection input
+            if event.type == pygame.KEYDOWN and self.state == ClientState.TEAM_SELECTION:
+                self._process_team_selection_input(event)
+
         # Only process movement input during PLAYING state
         if self.state == ClientState.PLAYING:
             self._process_movement_input()
+
+    def _process_team_selection_input(self, event: pygame.event.Event) -> None:
+        """Process team selection input."""
+        if self.my_confirmed:
+            return
+        match event.key:
+            case pygame.K_LEFT:
+                self.client.put_to_send_queue({'type': 'team_select', 'team': 'left'})
+            case pygame.K_RIGHT:
+                self.client.put_to_send_queue({'type': 'team_select', 'team': 'right'})
+            case pygame.K_RETURN:
+                if self.my_team is not None:
+                    self.client.put_to_send_queue({'type': 'team_confirm'})
 
     def _process_movement_input(self) -> None:
         """Process movement input during gameplay.
@@ -261,6 +325,8 @@ class GameLogic:
                 self._draw_connecting(screen)
             case ClientState.WAITING_FOR_PLAYERS:
                 self._draw_waiting(screen)
+            case ClientState.TEAM_SELECTION:
+                self._draw_team_selection(screen)
             case ClientState.PLAYING:
                 self._draw_game(screen)
         pygame.display.flip()
@@ -312,6 +378,10 @@ class GameLogic:
             (255, 255, 255),
         )
         screen.blit(text, (400 - text.get_width() // 2, 280))
+
+    def _draw_team_selection(self, screen: pygame.Surface) -> None:
+        """Draw the team selection screen."""
+        # tbd
 
     def _draw_game(self, _screen: pygame.Surface) -> None:
         """Draw the game state.
