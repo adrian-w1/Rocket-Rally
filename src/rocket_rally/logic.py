@@ -280,7 +280,7 @@ class CarSprite(pygame.sprite.Sprite):
         """
         pygame.sprite.Sprite.__init__(self)
 
-        # Calculate pre rotated images and put in rot_img
+        # Calculate pre rotated images for all the possible car rotations
         self.rot_img: list[pygame.Surface] = []
         self.min_angle: float = 360.0 / rotations
 
@@ -300,16 +300,16 @@ class CarSprite(pygame.sprite.Sprite):
 
         # Physics parameters
         self.max_speed: float = 5.5
-        self.max_reverse_speed: float = 3.0
+        self.max_reverse_speed: float = 4.0
         self.heading: float = 0.0  # the direction where the car is looking
         self.speed: float = 0.0  # how fast the car is moving, always positive
 
-        # vector with lenght speed and points into direction of heading
+        # vector with length speed and points into direction of heading
         self.velocity: pygame.math.Vector2 = pygame.math.Vector2(0.0, 0.0)
         self.position: pygame.math.Vector2 = pygame.math.Vector2(x, y)
         self.friction: float = 0.99
 
-        # create pxiel masks for every roated car image
+        # create pixel masks for every rotated car image
         self.rot_masks: list[pygame.mask.Mask] = []
         for img in self.rot_img:
             self.rot_masks.append(pygame.mask.from_surface(img))
@@ -325,19 +325,19 @@ class CarSprite(pygame.sprite.Sprite):
             return  # no turning while stationary
 
         # Invert steering when moving backwards
-        steer_sign: float = -1.0 if self.speed < 0 else 1.0
+        direction: float = -1.0 if self.speed < 0 else 1.0
 
-        speed_factor: float = min(abs(self.speed) / self.max_speed, 1.0)
+        min_turn_factor: float = 0.5
+        speed_factor = max(abs(self.speed) / self.max_speed, min_turn_factor)
 
-        self.heading += steer_sign * math.radians(angle_degrees) * speed_factor
+        self.heading += direction * math.radians(angle_degrees) * speed_factor
 
         self.heading %= 2 * math.pi
 
-        image_index: int = int(self.heading / self.min_angle) % len(self.rot_img)
-        if self.image is not self.rot_img[image_index]:
+        image_index = int(self.heading / self.min_angle) % len(self.rot_img)
+        if (new_image := self.rot_img[image_index]) is not self.image:
             center = self.rect.center
-            self.image = self.rot_img[image_index]
-            self.mask = self.rot_masks[image_index]
+            self.image, self.mask = new_image, self.rot_masks[image_index]
             self.rect = self.image.get_rect(center=center)
 
     def accelerate(self, amount: float) -> None:
