@@ -13,6 +13,8 @@ if TYPE_CHECKING:
     from rocket_rally.gamestate import PlayerDict, ScoreDict, SimpleBallDict
 
 
+# we are using literals for strict definitions to only accept this as valid input
+# https://peps.python.org/pep-0586/
 # --- Client -> Server Messages ---
 class JoinMessage(TypedDict):
     """Client requests to join a game session."""
@@ -35,6 +37,10 @@ class InputMessage(TypedDict):
 
 
 ClientToServerMessage = JoinMessage | LeaveMessage | InputMessage
+
+
+# --- Team Definitions ---
+TeamType = Literal['left', 'right']
 
 
 # --- Server -> Client Messages ---
@@ -81,3 +87,6 @@ ServerToClientMessage = (
 
 # Generic message type for untyped handling
 Message = dict[str, object]
+
+# Re-export TeamType for use in other modules
+__all__ = ['ClientToServerMessage', 'Message', 'ServerToClientMessage', 'TeamType']

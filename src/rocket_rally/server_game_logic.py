@@ -30,6 +30,7 @@ if TYPE_CHECKING:
         InputMessage,
         ServerToClientMessage,
         WaitingMessage,
+        TeamType,
     )
     from rocket_rally.server import Server
 
@@ -79,6 +80,7 @@ class GameSession:
         client_to_player: Mapping of client IDs to player IDs (p1, p2, etc.).
         gamestate: Current game state for this session.
         physics: PlayingGame instance for physics simulation.
+        player_teams: Mapping of player IDs to team assignments ('left' or 'right').
     """
 
     def __init__(self, session_id: int) -> None:
@@ -92,6 +94,8 @@ class GameSession:
         self.client_to_player: dict[str, str] = {}  # client_id -> player_id (p1, p2, etc.)
         self.gamestate = Gamestate({}, SimpleBall(), Score(), 0)
         self.physics = PlayingGame()
+        # Team assignments: player_id -> 'left' or 'right'
+        self.player_teams: dict[str, TeamType] = {}
 
     def add_player(self, client_id: str) -> str:
         """Add a player to the session.
