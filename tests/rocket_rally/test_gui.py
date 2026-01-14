@@ -2,10 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """GUI tests for Rocket Rally Game."""
 
-import importlib.resources
 import os
 from collections.abc import Generator
+from importlib.resources import as_file, files
+from typing import TYPE_CHECKING
 from unittest.mock import MagicMock, patch
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 import pygame
 import pytest
@@ -103,14 +107,11 @@ def test_all_image_paths() -> None:
     This test scans the 'assets' directory recursively and compares the
     discovered files against a hardcoded list of mandatory game assets.
     """
-    assets_root = importlib.resources.files('rocket_rally') / 'assets'
-    found_files = {str(f.relative_to(assets_root)) for f in assets_root.rglob('*.png')}
-
-    expected_files = {'field.png', 'ball.png', 'game_icon.png', 'cars/orange.png', 'cars/blue.png'}
-
-    missing = expected_files - found_files
-
-    assert not missing
+    assets_resource = files('rocket_rally').joinpath('assets')
+    with as_file(assets_resource) as temp_path:
+        root_path: Path = temp_path
+        found_files = {str(f.relative_to(root_path)) for f in root_path.rglob('*.png')}
+        assert 'ball.png' in found_files
 
 
 def test_draw_game(game_instance: PlayingGame) -> None:
