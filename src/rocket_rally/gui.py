@@ -1,6 +1,6 @@
 # Copyright 2025 Projektpraktikum Python.
 # SPDX-License-Identifier: Apache-2.0
-"""GUI für Rocket Rally Game."""
+"""GUI for Rocket Rally Game."""
 
 import importlib.resources
 import math
@@ -45,7 +45,7 @@ class PlayingGame:
             0.07,
         )
 
-        car_images = [
+        self.car_images = [
             self.create_image(pygame.image.load(str(path)).convert_alpha(), 0.05)
             for path in image_paths
         ]
@@ -85,7 +85,7 @@ class PlayingGame:
         self.cars = []
 
         for img, (x, y), heading in zip(
-            car_images, self.start_positions, self.start_angles_cars, strict=True
+            self.car_images, self.start_positions, self.start_angles_cars, strict=True
         ):
             car = lg.CarSprite(x, y, img)
 
@@ -104,7 +104,18 @@ class PlayingGame:
         }
 
     def create_image(self, image: pygame.Surface, size: float) -> pygame.Surface:
-        """Resizes images to screen resolution."""
+        """Resizes a pygame image proportionally based on screen width.
+
+        This method calculates the new width as a fraction of the total screen width
+        and scales the height automatically to maintain the original aspect ratio.
+
+        Args:
+            image: The pygame Surface object that needs to be resized.
+            size: A float representing the ratio of the screen width.
+
+        Returns:
+            A new pygame.Surface containing the scaled image.
+        """
         window_width = self.screen_width
 
         image_width = int(window_width * size)
