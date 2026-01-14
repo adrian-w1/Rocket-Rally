@@ -93,6 +93,7 @@ class Gamestate:
     ball: SimpleBall
     score: Score
     tick: int = 0
+    tick_rate: int = 60
 
 
 class GamestateDict(TypedDict):
@@ -102,6 +103,7 @@ class GamestateDict(TypedDict):
     ball: SimpleBallDict
     score: ScoreDict
     tick: int
+    tick_rate: int
 
 
 def player_to_json(p: Player) -> str:
@@ -148,7 +150,7 @@ def gamestate_from_dict(d: GamestateDict) -> Gamestate:
         left=d['score']['left'],
         right=d['score']['right'],
     )
-    return Gamestate(players, ball_from_dict(d['ball']), score, d['tick'])
+    return Gamestate(players, ball_from_dict(d['ball']), score, d['tick'], d['tick_rate'])
 
 
 def player_to_car(p: Player, c: CarSprite) -> CarSprite:

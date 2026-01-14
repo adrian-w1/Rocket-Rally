@@ -13,6 +13,7 @@ import os
 # Use pygame screen functions without displaying screen
 os.environ['SDL_VIDEODRIVER'] = 'dummy'
 
+import argparse
 import asyncio
 import contextlib
 import json
@@ -187,12 +188,17 @@ class Server:
             print('Server shutdown complete.')
 
 
-async def main() -> None:
+async def main(tick_rate: int = 60) -> None:
     """Run the server.
 
     Creates and runs the Server instance.
+
+    Args:
+        tick_rate: The tick rate in FPS (10, 20, 30, or 60).
     """
     server = Server()
+    server.game_logic.tick_rate = tick_rate
+    server.game_logic.tick_interval = 1.0 / tick_rate
     await server.run()
 
 
@@ -201,9 +207,20 @@ def run() -> None:
 
     Runs the asyncio event loop, suppressing KeyboardInterrupt.
     """
+    parser = argparse.ArgumentParser(description='rocket Rally Server')
+    parser.add_argument(
+        '-t',
+        '--tick-rate',
+        type=int,
+        choices=[10, 20, 30, 60],
+        default=60,
+        help='Tick rate (default: 60)',
+    )
+    args = parser.parse_args()
+
     # to wrap within Contextlib suppress was suggested by AI
     with contextlib.suppress(KeyboardInterrupt):
-        asyncio.run(main())
+        asyncio.run(main(args.tick_rate))
 
 
 if __name__ == '__main__':
