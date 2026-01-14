@@ -130,8 +130,9 @@ def test_draw_game(game_instance: PlayingGame) -> None:
     assert args[0] == game_instance.field_image
 
 
+@patch('pygame.transform.scale')
 @patch('pygame.image.load')
-def test_init_loads_correct_assets(mock_load: MagicMock) -> None:
+def test_init_loads_correct_assets(mock_load: MagicMock, mock_scale: MagicMock) -> None:
     """Verifies that the game engine attempts to load all required image assets.
 
     This test uses mocking to intercept Pygame's hardware-dependent calls.
@@ -141,13 +142,18 @@ def test_init_loads_correct_assets(mock_load: MagicMock) -> None:
 
     Args:
         mock_load: Mocked Pygame image load function.
+        mock_scale: Mocked Pygame transform scale function to prevent
+            TypeErrors with non-Surface objects.
     """
     with patch('pygame.display.set_mode'):
         mock_surface = MagicMock()
+
         mock_load.return_value.convert_alpha.return_value = mock_surface
         mock_load.return_value = mock_surface
 
+        mock_scale.return_value = mock_surface
+
         _ = PlayingGame()
 
-        called_paths = [call[0][0] for call in mock_load.call_args_list]
+        called_paths = [str(call[0][0]) for call in mock_load.call_args_list]
         assert any('ball.png' in path for path in called_paths)
