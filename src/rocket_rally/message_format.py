@@ -95,11 +95,18 @@ class StateMessage(TypedDict):
     tick: int
 
 
+class PlayerTeamSelection(TypedDict):
+    """Team selection data for a single player."""
+
+    team: TeamType | None
+    confirmed: bool
+
+
 class TeamSelectionStateMessage(TypedDict):
     """Server sends current team selection state."""
 
     type: Literal['team_selection']
-    teams: dict[str, dict[str, object]]  # player_id -> {'team': ..., 'confirmed': ...}
+    teams: dict[str, PlayerTeamSelection]  # player_id -> team selection data
     your_player_id: str
 
 

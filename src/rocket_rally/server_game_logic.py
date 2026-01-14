@@ -28,9 +28,10 @@ if TYPE_CHECKING:
         GameOverMessage,
         GameStartMessage,
         InputMessage,
+        PlayerTeamSelection,
         ServerToClientMessage,
-        TeamSelectMessage,
         TeamSelectionStateMessage,
+        TeamSelectMessage,
         TeamType,
         WaitingMessage,
     )
@@ -100,8 +101,8 @@ class GameSession:
         self.physics = PlayingGame()
         # Team assignments: player_id -> 'left' or 'right'
         self.player_teams: dict[str, TeamType] = {}
-        # Team selection tracking: player_id -> {'team': 'left'|'right'|None, 'confirmed': bool}
-        self.team_selections: dict[str, dict[str, object]] = {}
+        # Team selection tracking: player_id -> team selection data
+        self.team_selections: dict[str, PlayerTeamSelection] = {}
 
     def add_player(self, client_id: str) -> str:
         """Add a player to the session.
