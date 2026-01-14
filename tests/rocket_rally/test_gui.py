@@ -76,6 +76,11 @@ def test_number_of_entities(game_instance: PlayingGame) -> None:
     assert len(game_instance.walls) == 12
     assert len(game_instance.cars) == 4
     assert len(game_instance.goals) == 2
+
+    assert len(game_instance.car_group) == 4
+    for car in game_instance.cars:
+        assert car in game_instance.car_group
+
     assert isinstance(game_instance.ball, BallSprite)
 
 
@@ -90,5 +95,6 @@ def test_image_type(game_instance: PlayingGame) -> None:
 
     assert isinstance(game_instance.car_images, list)
     assert len(game_instance.car_images) == 4
+
     for img in game_instance.car_images:
         assert isinstance(img, pygame.Surface)
