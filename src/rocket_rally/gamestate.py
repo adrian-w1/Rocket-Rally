@@ -71,11 +71,27 @@ class SimpleBallDict(TypedDict):
 
 
 @dataclass
+class Score:
+    """Score class."""
+
+    left: int = 0
+    right: int = 0
+
+
+class ScoreDict(TypedDict):
+    """Score dictionary type."""
+
+    left: int
+    right: int
+
+
+@dataclass
 class Gamestate:
     """Gamestate."""
 
     players: dict[str, Player]
     ball: SimpleBall
+    score: Score
     tick: int = 0
 
 
@@ -84,6 +100,7 @@ class GamestateDict(TypedDict):
 
     players: dict[str, PlayerDict]
     ball: SimpleBallDict
+    score: ScoreDict
     tick: int
 
 
@@ -126,7 +143,12 @@ def gamestate_from_dict(d: GamestateDict) -> Gamestate:
     players = {
         player_id: player_from_dict(player_data) for player_id, player_data in d['players'].items()
     }
-    return Gamestate(players, ball_from_dict(d['ball']), d['tick'])
+
+    score = Score(
+        left=d['score']['left'],
+        right=d['score']['right'],
+    )
+    return Gamestate(players, ball_from_dict(d['ball']), score, d['tick'])
 
 
 def player_to_car(p: Player, c: CarSprite) -> CarSprite:

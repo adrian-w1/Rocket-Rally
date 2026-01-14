@@ -129,10 +129,11 @@ class GoalSprite(pygame.sprite.Sprite):
     def check_for_goal(self, ball: BallSprite) -> bool:
         """Checks if a goal has been scored and return bool."""
         return bool(pygame.sprite.collide_mask(self, ball))
-        # NOTE: Atm goals are not counted, only the game is reseted
 
 
-def create_goals(screen_width: int, screen_height: int, goal_width: int = 20) -> Group[GoalSprite]:
+def create_goals(
+    screen_width: int, screen_height: int, goal_width: int = 20
+) -> tuple[Group[GoalSprite], Group[GoalSprite]]:
     """Create two goals on the left and right side of the screen.
 
     Args:
@@ -140,12 +141,14 @@ def create_goals(screen_width: int, screen_height: int, goal_width: int = 20) ->
         screen_height: int
         goal_width: int, should be same as wall width
     """
-    goals: Group[GoalSprite] = pygame.sprite.Group()
-
     # left goal
-    goals.add(GoalSprite(70, round(screen_height * 0.3), goal_width, round(screen_height * 0.4)))
+    goal_left: Group[GoalSprite] = pygame.sprite.Group()
+    goal_left.add(
+        GoalSprite(70, round(screen_height * 0.3), goal_width, round(screen_height * 0.4))
+    )
     # right goal
-    goals.add(
+    goal_right: Group[GoalSprite] = pygame.sprite.Group()
+    goal_right.add(
         GoalSprite(
             screen_width - 103,
             round(screen_height * 0.3),
@@ -153,8 +156,7 @@ def create_goals(screen_width: int, screen_height: int, goal_width: int = 20) ->
             round(screen_height * 0.4),
         )
     )
-
-    return goals
+    return goal_left, goal_right
 
 
 class BallSprite(pygame.sprite.Sprite):

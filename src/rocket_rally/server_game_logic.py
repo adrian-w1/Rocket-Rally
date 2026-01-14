@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, cast
 from rocket_rally.gamestate import (
     Gamestate,
     Player,
+    Score,
     SimpleBall,
     gamestate_to_json,
 )
@@ -89,7 +90,7 @@ class GameSession:
         self.session_id = session_id
         self.state = SessionState.WAITING_FOR_PLAYERS
         self.client_to_player: dict[str, str] = {}  # client_id -> player_id (p1, p2, etc.)
-        self.gamestate = Gamestate({}, SimpleBall(), 0)
+        self.gamestate = Gamestate({}, SimpleBall(), Score(), 0)
         self.physics = PlayingGame()
 
     def add_player(self, client_id: str) -> str:
@@ -404,8 +405,13 @@ class ServerGameLogic:
         """
         session.physics.ball.update()
 
-        for g in session.physics.goals:
-            if g.check_for_goal(session.physics.ball):
+        (left_goal, right_goal), scoring_side = (
+            session.physics.goals,
+            {0: 'right', 1: 'left'},
+        )
+        for i, goals in enumerate((left_goal, right_goal)):
+            if any(g.check_for_goal(session.physics.ball) for g in goals):
+                session.physics.score[scoring_side[i]] += 1
                 reset_game(
                     session.physics.ball,
                     session.physics.car_group,
@@ -413,6 +419,7 @@ class ServerGameLogic:
                     session.physics.start_positions,
                     session.physics.start_angles_cars,
                 )
+                break
 
         session.physics.ball.handle_ball_wall_collisions(session.physics.walls)
 
@@ -436,6 +443,9 @@ class ServerGameLogic:
         session.gamestate.ball.pos.y = session.physics.ball.pos.y
         session.gamestate.ball.vel.x = session.physics.ball.vel.x
         session.gamestate.ball.vel.y = session.physics.ball.vel.y
+
+        session.gamestate.score.left = session.physics.score['left']
+        session.gamestate.score.right = session.physics.score['right']
 
     async def run_logic_loop(self) -> None:
         """Run the game logic loop at a fixed tick rate.

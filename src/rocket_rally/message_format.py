@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Literal, NotRequired, TypedDict
 
 if TYPE_CHECKING:
-    from rocket_rally.gamestate import PlayerDict, SimpleBallDict
+    from rocket_rally.gamestate import PlayerDict, ScoreDict, SimpleBallDict
 
 
 # --- Client -> Server Messages ---
@@ -70,6 +70,7 @@ class StateMessage(TypedDict):
     type: Literal['state']
     players: dict[str, PlayerDict]
     ball: SimpleBallDict
+    score: ScoreDict
     tick: int
 
 

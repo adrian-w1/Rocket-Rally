@@ -97,6 +97,12 @@ class PlayingGame:
 
         self.car_group = pygame.sprite.Group(self.cars)
 
+        # goal counter
+        self.score = {
+            'left': 0,
+            'right': 0,
+        }
+
     def create_image(self, image: pygame.Surface, size: float) -> pygame.Surface:
         """Resizes images to screen resolution."""
         window_width = self.screen_width
@@ -118,6 +124,12 @@ class PlayingGame:
         self.screen.blit(self.ball_image, self.ball.rect)
         self.car_group.draw(self.screen)
 
+        # Draw score temporary, make better later
+        font = pygame.font.Font(None, 48)
+        score_text = f'{self.score["left"]} : {self.score["right"]}'
+        text_surface = font.render(score_text, antialias=True, color=(255, 255, 255))
+        self.screen.blit(text_surface, (self.screen_width // 2 - text_surface.get_width() // 2, 20))
+
     def draw_rectangles(self) -> None:
         """Draw rectangle hitbox and walls.
 
@@ -133,8 +145,8 @@ class PlayingGame:
             pygame.draw.rect(self.screen, (255, 0, 0), wall.rect, 2)
 
         self.walls.draw(self.screen)
-
-        self.goals.draw(self.screen)
+        for g in self.goals:
+            g.draw(self.screen)
 
     def init_window(self) -> None:
         """Initialize Window."""

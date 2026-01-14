@@ -16,6 +16,7 @@ import pygame
 
 from rocket_rally.gamestate import (
     Gamestate,
+    Score,
     SimpleBall,
     gamestate_from_dict,
     gamestate_to_lg,
@@ -74,7 +75,7 @@ class GameLogic:
             client: The GameClient instance for network communication and events.
         """
         self.client = client  # this is important for the stop event
-        self.gamestate = Gamestate({}, SimpleBall(), 0)
+        self.gamestate = Gamestate({}, SimpleBall(), Score(), 0)
         self.state = ClientState.MENU
         self.player_count = 0  # Current number of players in lobby, initialized to 0
         self.game_playing = PlayingGame()
@@ -131,7 +132,7 @@ class GameLogic:
         self.state = ClientState.MENU
         self.player_count = 0
         # NOTE: it is important that we reset this here, we have seen otherwise weird behavior
-        self.gamestate = Gamestate({}, SimpleBall(), 0)
+        self.gamestate = Gamestate({}, SimpleBall(), Score(), 0)
 
     def _handle_connecting_state(self, msg_type: object, msg: ServerToClientMessage) -> None:
         """Handle messages in CONNECTING state.
@@ -337,6 +338,10 @@ class GameLogic:
         self.game_playing.ball.pos.x = server_ball.pos.x
         self.game_playing.ball.pos.y = server_ball.pos.y
         self.game_playing.ball.rect.center = (round(server_ball.pos.x), round(server_ball.pos.y))
+
+        # Update score
+        self.game_playing.score['left'] = self.gamestate.score.left
+        self.game_playing.score['right'] = self.gamestate.score.right
 
         # Draw
         self.game_playing.draw_game()
