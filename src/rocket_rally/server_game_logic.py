@@ -29,8 +29,8 @@ if TYPE_CHECKING:
         GameStartMessage,
         InputMessage,
         ServerToClientMessage,
-        WaitingMessage,
         TeamType,
+        WaitingMessage,
     )
     from rocket_rally.server import Server
 
