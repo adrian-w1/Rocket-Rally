@@ -61,11 +61,11 @@ class PlayingGame:
             pygame.image.load(
                 str(importlib.resources.files('rocket_rally') / 'assets' / 'ball.png')
             ),
-            0.07,
+            0.06,
         )
 
-        self.car_images = [
-            self.create_image(pygame.image.load(str(path)).convert_alpha(), 0.05)
+        car_images = [
+            self.create_image(pygame.image.load(str(path)).convert_alpha(), 0.03)
             for path in image_paths
         ]
         # muss auf server passieren !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
