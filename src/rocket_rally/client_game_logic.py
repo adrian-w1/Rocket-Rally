@@ -237,8 +237,8 @@ class GameLogic:
             case 'state':
                 self.gamestate = gamestate_from_dict(cast('StateMessage', msg))
                 self.timer = (
-                    (self.gamestate.tick // self.gamestate.tick_rate) // self.gamestate.tick_rate,
-                    (self.gamestate.tick // self.gamestate.tick_rate) % self.gamestate.tick_rate,
+                    (self.gamestate.tick // self.gamestate.tick_rate) // 60,
+                    (self.gamestate.tick // self.gamestate.tick_rate) % 60,
                 )
             case 'game_over':
                 self._reset_to_menu()
