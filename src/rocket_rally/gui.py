@@ -127,7 +127,8 @@ class PlayingGame:
         self.car_group.draw(self.screen)
         minutes, seconds = self.timer
         timer_text = f'{minutes:02d}:{seconds:02d}'
-        text_surface = self.font.render(timer_text, True, (255, 255, 255))
+        antialias = True
+        text_surface = self.font.render(timer_text, antialias, (255, 255, 255))
         self.screen.blit(text_surface, (10, 10))
 
         # Draw score temporary, make better later
