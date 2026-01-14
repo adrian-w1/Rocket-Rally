@@ -18,9 +18,8 @@ from rocket_rally.logic import BallSprite
 def game_instance() -> Generator[PlayingGame, None, None]:
     """Provides a headless instance of the PlayingGame for testing.
 
-    Initializes pygame with a dummy video driver to prevent windows from
-    opening during automated tests. After the test completes, it
-    automatically shuts down pygame to free resources.
+    Initializes Pygame with the 'dummy' SDL video driver to simulate a
+    graphical environment without requiring a physical display or GPU.
     """
     os.environ['SDL_VIDEODRIVER'] = 'dummy'
     pygame.init()
@@ -124,36 +123,30 @@ def test_draw_game(game_instance: PlayingGame) -> None:
 
     game_instance.draw_game()
 
-    assert game_instance.screen.blit.called
+    # is the ball being drawn after the field
+    assert game_instance.screen.blit.call_count >= 2
 
     args, _ = game_instance.screen.blit.call_args_list[0]
     assert args[0] == game_instance.field_image
 
 
-@patch('pygame.transform.scale')
 @patch('pygame.image.load')
-def test_init_loads_correct_assets(mock_load: MagicMock, mock_scale: MagicMock) -> None:
-    """Verifies that the game engine attempts to load all required image assets.
+@pytest.mark.usefixtures('game_instance')
+def test_init_loads_correct_assets(mock_load: MagicMock) -> None:
+    """Verifies that the game engine requests the correct image file paths.
 
-    This test uses mocking to intercept Pygame's hardware-dependent calls.
-    It simulates a successful image loading process and checks if the
-    PlayingGame constructor requests the correct file paths from
-    the resources folder.
-
-    Args:
-        mock_load: Mocked Pygame image load function.
-        mock_scale: Mocked Pygame transform scale function to prevent
-            TypeErrors with non-Surface objects.
+    Uses the headless Pygame environment via 'game_instance' and intercepts
+    'pygame.image.load' to validate that all mandatory assets are requested
+    with their expected filenames.
     """
-    with patch('pygame.display.set_mode'):
-        mock_surface = MagicMock()
+    fake_surface = pygame.Surface((10, 10)).convert_alpha()
+    mock_load.return_value = fake_surface
 
-        mock_load.return_value.convert_alpha.return_value = mock_surface
-        mock_load.return_value = mock_surface
+    PlayingGame()
 
-        mock_scale.return_value = mock_surface
+    called_paths = {str(call[0][0]) for call in mock_load.call_args_list}
 
-        _ = PlayingGame()
+    expected_assets = ['ball.png', 'field.png', 'game_icon.png', 'orange.png', 'blue.png']
 
-        called_paths = [str(call[0][0]) for call in mock_load.call_args_list]
-        assert any('ball.png' in path for path in called_paths)
+    for asset in expected_assets:
+        assert any(asset in path for path in called_paths)
