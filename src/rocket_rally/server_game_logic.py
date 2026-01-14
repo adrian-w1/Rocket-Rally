@@ -226,6 +226,7 @@ class ServerGameLogic:
 
         # Otherwise, create new session
         session = GameSession(self.next_session_id)
+        session.gamestate.tick_rate = self.tick_rate
         self.sessions.add(session)
         self.next_session_id += 1
         return session
