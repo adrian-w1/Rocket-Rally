@@ -29,6 +29,8 @@ if TYPE_CHECKING:
         GameStartMessage,
         InputMessage,
         ServerToClientMessage,
+        TeamSelectMessage,
+        TeamSelectionStateMessage,
         TeamType,
         WaitingMessage,
     )
@@ -62,11 +64,13 @@ class SessionState(Enum):
 
     Attributes:
         WAITING_FOR_PLAYERS: Session is waiting for 4 players to join.
+        TEAM_SELECTION: Players are selecting their teams.
         PLAYING: Game is in progress.
         GAME_OVER: Game has ended.
     """
 
     WAITING_FOR_PLAYERS = auto()
+    TEAM_SELECTION = auto()
     PLAYING = auto()
     GAME_OVER = auto()
 
@@ -96,6 +100,8 @@ class GameSession:
         self.physics = PlayingGame()
         # Team assignments: player_id -> 'left' or 'right'
         self.player_teams: dict[str, TeamType] = {}
+        # Team selection tracking: player_id -> {'team': 'left'|'right'|None, 'confirmed': bool}
+        self.team_selections: dict[str, dict[str, object]] = {}
 
     def add_player(self, client_id: str) -> str:
         """Add a player to the session.
@@ -149,6 +155,11 @@ class GameSession:
 
         player_id = self.client_to_player.pop(client_id)
         self.gamestate.players.pop(player_id, None)
+
+    def remove_all_players(self) -> None:
+        """Remove all players from the session."""
+        self.client_to_player.clear()
+        self.gamestate.players.clear()
 
     def is_full(self) -> bool:
         """Check if session has 4 players.
@@ -267,12 +278,13 @@ class ServerGameLogic:
 
         # Check if session is now full
         if session.is_full():
-            # Start the game
-            session.state = SessionState.PLAYING
-            session.physics.init_window()
-            game_start_msg: GameStartMessage = {'type': 'game_start'}
-            self._send_to_session(session, game_start_msg)
-            print(f'Session {session.session_id} started!')
+            # Transition to team selection
+            session.state = SessionState.TEAM_SELECTION
+            # Initialize team selections for all players
+            for pid in session.client_to_player.values():
+                session.team_selections[pid] = {'team': None, 'confirmed': False}
+            self._broadcast_team_selection_state(session)
+            print(f'Session {session.session_id} entering team selection!')
         else:
             # Send waiting status to all players in session and add player count to it
             waiting_msg: WaitingMessage = {
@@ -296,38 +308,125 @@ class ServerGameLogic:
 
         print(f'Client {client_id} left session {session.session_id}')
 
-        if session.state == SessionState.PLAYING:
-            # Game was in progress - end it for everyone
-            session.state = SessionState.GAME_OVER
-            session.remove_player(client_id)
+        match session.state:
+            case SessionState.PLAYING:
+                # Game was in progress - end it for everyone
+                session.state = SessionState.GAME_OVER
+                session.remove_player(client_id)
 
-            # Notify remaining players
-            game_over_msg: GameOverMessage = {'type': 'game_over', 'reason': 'player_left'}
-            self._send_to_session(session, game_over_msg)
+                # Notify remaining players
+                game_over_msg: GameOverMessage = {'type': 'game_over', 'reason': 'player_left'}
+                self._send_to_session(session, game_over_msg)
 
-            # Clean up remaining players from tracking
-            for remaining_client in session.client_to_player:
-                self.client_to_session.pop(remaining_client, None)
+                # Clean up remaining players from tracking
+                session.remove_all_players()
 
-            # Remove session, using discard according to this: https://discuss.python.org/t/sets-discard-vs-remove/12269
-            self.sessions.discard(session)
-            print(f'Session {session.session_id} ended (player left)')
-
-        elif session.state == SessionState.WAITING_FOR_PLAYERS:
-            # Still waiting - just remove the player
-            session.remove_player(client_id)
-
-            if session.is_empty():
-                # Remove empty session
+                # Remove session, using discard according to this: https://discuss.python.org/t/sets-discard-vs-remove/12269
                 self.sessions.discard(session)
-                print(f'Session {session.session_id} removed (empty)')
-            else:
-                # Update remaining players
-                waiting_msg: WaitingMessage = {
-                    'type': 'waiting',
-                    'player_count': session.player_count(),
-                }
-                self._send_to_session(session, waiting_msg)
+                print(f'Session {session.session_id} ended (player left)')
+
+            case SessionState.WAITING_FOR_PLAYERS:
+                # Still waiting - just remove the player
+                session.remove_player(client_id)
+
+                if session.is_empty():
+                    # Remove empty session
+                    self.sessions.discard(session)
+                    print(f'Session {session.session_id} removed (empty)')
+                else:
+                    # Update remaining players
+                    waiting_msg: WaitingMessage = {
+                        'type': 'waiting',
+                        'player_count': session.player_count(),
+                    }
+                    self._send_to_session(session, waiting_msg)
+
+            case SessionState.TEAM_SELECTION:
+                # Player left during team selection - end session
+                session.state = SessionState.GAME_OVER
+                session.remove_player(client_id)
+                end_msg: GameOverMessage = {'type': 'game_over', 'reason': 'player_left'}
+                self._send_to_session(session, end_msg)
+                session.remove_all_players()
+                self.sessions.discard(session)
+                print(f'Session {session.session_id} ended (player left during team selection)')
+
+    def _broadcast_team_selection_state(self, session: GameSession) -> None:
+        """Broadcast team selection state to all clients in session."""
+        # Not using the send to session function here because seperate messages per client
+        for client_id, player_id in session.client_to_player.items():
+            msg: TeamSelectionStateMessage = {
+                'type': 'team_selection',
+                'teams': session.team_selections,
+                'your_player_id': player_id,
+            }
+            self._send_to_client(client_id, msg)
+
+    def _handle_team_select(self, client_id: str, msg: TeamSelectMessage) -> None:
+        """Handle a player selecting a team."""
+        session = self.client_to_session.get(client_id)
+        # fail safe - ignore if not in team selection
+        if session is None or session.state != SessionState.TEAM_SELECTION:
+            return
+        player_id = session.client_to_player.get(client_id)
+        if player_id is None or session.team_selections[player_id]['confirmed']:
+            return
+        team = msg.get('team')
+        # check if team is valid
+        if team not in ('left', 'right'):
+            return
+        # set the team ad broadcast the state
+        session.team_selections[player_id]['team'] = team
+        self._broadcast_team_selection_state(session)
+
+    def _handle_team_confirm(self, client_id: str) -> None:
+        """Handle a player confirming their team selection."""
+        session = self.client_to_session.get(client_id)
+        # fail safe - ignore if not in team selection
+        if session is None or session.state != SessionState.TEAM_SELECTION:
+            return
+        player_id = session.client_to_player.get(client_id)
+        if player_id is None or session.team_selections[player_id]['team'] is None:
+            return
+        session.team_selections[player_id]['confirmed'] = True
+        self._broadcast_team_selection_state(session)
+        if self._is_team_selection_complete(session):
+            self._start_game(session)
+
+    def _are_teams_valid(self, session: GameSession) -> bool:
+        """Check if teams are valid (2 players per team)."""
+        # according to this: https://stackoverflow.com/questions/48371856/count-the-number-of-occurrences-of-a-certain-value-in-a-dictionary-in-python
+        # apparently this is the most efficient way for our case
+        left_count = sum(1 for s in session.team_selections.values() if s['team'] == 'left')
+        right_count = sum(1 for s in session.team_selections.values() if s['team'] == 'right')
+        return left_count == 2 and right_count == 2
+
+    def _is_team_selection_complete(self, session: GameSession) -> bool:
+        """Check if team selection is complete and start game if valid."""
+        # https://www.geeksforgeeks.org/python/python-test-if-all-values-are-same-in-dictionary/
+        # using adapted method 6 as stated in article above
+        all_confirmed = all(selects['confirmed'] for selects in session.team_selections.values())
+        if not all_confirmed:
+            return False
+        if not self._are_teams_valid(session):
+            # Invalid teams - reset confirmations
+            for selections in session.team_selections.values():
+                selections['confirmed'] = False
+            self._broadcast_team_selection_state(session)
+            return False
+        return True
+
+    def _start_game(self, session: GameSession) -> None:
+        """Store final team assignments and start game."""
+        # first store the final team assignments
+        for player_id, selections in session.team_selections.items():
+            session.player_teams[player_id] = cast('TeamType', selections['team'])
+        # then start game
+        session.state = SessionState.PLAYING
+        session.physics.init_window()
+        game_start_msg: GameStartMessage = {'type': 'game_start'}
+        self._send_to_session(session, game_start_msg)
+        print(f'Session {session.session_id} started with teams: {session.player_teams}')
 
     def _handle_input(self, client_id: str, msg: InputMessage) -> None:
         """Handle player input.
@@ -378,6 +477,10 @@ class ServerGameLogic:
                         self._handle_join(client_id)
                     case 'leave':
                         self._handle_leave(client_id)
+                    case 'team_select':
+                        self._handle_team_select(client_id, cast('TeamSelectMessage', msg))
+                    case 'team_confirm':
+                        self._handle_team_confirm(client_id)
                     case 'input':
                         self._handle_input(client_id, cast('InputMessage', msg))
                     case _:
