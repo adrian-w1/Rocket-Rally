@@ -127,7 +127,7 @@ class PlayingGame:
         # Draw score temporary, make better later
         font = pygame.font.Font(None, 48)
         score_text = f'{self.score["left"]} : {self.score["right"]}'
-        text_surface = font.render(score_text, antialias=True, color=(255, 255, 255))
+        text_surface = font.render(score_text, 1, (255, 255, 255))
         self.screen.blit(text_surface, (self.screen_width // 2 - text_surface.get_width() // 2, 20))
 
     def draw_rectangles(self) -> None:
