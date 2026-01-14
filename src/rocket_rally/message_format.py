@@ -93,6 +93,7 @@ class StateMessage(TypedDict):
     ball: SimpleBallDict
     score: ScoreDict
     tick: int
+    tick_rate: int
 
 
 class PlayerTeamSelection(TypedDict):
