@@ -9,6 +9,7 @@ import pygame
 import pytest
 
 from rocket_rally.gui import PlayingGame
+from rocket_rally.logic import BallSprite
 
 
 @pytest.fixture
@@ -63,3 +64,31 @@ def test_initial_car_positions(game_instance: PlayingGame) -> None:
     actual_positions = [car.rect.center for car in game_instance.cars]
 
     assert actual_positions == game_instance.start_positions
+
+
+def test_number_of_entities(game_instance: PlayingGame) -> None:
+    """Verifies that all game entities are initialized with the correct counts.
+
+    This test ensures that the game world starts with the expected number of
+    functional elements, including the walls, cars,
+    goals, and ball.
+    """
+    assert len(game_instance.walls) == 12
+    assert len(game_instance.cars) == 4
+    assert len(game_instance.goals) == 2
+    assert isinstance(game_instance.ball, BallSprite)
+
+
+def test_image_type(game_instance: PlayingGame) -> None:
+    """Verifies that all required game assets are loaded as pygame Surfaces.
+
+    This test ensures that the image files were found, read, and converted
+    successfully into pygame surfaces during initialization.
+    """
+    assert isinstance(game_instance.ball_image, pygame.Surface)
+    assert isinstance(game_instance.field_image, pygame.Surface)
+
+    assert isinstance(game_instance.car_images, list)
+    assert len(game_instance.car_images) == 4
+    for img in game_instance.car_images:
+        assert isinstance(img, pygame.Surface)
