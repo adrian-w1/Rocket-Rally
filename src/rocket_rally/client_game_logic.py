@@ -256,8 +256,7 @@ class GameLogic:
             if event.type == pygame.QUIT:
                 self.client.stop_event.set()
                 return
-        # Only process movement input during PLAYING state
-        # at the top so that inputs are processed quickly
+        # the only states where we process input are Playing, Menu and Team Selection
         match self.state:
             case ClientState.PLAYING:
                 self._process_movement_input()
@@ -296,6 +295,7 @@ class GameLogic:
                     if self.my_team is not None:
                         self.client.put_to_send_queue({'type': 'team_confirm'})
 
+
     def _process_movement_input(self) -> None:
         """Process movement input during gameplay.
 
@@ -303,19 +303,14 @@ class GameLogic:
         movement keys are pressed.
         """
         # NOTE: @adrian & @daniel, hier könnt ihr das später überarbeiten
-        dx, dy = 0, 0
         keys = pygame.key.get_pressed()
-        if keys[pygame.K_a]:
-            dx = -1
-        if keys[pygame.K_d]:
-            dx = 1
-        if keys[pygame.K_w]:
-            dy = -1
-        if keys[pygame.K_s]:
-            dy = 1
-
+        # https://stackoverflow.com/questions/38276843/true-true-2-elegantly-perform-boolean-arithmetic
+        # in pygame keys[...] returns True/False.
+        dx = keys[pygame.K_d] - keys[pygame.K_a]
+        dy = keys[pygame.K_s] - keys[pygame.K_w]
         if dx != 0 or dy != 0:
             self.client.put_to_send_queue({'type': 'input', 'dx': dx, 'dy': dy})
+
 
     def draw(self, screen: pygame.Surface) -> None:
         """Draw based on current state.
