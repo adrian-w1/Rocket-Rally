@@ -36,7 +36,22 @@ class InputMessage(TypedDict):
     dy: int
 
 
-ClientToServerMessage = JoinMessage | LeaveMessage | InputMessage
+class TeamSelectMessage(TypedDict):
+    """Client selects a team."""
+
+    type: Literal['team_select']
+    team: Literal['left', 'right']
+
+
+class TeamConfirmMessage(TypedDict):
+    """Client confirms their team selection."""
+
+    type: Literal['team_confirm']
+
+
+ClientToServerMessage = (
+    JoinMessage | LeaveMessage | InputMessage | TeamSelectMessage | TeamConfirmMessage
+)
 
 
 # --- Team Definitions ---
@@ -80,8 +95,21 @@ class StateMessage(TypedDict):
     tick: int
 
 
+class TeamSelectionStateMessage(TypedDict):
+    """Server sends current team selection state."""
+
+    type: Literal['team_selection']
+    teams: dict[str, dict[str, object]]  # player_id -> {'team': ..., 'confirmed': ...}
+    your_player_id: str
+
+
 ServerToClientMessage = (
-    WaitingMessage | GameStartMessage | GameOverMessage | DisconnectedMessage | StateMessage
+    WaitingMessage
+    | GameStartMessage
+    | GameOverMessage
+    | DisconnectedMessage
+    | StateMessage
+    | TeamSelectionStateMessage
 )
 
 
