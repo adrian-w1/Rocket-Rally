@@ -212,3 +212,116 @@ def test_leave_during_team_selection_ends_session(
 
     assert session.state == SessionState.GAME_OVER
     assert session not in logic.sessions
+
+
+# --- Test Unexpected Messages (State Machine Failure Handling) ---
+
+
+def test_unexpected_messages_in_waiting_state(
+    logic: ServerGameLogic, server: Server
+) -> None:
+    """Messages invalid in WAITING_FOR_PLAYERS state are silently ignored."""
+    q = server.receive_queue
+    q.put_nowait(('c0', {'type': 'join'}))
+    logic.process_updates()
+    session = logic.client_to_session['c0']
+    assert session.state == SessionState.WAITING_FOR_PLAYERS
+
+    # team_select/confirm/input ignored in WAITING
+    q.put_nowait(('c0', {'type': 'team_select', 'team': 'left'}))
+    q.put_nowait(('c0', {'type': 'team_confirm'}))
+    q.put_nowait(('c0', {'type': 'input', 'dx': 1, 'dy': 0}))
+    logic.process_updates()
+    assert session.state == SessionState.WAITING_FOR_PLAYERS
+
+    # duplicate join ignored
+    q.put_nowait(('c0', {'type': 'join'}))
+    logic.process_updates()
+    assert session.player_count() == 1
+
+    # leave for unknown client ignored
+    q.put_nowait(('c5', {'type': 'leave'}))
+    logic.process_updates()
+
+    # unknown message type ignored
+    q.put_nowait(('c0', {'type': 'random_type'}))  # type: ignore[arg-type, misc]
+    logic.process_updates()
+
+
+def test_unexpected_messages_in_team_selection_state(
+    logic: ServerGameLogic, server: Server
+) -> None:
+    """Messages invalid in TEAM_SELECTION state are silently ignored."""
+    session = join_four_players(logic, server)
+    q = server.receive_queue
+    assert session.state == SessionState.TEAM_SELECTION
+
+    # input ignored in TEAM_SELECTION
+    q.put_nowait(('c0', {'type': 'input', 'dx': 1, 'dy': 0}))
+    logic.process_updates()
+    assert session.state == SessionState.TEAM_SELECTION
+
+    # duplicate join ignored
+    q.put_nowait(('c0', {'type': 'join'}))
+    logic.process_updates()
+    assert session.player_count() == 4
+
+    # unknown message type ignored
+    q.put_nowait(('c0', {'type': 'random_type'}))  # type: ignore[arg-type, misc]
+    logic.process_updates()
+    assert session.state == SessionState.TEAM_SELECTION
+
+
+def test_unexpected_messages_in_playing_state(
+    logic: ServerGameLogic, server: Server
+) -> None:
+    """Messages invalid in PLAYING state are silently ignored."""
+    session = join_four_players(logic, server)
+    q = server.receive_queue
+
+    # transition to PLAYING, similar to above
+    teams: list[Literal['left', 'right']] = ['left', 'left', 'right', 'right']
+    for i, team in enumerate(teams):
+        q.put_nowait((f'c{i}', {'type': 'team_select', 'team': team}))
+    for i in range(4):
+        q.put_nowait((f'c{i}', {'type': 'team_confirm'}))
+    with patch.object(logic, 'update_session'):
+        logic.process_updates()
+    assert session.state == SessionState.PLAYING
+
+    # join ignored in PLAYING
+    q.put_nowait(('c5', {'type': 'join'}))
+    with patch.object(logic, 'update_session'):
+        logic.process_updates()
+    assert session.state == SessionState.PLAYING
+
+    # team_select/confirm ignored in PLAYING
+    q.put_nowait(('c0', {'type': 'team_select', 'team': 'right'}))
+    q.put_nowait(('c0', {'type': 'team_confirm'}))
+    with patch.object(logic, 'update_session'):
+        logic.process_updates()
+    assert session.state == SessionState.PLAYING
+
+    # unknown message type ignored
+    q.put_nowait(('c0', {'type': 'random_type'}))  # type: ignore[arg-type, misc]
+    with patch.object(logic, 'update_session'):
+        logic.process_updates()
+    assert session.state == SessionState.PLAYING
+
+
+def test_confirmed_player_cannot_change_team(
+    logic: ServerGameLogic, server: Server
+) -> None:
+    """Player who confirmed cannot change team selection."""
+    q = server.receive_queue
+    for i in range(4):
+        q.put_nowait((f'c{i}', {'type': 'join'}))
+    logic.process_updates()
+
+    q.put_nowait(('c0', {'type': 'team_select', 'team': 'left'}))
+    q.put_nowait(('c0', {'type': 'team_confirm'}))
+    q.put_nowait(('c0', {'type': 'team_select', 'team': 'right'}))
+    logic.process_updates()
+
+    session = logic.client_to_session['c0']
+    assert session.team_selections['p1']['team'] == 'left'
