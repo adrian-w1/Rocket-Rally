@@ -1,12 +1,53 @@
 # Copyright 2025 Projektpraktikum Python.
 # SPDX-License-Identifier: Apache-2.0
-"""Client Executable Tests."""
+"""Client networking tests.
+
+Tests the GameClient class networking layer: queue management, connection
+signaling, and message serialization. Game logic is tested separately.
+"""
 
 from __future__ import annotations
 
-from rocket_rally.client import run
+import queue
+import threading
+
+import pytest
+
+from rocket_rally.client import GameClient, run
 
 
 def test_entrypoint() -> None:
-    """Test entrypoint is a callable."""
+    """Entry point is callable."""
     assert callable(run)
+
+
+# following this tutorial: https://medium.com/infosecmatrix/best-practices-for-writing-unit-tests-in-python-cd1da23d3b79
+# for fixtures I had a read here: https://realpython.com/pytest-python-testing/
+
+# --- GameClient Initialization ---
+
+
+@pytest.fixture
+def client() -> GameClient:
+    """Create a fresh GameClient instance."""
+    return GameClient('127.0.0.1', 8888)
+
+
+def test_client_init_stores_connection_info(client: GameClient) -> None:
+    """Client stores server IP and port."""
+    assert client.server_ip == '127.0.0.1'
+    assert client.port == 8888
+
+
+def test_client_init_creates_queues(client: GameClient) -> None:
+    """Client initializes thread-safe queues."""
+    assert isinstance(client.receive_queue, queue.Queue)
+    assert isinstance(client.send_queue, queue.Queue)
+
+
+def test_client_init_stop_event_not_set(client: GameClient) -> None:
+    """Client starts with stop_event cleared."""
+    assert not client.stop_event.is_set()
+    assert isinstance(client.stop_event, threading.Event)
+
+
