@@ -6,8 +6,8 @@ from __future__ import annotations
 
 import asyncio
 import signal
-from collections.abc import AsyncGenerator
-from unittest.mock import AsyncMock, MagicMock, patch
+from collections.abc import AsyncGenerator, Awaitable
+from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
 import pytest
 import pytest_asyncio
@@ -249,3 +249,36 @@ class TestServerLifecycle:
         # Should complete quickly
         result = await asyncio.wait_for(task, timeout=0.5)
         assert result == 'stopped'
+
+class TestCommandLineInterface:
+    """Test command line interface."""
+
+    @pytest.mark.filterwarnings("ignore:coroutine '.*' was never awaited")  # Warning suppressed: asyncio.run() receives mocked coroutine that's never awaited in test
+    @patch('rocket_rally.server.asyncio.run')
+    @patch('rocket_rally.server.main')
+    @patch('argparse.ArgumentParser.parse_args')
+    @pytest.mark.parametrize(
+        ('args', 'expected_tick_rate'), [
+        ([], 60),  # Default
+        (['-t', '30'], 30),
+        (['--tick-rate', '20'], 20),
+    ])
+    def test_cli_argument_parsing(
+        self, mock_parse_args: Mock, mock_main: Mock, mock_asyncio_run: Mock, args: list[str], expected_tick_rate: int
+    ) -> None:
+        """Test command line argument parsing."""
+        mock_args = MagicMock()
+        mock_args.tick_rate = expected_tick_rate
+        mock_parse_args.return_value = mock_args
+
+        # Simple mock that does nothing
+        def mock_run(coro: Awaitable[object]) -> None:
+            pass
+
+        mock_asyncio_run.side_effect = mock_run
+
+        with patch('sys.argv', ['server.py', *args]):
+            run()
+
+        mock_main.assert_called_once_with(expected_tick_rate)
+        mock_asyncio_run.assert_called_once()
