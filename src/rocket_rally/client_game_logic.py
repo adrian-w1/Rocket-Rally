@@ -184,7 +184,6 @@ class GameLogic:
                 # Fail-safe: ignore unexpected messages
                 print(f'Ignoring unexpected message in CONNECTING state: {msg_type}')
 
-
     def _handle_waiting_state(self, msg_type: object, msg: ServerToClientMessage) -> None:
         """Handle messages in WAITING_FOR_PLAYERS state.
 
