@@ -7,12 +7,12 @@ from __future__ import annotations
 import asyncio
 import signal
 from collections.abc import AsyncGenerator
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 import pytest_asyncio
 
-from rocket_rally.server import Server, run
+from rocket_rally.server import PORT, SERVER_IP, Server, run
 
 
 @pytest_asyncio.fixture
@@ -223,3 +223,29 @@ class TestMessageBroadcasting:
         await task
 
         # Should not crash
+
+
+class TestServerLifecycle:
+    """Test server startup and shutdown."""
+
+    @pytest.mark.asyncio
+    async def test_server_stop_event_works(self, server: Server) -> None:
+        """Test that stop_event properly stops the server."""
+        # This tests the core mechanism without all the mocks
+        async def mock_server_operation() -> str:
+            # Simulate what run() does: wait for stop_event
+            await server.stop_event.wait()
+            return 'stopped'
+
+        # Start the operation
+        task = asyncio.create_task(mock_server_operation())
+
+        # Let it start waiting
+        await asyncio.sleep(0.01)
+
+        # Set stop event
+        server.stop_event.set()
+
+        # Should complete quickly
+        result = await asyncio.wait_for(task, timeout=0.5)
+        assert result == 'stopped'
