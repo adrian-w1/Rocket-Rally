@@ -69,7 +69,7 @@ class TestClientLifecycle:
     """Test complete client lifecycle."""
 
     @pytest.mark.asyncio
-    @pytest.mark.parametrize(  # type: ignore[misc]
+    @pytest.mark.parametrize(
         ('messages', 'expected_queue_size'),
         [
             ([], 1),  # Just leave message
@@ -106,7 +106,7 @@ class TestClientLifecycle:
         assert msg['type'] == 'leave'
 
     @pytest.mark.asyncio
-    @pytest.mark.parametrize(  # type: ignore[misc]
+    @pytest.mark.parametrize(
         'invalid_message',
         [
             b'not json\n',
@@ -146,3 +146,80 @@ class TestClientLifecycle:
         await server.handle_client(reader, writer)
 
         writer.close.assert_called_once()
+
+
+class TestMessageBroadcasting:
+    """Test server message broadcasting functionality."""
+
+    @pytest.mark.asyncio
+    async def test_broadcast_to_single_client(self, server: Server) -> None:
+        """Test sending messages to a single client."""
+        writer = MagicMock()
+        writer.write = MagicMock()
+        writer.drain = AsyncMock()
+
+        client_id = 'client1'
+        server.client_id_to_writer[client_id] = writer
+
+        # Start broadcaster and send message immediately
+        message = b'{"type": "test"}'
+        server.send_queue.put_nowait(([client_id], message))
+
+        task = asyncio.create_task(server.broadcast_sender())
+        await asyncio.sleep(0.01)  # Let it process the message
+
+        # Now stop - need to unblock the queue.get() call
+        server.stop_event.set()
+        server.send_queue.put_nowait(([], b'dummy'))  # Dummy to unblock
+
+        await task  # Should exit now
+
+        writer.write.assert_called_once_with(message)
+        writer.drain.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_broadcast_to_multiple_clients(self, server: Server) -> None:
+        """Test sending messages to multiple clients."""
+        clients = {}
+        client_ids = ['client1', 'client2', 'client3']
+
+        for cid in client_ids:
+            writer = MagicMock()
+            writer.write = MagicMock()
+            writer.drain = AsyncMock()
+            server.client_id_to_writer[cid] = writer
+            clients[cid] = writer
+
+        # Put message in queue before starting broadcaster
+        message = b'{"type": "broadcast"}'
+        server.send_queue.put_nowait((client_ids, message))
+
+        task = asyncio.create_task(server.broadcast_sender())
+        await asyncio.sleep(0.01)
+
+        # Stop and unblock
+        server.stop_event.set()
+        server.send_queue.put_nowait(([], b'dummy'))
+
+        await task
+
+        for writer in clients.values():
+            writer.write.assert_called_once_with(message)
+            writer.drain.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_broadcast_handles_missing_clients(self, server: Server) -> None:
+        """Test broadcast handles missing/non-existent clients gracefully."""
+        # Put message in queue first
+        server.send_queue.put_nowait((['ghost_client'], b'test'))
+
+        task = asyncio.create_task(server.broadcast_sender())
+        await asyncio.sleep(0.01)
+
+        # Stop and unblock
+        server.stop_event.set()
+        server.send_queue.put_nowait(([], b'dummy'))
+
+        await task
+
+        # Should not crash

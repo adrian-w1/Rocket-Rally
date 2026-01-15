@@ -125,7 +125,7 @@ class Server:
 
                 # client_ids is a list (as everyone in same session gets the same message usually)
                 for client_id in client_ids:
-                    writer = self.client_id_to_writer[client_id]
+                    writer = self.client_id_to_writer.get(client_id)
                     if writer is None:
                         continue
                     try:
