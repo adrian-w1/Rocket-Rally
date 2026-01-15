@@ -1,28 +1,38 @@
 # Copyright 2025 Projektpraktikum Python.
 # SPDX-License-Identifier: Apache-2.0
 """Server Executable Tests."""
+# The initial versions of most tests were produced with AI, but
+# they were significantly altered during development.
 
 from __future__ import annotations
 
 import asyncio
 import signal
-from collections.abc import AsyncGenerator, Awaitable
+from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
 import pytest
 import pytest_asyncio
 
-from rocket_rally.server import PORT, SERVER_IP, Server, run
+from rocket_rally.server import Server, run
+
+if TYPE_CHECKING:
+    from collections.abc import AsyncGenerator, Awaitable
 
 
 @pytest_asyncio.fixture
 async def server() -> AsyncGenerator[Server, None]:
-    """Create a Server instance for testing."""
+    """Create a Server instance for testing.
+
+    Sets up a server instance for test use and ensures proper cleanup
+    by cancelling all running tasks and setting the stop event.
+
+    Yields:
+        A Server instance configured for testing.
+    """
     s = Server()
     yield s
-    # Cleanup
     s.stop_event.set()
-    # Cancel any running tasks
     tasks = [t for t in asyncio.all_tasks() if t is not asyncio.current_task()]
     for task in tasks:
         task.cancel()
@@ -31,7 +41,12 @@ async def server() -> AsyncGenerator[Server, None]:
 
 @pytest_asyncio.fixture
 async def mock_streams() -> AsyncGenerator[tuple[AsyncMock, MagicMock], None]:
-    """Create mock reader and writer objects."""
+    """Create mock reader and writer objects for testing client connections.
+
+    Yields:
+        A tuple of (AsyncMock reader, MagicMock writer) configured to simulate
+        network streams.
+    """
     reader = AsyncMock(spec=asyncio.StreamReader)
     writer = MagicMock(spec=asyncio.StreamWriter)
 
@@ -45,7 +60,7 @@ async def mock_streams() -> AsyncGenerator[tuple[AsyncMock, MagicMock], None]:
 
 
 def test_entrypoint() -> None:
-    """Test entrypoint is a callable."""
+    """Verify that the run entrypoint is callable."""
     assert callable(run)
 
 
@@ -53,31 +68,31 @@ class TestServerBasics:
     """Basic server functionality tests."""
 
     def test_server_initialization(self, server: Server) -> None:
-        """Test Server initializes correctly."""
+        """Verify Server initializes with correct data structures and state."""
         assert isinstance(server.clients, dict)
         assert isinstance(server.receive_queue, asyncio.Queue)
         assert isinstance(server.send_queue, asyncio.Queue)
         assert not server.stop_event.is_set()
 
     def test_signal_handler(self, server: Server) -> None:
-        """Test signal handling sets stop event."""
+        """Verify signal handling correctly sets the stop event."""
         server._handle_signal(signal.SIGINT, None)  # noqa: SLF001
         assert server.stop_event.is_set()
 
 
 class TestClientLifecycle:
-    """Test complete client lifecycle."""
+    """Test complete client lifecycle including connection and disconnection."""
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
         ('messages', 'expected_queue_size'),
         [
-            ([], 1),  # Just leave message
-            ([b'{"type": "join"}\n'], 2),  # Join + leave
+            ([], 1),
+            ([b'{"type": "join"}\n'], 2),
             (
                 [b'{"type": "join"}\n', b'{"type": "input", "dx": 1, "dy": 0}\n'],
                 3,
-            ),  # Join + input + leave
+            ),
         ],
     )
     async def test_client_connection_flow(
@@ -87,20 +102,29 @@ class TestClientLifecycle:
         messages: list[bytes],
         expected_queue_size: int,
     ) -> None:
-        """Test client connects, sends messages, and disconnects."""
+        """Test client connection, message sending, and graceful disconnection.
+
+        Verifies that:
+        - Client is properly registered and processed
+        - Messages are correctly queued
+        - Disconnection always results in a leave message
+
+        Args:
+            server: Server instance for testing.
+            mock_streams: Mock reader and writer objects.
+            messages: List of messages the client sends before disconnecting.
+            expected_queue_size: Expected number of messages in the receive queue.
+        """
         reader, writer = mock_streams
-        reader.readline.side_effect = [*list(messages), b'']  # Add disconnect
+        reader.readline.side_effect = [*list(messages), b'']
 
         await server.handle_client(reader, writer)
 
-        # Verify client was processed
         writer.get_extra_info.assert_called_once_with('peername')
         writer.close.assert_called_once()
 
-        # Verify correct number of messages in queue
         assert server.receive_queue.qsize() == expected_queue_size
 
-        # Last message should always be leave
         while not server.receive_queue.empty():
             _client_id, msg = await server.receive_queue.get()
         assert msg['type'] == 'leave'
@@ -118,13 +142,21 @@ class TestClientLifecycle:
     async def test_invalid_messages_handled_gracefully(
         self, server: Server, mock_streams: tuple[AsyncMock, MagicMock], invalid_message: bytes
     ) -> None:
-        """Test server handles invalid messages without crashing."""
+        """Test server robustness when receiving malformed messages.
+
+        Verifies that invalid JSON and empty messages do not crash the server,
+        and only the expected leave message is queued.
+
+        Args:
+            server: Server instance for testing.
+            mock_streams: Mock reader and writer objects.
+            invalid_message: A malformed message to send to the server.
+        """
         reader, writer = mock_streams
         reader.readline.side_effect = [invalid_message, b'']
 
         await server.handle_client(reader, writer)
 
-        # Should not crash, only leave message should be queued
         assert server.receive_queue.qsize() == 1
         _client_id, msg = await server.receive_queue.get()
         assert msg['type'] == 'leave'
@@ -133,10 +165,17 @@ class TestClientLifecycle:
     async def test_client_stops_on_server_shutdown(
         self, server: Server, mock_streams: tuple[AsyncMock, MagicMock]
     ) -> None:
-        """Test client handler respects server stop event."""
+        """Test that client handler properly responds to server shutdown.
+
+        Verifies that when the server's stop event is set during client
+        connection, the client handler gracefully closes the connection.
+
+        Args:
+            server: Server instance for testing.
+            mock_streams: Mock reader and writer objects.
+        """
         reader, writer = mock_streams
 
-        # Simulate server shutdown during client connection
         async def delayed_stop() -> bytes:
             await asyncio.sleep(0.01)
             server.stop_event.set()
@@ -149,11 +188,18 @@ class TestClientLifecycle:
 
 
 class TestMessageBroadcasting:
-    """Test server message broadcasting functionality."""
+    """Test server message broadcasting functionality to clients."""
 
     @pytest.mark.asyncio
     async def test_broadcast_to_single_client(self, server: Server) -> None:
-        """Test sending messages to a single client."""
+        """Test sending a message to a single client.
+
+        Verifies that a message placed in the send queue is correctly
+        written to the client's stream writer.
+
+        Args:
+            server: Server instance for testing.
+        """
         writer = MagicMock()
         writer.write = MagicMock()
         writer.drain = AsyncMock()
@@ -161,25 +207,30 @@ class TestMessageBroadcasting:
         client_id = 'client1'
         server.client_id_to_writer[client_id] = writer
 
-        # Start broadcaster and send message immediately
         message = b'{"type": "test"}'
         server.send_queue.put_nowait(([client_id], message))
 
         task = asyncio.create_task(server.broadcast_sender())
-        await asyncio.sleep(0.01)  # Let it process the message
+        await asyncio.sleep(0.01)
 
-        # Now stop - need to unblock the queue.get() call
         server.stop_event.set()
-        server.send_queue.put_nowait(([], b'dummy'))  # Dummy to unblock
+        server.send_queue.put_nowait(([], b'dummy'))
 
-        await task  # Should exit now
+        await task
 
         writer.write.assert_called_once_with(message)
         writer.drain.assert_called_once()
 
     @pytest.mark.asyncio
     async def test_broadcast_to_multiple_clients(self, server: Server) -> None:
-        """Test sending messages to multiple clients."""
+        """Test sending a message to multiple clients simultaneously.
+
+        Verifies that a broadcast message is correctly delivered to all
+        specified clients.
+
+        Args:
+            server: Server instance for testing.
+        """
         clients = {}
         client_ids = ['client1', 'client2', 'client3']
 
@@ -190,14 +241,12 @@ class TestMessageBroadcasting:
             server.client_id_to_writer[cid] = writer
             clients[cid] = writer
 
-        # Put message in queue before starting broadcaster
         message = b'{"type": "broadcast"}'
         server.send_queue.put_nowait((client_ids, message))
 
         task = asyncio.create_task(server.broadcast_sender())
         await asyncio.sleep(0.01)
 
-        # Stop and unblock
         server.stop_event.set()
         server.send_queue.put_nowait(([], b'dummy'))
 
@@ -209,62 +258,64 @@ class TestMessageBroadcasting:
 
     @pytest.mark.asyncio
     async def test_broadcast_handles_missing_clients(self, server: Server) -> None:
-        """Test broadcast handles missing/non-existent clients gracefully."""
-        # Put message in queue first
+        """Test broadcast gracefully handles non-existent clients.
+
+        Verifies that the broadcast sender does not crash when attempting
+        to send to a client that is no longer connected.
+
+        Args:
+            server: Server instance for testing.
+        """
         server.send_queue.put_nowait((['ghost_client'], b'test'))
 
         task = asyncio.create_task(server.broadcast_sender())
         await asyncio.sleep(0.01)
 
-        # Stop and unblock
         server.stop_event.set()
         server.send_queue.put_nowait(([], b'dummy'))
 
         await task
 
-        # Should not crash
-
 
 class TestServerLifecycle:
-    """Test server startup and shutdown."""
+    """Test server startup and shutdown mechanisms."""
 
     @pytest.mark.asyncio
     async def test_server_stop_event_works(self, server: Server) -> None:
-        """Test that stop_event properly stops the server."""
+        """Test that the stop_event properly halts server operations.
 
-        # This tests the core mechanism without all the mocks
+        Verifies that when the stop_event is set, waiting tasks are
+        unblocked and the server can shut down cleanly.
+
+        Args:
+            server: Server instance for testing.
+        """
+
         async def mock_server_operation() -> str:
-            # Simulate what run() does: wait for stop_event
             await server.stop_event.wait()
             return 'stopped'
 
-        # Start the operation
         task = asyncio.create_task(mock_server_operation())
 
-        # Let it start waiting
         await asyncio.sleep(0.01)
 
-        # Set stop event
         server.stop_event.set()
 
-        # Should complete quickly
         result = await asyncio.wait_for(task, timeout=0.5)
         assert result == 'stopped'
 
 
 class TestCommandLineInterface:
-    """Test command line interface."""
+    """Test command line interface argument parsing."""
 
-    @pytest.mark.filterwarnings(
-        "ignore:coroutine '.*' was never awaited"
-    )  # Warning suppressed: asyncio.run() receives mocked coroutine that's never awaited in test
+    @pytest.mark.filterwarnings("ignore:coroutine '.*' was never awaited")
     @patch('rocket_rally.server.asyncio.run')
     @patch('rocket_rally.server.main')
     @patch('argparse.ArgumentParser.parse_args')
     @pytest.mark.parametrize(
         ('args', 'expected_tick_rate'),
         [
-            ([], 60),  # Default
+            ([], 60),
             (['-t', '30'], 30),
             (['--tick-rate', '20'], 20),
         ],
@@ -277,12 +328,23 @@ class TestCommandLineInterface:
         args: list[str],
         expected_tick_rate: int,
     ) -> None:
-        """Test command line argument parsing."""
+        """Test parsing of command line arguments for tick rate configuration.
+
+        Verifies that both short (-t) and long (--tick-rate) argument forms
+        are correctly parsed and passed to the main function with the expected
+        tick rate value.
+
+        Args:
+            mock_parse_args: Mock argument parser.
+            mock_main: Mock main function.
+            mock_asyncio_run: Mock asyncio.run function.
+            args: Command line arguments to test.
+            expected_tick_rate: Expected tick rate value to be passed.
+        """
         mock_args = MagicMock()
         mock_args.tick_rate = expected_tick_rate
         mock_parse_args.return_value = mock_args
 
-        # Simple mock that does nothing
         def mock_run(coro: Awaitable[object]) -> None:
             pass
 
@@ -296,12 +358,19 @@ class TestCommandLineInterface:
 
 
 class TestIntegrationScenarios:
-    """Integration-style test scenarios."""
+    """Integration-style test scenarios combining multiple components."""
 
     @pytest.mark.asyncio
     async def test_full_message_workflow(self, server: Server) -> None:
-        """Test complete message workflow: client → server → client."""
-        # Setup mock client
+        """Test complete message workflow from client to server to client.
+
+        Simulates the full pipeline of different message types being sent
+        to a client through the broadcast sender, verifying all messages
+        are correctly delivered.
+
+        Args:
+            server: Server instance for testing.
+        """
         writer = MagicMock()
         writer.write = MagicMock()
         writer.drain = AsyncMock()
@@ -309,11 +378,9 @@ class TestIntegrationScenarios:
         client_id = 'test_client'
         server.client_id_to_writer[client_id] = writer
 
-        # Start broadcast sender
         sender_task = asyncio.create_task(server.broadcast_sender())
         await asyncio.sleep(0.01)
 
-        # Simulate different message types from server
         test_messages = [
             (b'{"type": "waiting", "player_count": 2}', 1),
             (b'{"type": "game_start"}', 1),
@@ -324,10 +391,8 @@ class TestIntegrationScenarios:
             server.send_queue.put_nowait(([client_id], message))
             await asyncio.sleep(0.01)
 
-        # After sending all messages, set stop event AND put a dummy message
-        # to unblock the broadcast_sender which is waiting on queue.get()
         server.stop_event.set()
-        server.send_queue.put_nowait(([], b'dummy'))  # Unblock the queue.get()
+        server.send_queue.put_nowait(([], b'dummy'))
 
         await sender_task
 
@@ -336,12 +401,16 @@ class TestIntegrationScenarios:
         assert writer.drain.call_count == len(test_messages)
 
     @pytest.mark.asyncio
-    @pytest.mark.filterwarnings(
-        "ignore:coroutine '.*' was never awaited"
-    )  # Warning suppressed: asyncio.run() receives mocked coroutine that's never awaited in test
+    @pytest.mark.filterwarnings("ignore:coroutine '.*' was never awaited")
     async def test_concurrent_operations(self, server: Server) -> None:
-        """Test server handles concurrent operations."""
-        # Add multiple clients
+        """Test server handles multiple concurrent client operations.
+
+        Verifies that the broadcast sender can simultaneously handle messages
+        destined for multiple clients without loss or corruption.
+
+        Args:
+            server: Server instance for testing.
+        """
         writers = []
         for i in range(3):
             writer = MagicMock()
@@ -351,23 +420,19 @@ class TestIntegrationScenarios:
             server.client_id_to_writer[client_id] = writer
             writers.append(writer)
 
-        # Start broadcast sender
         task = asyncio.create_task(server.broadcast_sender())
         await asyncio.sleep(0.01)
 
-        # Send concurrent messages
         message = b'{"type": "concurrent_test"}'
         for client_id in list(server.client_id_to_writer.keys()):
             server.send_queue.put_nowait(([client_id], message))
 
         await asyncio.sleep(0.01)
 
-        # Stop and unblock
         server.stop_event.set()
-        server.send_queue.put_nowait(([], b'dummy'))  # Unblock the queue.get()
+        server.send_queue.put_nowait(([], b'dummy'))
 
         await task
 
-        # All clients should have received messages
         for writer in writers:
             writer.write.assert_called_once_with(message)
