@@ -9,6 +9,7 @@ and broadcast functionality. Game logic is tested separately.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock, patch
@@ -115,20 +116,13 @@ def test_broadcast_sender_writes_to_client(
 
     # the following lines were written with the help of AI
     async def run_test() -> None:
-        # Set stop event after a short delay to exit the loop
-        async def stop_after_message() -> None:
-            await asyncio.sleep(0.01)
-            server.stop_event.set()
+        task = asyncio.create_task(server.broadcast_sender())
+        await asyncio.sleep(0.01)
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
 
-        # Run broadcast_sender with timeout to prevent hanging
-        await asyncio.gather(
-            asyncio.wait_for(server.broadcast_sender(), timeout=0.1),
-            stop_after_message(),
-        )
-
-    # CancelledError is expected when timeout fires
-    with pytest.raises(asyncio.TimeoutError):
-        asyncio.run(run_test())
+    asyncio.run(run_test())
 
     writer.write.assert_called_with(msg)
     writer.drain.assert_called()
