@@ -8,11 +8,12 @@ signaling, and message serialization. Game logic is tested separately.
 
 from __future__ import annotations
 
+import json
 import queue
 import threading
-
 import pytest
 
+from rocket_rally.message_format import InputMessage, JoinMessage
 from rocket_rally.client import GameClient, run
 
 
@@ -51,3 +52,42 @@ def test_client_init_stop_event_not_set(client: GameClient) -> None:
     assert isinstance(client.stop_event, threading.Event)
 
 
+# --- Message Serialization and Protocol Handling ---
+
+
+def test_put_to_send_queue_serializes_json(client: GameClient) -> None:
+    """Messages are JSON-serialized with newline terminator."""
+    msg = JoinMessage(type='join')
+    client.put_to_send_queue(msg)
+
+    data = client.send_queue.get_nowait()
+    # NOTE: important to check for the \n as well
+    assert data == b'{"type": "join"}\n'
+
+
+def test_put_to_send_queue_handles_input_message(client: GameClient) -> None:
+    """Input messages with dx/dy are properly serialized."""
+    msg = InputMessage(type='input', dx=1, dy=-1)
+    client.put_to_send_queue(msg)
+
+    data = client.send_queue.get_nowait()
+
+    # check that raw data is in bytes and our protocol should append a newline
+    assert isinstance(data, bytes)
+    # https://stackoverflow.com/questions/48114158/check-if-a-byte-string-ends-with-a-special-character-with-python
+    assert data.endswith(b'\n')
+
+    # now we convert bytes to str and remove newlines
+    parsed = json.loads(data.decode().strip())
+    assert parsed == msg
+
+
+def test_put_to_send_queue_multiple_messages(client: GameClient) -> None:
+    """Multiple messages can be queued."""
+    msg1 = JoinMessage(type='join')
+    msg2 = InputMessage(type='input', dx=0, dy=1)
+
+    client.put_to_send_queue(msg1)
+    client.put_to_send_queue(msg2)
+
+    assert client.send_queue.qsize() == 2
