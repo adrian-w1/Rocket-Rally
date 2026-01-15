@@ -132,6 +132,10 @@ def test_broadcast_sender_writes_to_client(
 
 def test_keyboard_interrupt_is_suppressed_in_entrypoint() -> None:
     """Ctrl+C is caught gracefully in run()."""
-    with patch('rocket_rally.server.main', side_effect=KeyboardInterrupt):
-        run()  # Should not raise
+    # added one line here with AI after rebasing and having additional args
+    with (
+        patch('rocket_rally.server.argparse.ArgumentParser.parse_args'),
+        patch('rocket_rally.server.asyncio.run', side_effect=KeyboardInterrupt),
+    ):
+        run() #  should not raise an error
 
