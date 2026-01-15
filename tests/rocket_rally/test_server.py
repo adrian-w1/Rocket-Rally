@@ -34,6 +34,7 @@ def server() -> Generator[Server, None, None]:
     with patch('rocket_rally.server.ServerGameLogic'):
         yield Server()
 
+
 # https://leapcell.io/blog/mock-async-functions-in-python
 @pytest.fixture
 def mock_streams() -> tuple[AsyncMock, AsyncMock]:
@@ -43,10 +44,12 @@ def mock_streams() -> tuple[AsyncMock, AsyncMock]:
     writer.get_extra_info.return_value = ('127.0.0.1', 12345)
     return reader, writer
 
+
 # --- Server Initialization ---
 def test_server_init_stop_event_not_set(server: Server) -> None:
     """Server starts with stop_event cleared."""
     assert not server.stop_event.is_set()
+
 
 # --- Client Connection Handling ---
 def test_handle_client_sends_leave_on_disconnect(
@@ -101,7 +104,9 @@ def test_handle_client_closes_writer_on_disconnect(
 
     writer.close.assert_called_once()
 
+
 # --- Test Broadcast Sender ---
+
 
 def test_broadcast_sender_writes_to_client(
     server: Server, mock_streams: tuple[AsyncMock, AsyncMock]
@@ -130,6 +135,7 @@ def test_broadcast_sender_writes_to_client(
 
 # --- Shutdown Coordination ---
 
+
 def test_keyboard_interrupt_is_suppressed_in_entrypoint() -> None:
     """Ctrl+C is caught gracefully in run()."""
     # added one line here with AI after rebasing and having additional args
@@ -137,5 +143,4 @@ def test_keyboard_interrupt_is_suppressed_in_entrypoint() -> None:
         patch('rocket_rally.server.argparse.ArgumentParser.parse_args'),
         patch('rocket_rally.server.asyncio.run', side_effect=KeyboardInterrupt),
     ):
-        run() #  should not raise an error
-
+        run()  #  should not raise an error

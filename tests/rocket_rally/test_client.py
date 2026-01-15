@@ -29,6 +29,7 @@ def test_entrypoint() -> None:
 
 # --- GameClient Initialization ---
 
+
 @pytest.fixture
 def client() -> GameClient:
     """Create a fresh GameClient instance."""
@@ -54,6 +55,7 @@ def test_client_init_stop_event_not_set(client: GameClient) -> None:
 
 
 # --- Message Serialization and Protocol Handling ---
+
 
 def test_put_to_send_queue_serializes_json(client: GameClient) -> None:
     """Messages are JSON-serialized with newline terminator."""
@@ -95,6 +97,7 @@ def test_put_to_send_queue_multiple_messages(client: GameClient) -> None:
 
 # --- Shutdown Coordination ---
 
+
 def test_stop_event_is_threading_event(client: GameClient) -> None:
     """Stop event is a threading.Event for cross-thread signaling."""
     assert isinstance(client.stop_event, threading.Event)
@@ -103,6 +106,7 @@ def test_stop_event_is_threading_event(client: GameClient) -> None:
 def test_stop_event_starts_unset(client: GameClient) -> None:
     """Stop event is initially unset, allowing loops to run."""
     assert not client.stop_event.is_set()
+
 
 # https://docs.python.org/3/library/unittest.mock.html#where-to-patch
 # using patch to mock whole client class
@@ -116,6 +120,7 @@ def test_run_sets_stop_event_when_game_loop_ends(client: GameClient) -> None:
         client.run()
 
     assert client.stop_event.is_set()
+
 
 # https://www.datacamp.com/de/tutorial/pytest-mock suggested to use side effects
 # then also used the official documentation and help from AI to implement it
@@ -141,4 +146,3 @@ def test_keyboard_interrupt_is_suppressed_in_entrypoint() -> None:
 
         # Should not raise - KeyboardInterrupt is suppressed
         run()
-
