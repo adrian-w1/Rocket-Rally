@@ -91,7 +91,9 @@ def test_session_duplicate_and_unknown_raises(session: GameSession) -> None:
 
 # --- State Machine: Full Flow ---
 
-
+# We got a warning for sync testing async functions
+# But ai said it is not a problem and suggested this fix (ignoring the warning)
+@pytest.mark.filterwarnings('ignore::RuntimeWarning')
 def test_state_machine_full_flow(logic: ServerGameLogic, server: Server) -> None:
     """Test normal flow: WAITING -> TEAM_SELECTION -> PLAYING -> leave ends."""
     q = server.receive_queue
@@ -412,4 +414,29 @@ def test_game_over_state_sends_game_over_message(
 
     # check for game_over message
     assert find_message_of_type(server.send_queue, 'game_over') is not None
+
+
+# --- Test Multiple Sessions ---
+
+
+def test_multiple_sessions_independent(
+    logic: ServerGameLogic, server: Server
+) -> None:
+    """Multiple sessions operate independently."""
+    # fill the first session
+    join_four_players(logic, server)
+
+    # fill the second session
+    q = server.receive_queue
+    q.put_nowait(('s2_c0', {'type': 'join'}))
+    logic.process_updates()
+
+    s1 = logic.client_to_session['c0'] # 'c0' is in first session according to helper function
+    s2 = logic.client_to_session['s2_c0']
+
+    assert s1 is not s2
+    assert s1.state == SessionState.TEAM_SELECTION
+    assert s2.state == SessionState.WAITING_FOR_PLAYERS
+    assert s1.session_id == 1
+    assert s2.session_id == 2
 
