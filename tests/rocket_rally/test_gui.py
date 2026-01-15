@@ -18,21 +18,29 @@ from rocket_rally.gui import PlayingGame
 from rocket_rally.logic import BallSprite
 
 
-@pytest.fixture
-def game_instance() -> Generator[PlayingGame, None, None]:
-    """Provides a headless instance of the PlayingGame for testing.
+@pytest.fixture(scope='session', autouse=True)
+def headless_setup() -> Generator[None, None, None]:
+    """Initializes a headless Pygame environment for the entire test session.
 
-    Initializes Pygame with the 'dummy' SDL video driver to simulate a
-    graphical environment without requiring a physical display or GPU.
+    Sets the SDL video driver to 'dummy' to avoid requiring a physical display
+    and initializes the Pygame modules. This fixture runs once per session.
     """
     os.environ['SDL_VIDEODRIVER'] = 'dummy'
     pygame.init()
 
-    game = PlayingGame()
-
-    yield game
+    yield
 
     pygame.quit()
+
+
+@pytest.fixture
+def game_instance() -> PlayingGame:
+    """Provides a fresh instance of the PlayingGame for each test.
+
+    This fixture relies on the headless_setup to be active. It creates a new
+    game object to ensure test isolation.
+    """
+    return PlayingGame()
 
 
 def test_create_image_scaling(game_instance: PlayingGame) -> None:
