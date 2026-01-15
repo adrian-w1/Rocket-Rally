@@ -11,10 +11,12 @@ from __future__ import annotations
 import json
 import queue
 import threading
+from unittest.mock import patch
+
 import pytest
 
-from rocket_rally.message_format import InputMessage, JoinMessage
 from rocket_rally.client import GameClient, run
+from rocket_rally.message_format import InputMessage, JoinMessage
 
 
 def test_entrypoint() -> None:
@@ -26,7 +28,6 @@ def test_entrypoint() -> None:
 # for fixtures I had a read here: https://realpython.com/pytest-python-testing/
 
 # --- GameClient Initialization ---
-
 
 @pytest.fixture
 def client() -> GameClient:
@@ -53,7 +54,6 @@ def test_client_init_stop_event_not_set(client: GameClient) -> None:
 
 
 # --- Message Serialization and Protocol Handling ---
-
 
 def test_put_to_send_queue_serializes_json(client: GameClient) -> None:
     """Messages are JSON-serialized with newline terminator."""
@@ -91,3 +91,54 @@ def test_put_to_send_queue_multiple_messages(client: GameClient) -> None:
     client.put_to_send_queue(msg2)
 
     assert client.send_queue.qsize() == 2
+
+
+# --- Shutdown Coordination ---
+
+def test_stop_event_is_threading_event(client: GameClient) -> None:
+    """Stop event is a threading.Event for cross-thread signaling."""
+    assert isinstance(client.stop_event, threading.Event)
+
+
+def test_stop_event_starts_unset(client: GameClient) -> None:
+    """Stop event is initially unset, allowing loops to run."""
+    assert not client.stop_event.is_set()
+
+# https://docs.python.org/3/library/unittest.mock.html#where-to-patch
+# using patch to mock whole client class
+def test_run_sets_stop_event_when_game_loop_ends(client: GameClient) -> None:
+    """When game loop exits (e.g. pygame window closed), stop_event is set."""
+    # patch both methods to prevent actual execution
+    with (
+        patch.object(client, '_run_asyncio_thread'),
+        patch.object(client, 'run_game_loop'),
+    ):
+        client.run()
+
+    assert client.stop_event.is_set()
+
+# https://www.datacamp.com/de/tutorial/pytest-mock suggested to use side effects
+# then also used the official documentation and help from AI to implement it
+# https://docs.python.org/3/library/unittest.mock.html#unittest.mock.Mock.side_effect
+def test_run_sets_stop_event_when_game_loop_raises(client: GameClient) -> None:
+    """When game loop crashes, stop_event is still set for clean shutdown."""
+    # AI suggested to wrap within with statement
+    with (
+        patch.object(client, '_run_asyncio_thread'),
+        patch.object(client, 'run_game_loop', side_effect=RuntimeError('crash')),
+        pytest.raises(RuntimeError, match='crash'),
+    ):
+        client.run()
+
+    assert client.stop_event.is_set()
+
+
+def test_keyboard_interrupt_is_suppressed_in_entrypoint() -> None:
+    """Ctrl+Cis caught gracefully in run()."""
+    with patch('rocket_rally.client.GameClient') as mock_client_class:
+        mock_client = mock_client_class.return_value
+        mock_client.run.side_effect = KeyboardInterrupt
+
+        # Should not raise - KeyboardInterrupt is suppressed
+        run()
+
