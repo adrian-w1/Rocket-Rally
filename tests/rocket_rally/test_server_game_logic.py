@@ -46,3 +46,33 @@ def session() -> Generator[GameSession, None, None]:
         yield GameSession(session_id=1)
 
 
+# --- Test GameSession Player Management ---
+
+
+def test_session_add_players_sequential_ids(session: GameSession) -> None:
+    """Players get p1-p4 in order and session tracks fullness correctly."""
+    ids = [session.add_player(f'c{i}') for i in range(4)]
+    assert ids == ['p1', 'p2', 'p3', 'p4']
+    assert session.is_full()
+    assert session.player_count() == 4
+
+    with pytest.raises(ValueError, match='full'):
+        session.add_player('c4')
+
+
+def test_session_remove_frees_slot(session: GameSession) -> None:
+    """Removed player's slot can be reused by new player."""
+    session.add_player('c0')
+    session.add_player('c1')
+    session.remove_player('c0')
+    assert session.add_player('c2') == 'p1'  # freed slot
+
+
+def test_session_duplicate_and_unknown_raises(session: GameSession) -> None:
+    """Adding duplicate or removing unknown client raises."""
+    session.add_player('c0')
+    with pytest.raises(ValueError, match='already'):
+        session.add_player('c0')
+    with pytest.raises(ValueError, match='not in'):
+        session.remove_player('c1')
+
