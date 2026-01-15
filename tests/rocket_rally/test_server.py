@@ -231,6 +231,7 @@ class TestServerLifecycle:
     @pytest.mark.asyncio
     async def test_server_stop_event_works(self, server: Server) -> None:
         """Test that stop_event properly stops the server."""
+
         # This tests the core mechanism without all the mocks
         async def mock_server_operation() -> str:
             # Simulate what run() does: wait for stop_event
@@ -250,21 +251,31 @@ class TestServerLifecycle:
         result = await asyncio.wait_for(task, timeout=0.5)
         assert result == 'stopped'
 
+
 class TestCommandLineInterface:
     """Test command line interface."""
 
-    @pytest.mark.filterwarnings("ignore:coroutine '.*' was never awaited")  # Warning suppressed: asyncio.run() receives mocked coroutine that's never awaited in test
+    @pytest.mark.filterwarnings(
+        "ignore:coroutine '.*' was never awaited"
+    )  # Warning suppressed: asyncio.run() receives mocked coroutine that's never awaited in test
     @patch('rocket_rally.server.asyncio.run')
     @patch('rocket_rally.server.main')
     @patch('argparse.ArgumentParser.parse_args')
     @pytest.mark.parametrize(
-        ('args', 'expected_tick_rate'), [
-        ([], 60),  # Default
-        (['-t', '30'], 30),
-        (['--tick-rate', '20'], 20),
-    ])
+        ('args', 'expected_tick_rate'),
+        [
+            ([], 60),  # Default
+            (['-t', '30'], 30),
+            (['--tick-rate', '20'], 20),
+        ],
+    )
     def test_cli_argument_parsing(
-        self, mock_parse_args: Mock, mock_main: Mock, mock_asyncio_run: Mock, args: list[str], expected_tick_rate: int
+        self,
+        mock_parse_args: Mock,
+        mock_main: Mock,
+        mock_asyncio_run: Mock,
+        args: list[str],
+        expected_tick_rate: int,
     ) -> None:
         """Test command line argument parsing."""
         mock_args = MagicMock()
@@ -282,3 +293,81 @@ class TestCommandLineInterface:
 
         mock_main.assert_called_once_with(expected_tick_rate)
         mock_asyncio_run.assert_called_once()
+
+
+class TestIntegrationScenarios:
+    """Integration-style test scenarios."""
+
+    @pytest.mark.asyncio
+    async def test_full_message_workflow(self, server: Server) -> None:
+        """Test complete message workflow: client → server → client."""
+        # Setup mock client
+        writer = MagicMock()
+        writer.write = MagicMock()
+        writer.drain = AsyncMock()
+
+        client_id = 'test_client'
+        server.client_id_to_writer[client_id] = writer
+
+        # Start broadcast sender
+        sender_task = asyncio.create_task(server.broadcast_sender())
+        await asyncio.sleep(0.01)
+
+        # Simulate different message types from server
+        test_messages = [
+            (b'{"type": "waiting", "player_count": 2}', 1),
+            (b'{"type": "game_start"}', 1),
+            (b'{"type": "state", "players": {}, "ball": {}, "score": {}}', 1),
+        ]
+
+        for message, _ in test_messages:
+            server.send_queue.put_nowait(([client_id], message))
+            await asyncio.sleep(0.01)
+
+        # After sending all messages, set stop event AND put a dummy message
+        # to unblock the broadcast_sender which is waiting on queue.get()
+        server.stop_event.set()
+        server.send_queue.put_nowait(([], b'dummy'))  # Unblock the queue.get()
+
+        await sender_task
+
+        # Verify all messages were sent
+        assert writer.write.call_count == len(test_messages)
+        assert writer.drain.call_count == len(test_messages)
+
+    @pytest.mark.asyncio
+    @pytest.mark.filterwarnings(
+        "ignore:coroutine '.*' was never awaited"
+    )  # Warning suppressed: asyncio.run() receives mocked coroutine that's never awaited in test
+    async def test_concurrent_operations(self, server: Server) -> None:
+        """Test server handles concurrent operations."""
+        # Add multiple clients
+        writers = []
+        for i in range(3):
+            writer = MagicMock()
+            writer.write = MagicMock()
+            writer.drain = AsyncMock()
+            client_id = f'client_{i}'
+            server.client_id_to_writer[client_id] = writer
+            writers.append(writer)
+
+        # Start broadcast sender
+        task = asyncio.create_task(server.broadcast_sender())
+        await asyncio.sleep(0.01)
+
+        # Send concurrent messages
+        message = b'{"type": "concurrent_test"}'
+        for client_id in list(server.client_id_to_writer.keys()):
+            server.send_queue.put_nowait(([client_id], message))
+
+        await asyncio.sleep(0.01)
+
+        # Stop and unblock
+        server.stop_event.set()
+        server.send_queue.put_nowait(([], b'dummy'))  # Unblock the queue.get()
+
+        await task
+
+        # All clients should have received messages
+        for writer in writers:
+            writer.write.assert_called_once_with(message)
