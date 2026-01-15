@@ -158,13 +158,49 @@ def test_invalid_teams_resets_confirmations(
 
 # --- Test Leave Behavior in Different States ---
 
-# helper
+# helpers
 def drain_queue(q: asyncio.Queue[tuple[list[str], bytes]]) -> list[tuple[list[str], bytes]]:
     """Drain all messages from queue."""
     msgs = []
     while not q.empty():
         msgs.append(q.get_nowait())
     return msgs
+
+
+def find_message_of_type(
+    q: asyncio.Queue[tuple[list[str], bytes]], msg_type: str
+) -> dict[str, object] | None:
+    """Find first message of given type in queue, returns None if not found."""
+    for _, msg_bytes in drain_queue(q):
+        msg = json.loads(msg_bytes.decode().strip())
+        if msg.get('type') == msg_type:
+            return dict(msg)
+    return None
+
+
+def find_all_messages_of_type(
+    q: asyncio.Queue[tuple[list[str], bytes]], msg_type: str
+) -> list[dict[str, object]]:
+    """Find all messages of given type in queue."""
+    result = []
+    for _, msg_bytes in drain_queue(q):
+        msg = json.loads(msg_bytes.decode().strip())
+        if msg.get('type') == msg_type:
+            result.append(msg)
+    return result
+
+
+def transition_to_playing(logic: ServerGameLogic, server: Server) -> None:
+    """Transition session to PLAYING state by selecting teams and confirming."""
+    q = server.receive_queue
+    teams: list[Literal['left', 'right']] = ['left', 'left', 'right', 'right']
+    for i, team in enumerate(teams):
+        q.put_nowait((f'c{i}', {'type': 'team_select', 'team': team}))
+    for i in range(4):
+        q.put_nowait((f'c{i}', {'type': 'team_confirm'}))
+    with patch.object(logic, 'update_session'):
+        logic.process_updates()
+
 
 def test_leave_during_waiting_updates_count(
     logic: ServerGameLogic, server: Server
@@ -277,17 +313,9 @@ def test_unexpected_messages_in_playing_state(
 ) -> None:
     """Messages invalid in PLAYING state are silently ignored."""
     session = join_four_players(logic, server)
-    q = server.receive_queue
-
-    # transition to PLAYING, similar to above
-    teams: list[Literal['left', 'right']] = ['left', 'left', 'right', 'right']
-    for i, team in enumerate(teams):
-        q.put_nowait((f'c{i}', {'type': 'team_select', 'team': team}))
-    for i in range(4):
-        q.put_nowait((f'c{i}', {'type': 'team_confirm'}))
-    with patch.object(logic, 'update_session'):
-        logic.process_updates()
+    transition_to_playing(logic, server)
     assert session.state == SessionState.PLAYING
+    q = server.receive_queue
 
     # join ignored in PLAYING
     q.put_nowait(('c5', {'type': 'join'}))
@@ -325,3 +353,63 @@ def test_confirmed_player_cannot_change_team(
 
     session = logic.client_to_session['c0']
     assert session.team_selections['p1']['team'] == 'left'
+
+
+# --- Check that each state sends out correct messages ---
+
+
+def test_waiting_state_sends_player_count(
+    logic: ServerGameLogic, server: Server
+) -> None:
+    """WAITING_FOR_PLAYERS state sends waiting message with player count."""
+    q = server.receive_queue
+    q.put_nowait(('c0', {'type': 'join'}))
+    logic.process_updates()
+
+    msg = find_message_of_type(server.send_queue, 'waiting')
+    assert msg is not None
+    assert msg['player_count'] == 1
+
+
+def test_team_selection_sends_personalized_player_id(
+    logic: ServerGameLogic, server: Server
+) -> None:
+    """TEAM_SELECTION state sends team_selection message with personalized player_id."""
+    join_four_players(logic, server)
+
+    team_msgs = find_all_messages_of_type(server.send_queue, 'team_selection')
+    player_ids = {msg['your_player_id'] for msg in team_msgs}
+    assert player_ids == {'p1', 'p2', 'p3', 'p4'}
+
+
+def test_playing_state_sends_game_start(
+    logic: ServerGameLogic, server: Server
+) -> None:
+    """PLAYING state sends game_start message when game begins."""
+    join_four_players(logic, server)
+    drain_queue(server.send_queue)  # clear team selection messages
+    transition_to_playing(logic, server)
+
+    # check for game_start message
+    assert find_message_of_type(server.send_queue, 'game_start') is not None
+
+
+def test_game_over_state_sends_game_over_message(
+    logic: ServerGameLogic, server: Server
+) -> None:
+    """GAME_OVER state sends game_over message when session ends."""
+    session = join_four_players(logic, server)
+    drain_queue(server.send_queue)
+    transition_to_playing(logic, server)
+    drain_queue(server.send_queue)
+
+    # player leaves -> GAME_OVER
+    q = server.receive_queue
+    q.put_nowait(('c0', {'type': 'leave'}))
+    with patch.object(logic, 'update_session'):
+        logic.process_updates()
+    assert session.state == SessionState.GAME_OVER
+
+    # check for game_over message
+    assert find_message_of_type(server.send_queue, 'game_over') is not None
+
