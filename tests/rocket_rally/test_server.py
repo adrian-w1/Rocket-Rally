@@ -132,3 +132,12 @@ def test_broadcast_sender_writes_to_client(
 
     writer.write.assert_called_with(msg)
     writer.drain.assert_called()
+
+
+# --- Shutdown Coordination ---
+
+def test_keyboard_interrupt_is_suppressed_in_entrypoint() -> None:
+    """Ctrl+C is caught gracefully in run()."""
+    with patch('rocket_rally.server.main', side_effect=KeyboardInterrupt):
+        run()  # Should not raise
+
