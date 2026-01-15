@@ -100,4 +100,35 @@ def test_handle_client_closes_writer_on_disconnect(
 
     writer.close.assert_called_once()
 
+# --- Test Broadcast Sender ---
 
+def test_broadcast_sender_writes_to_client(
+    server: Server, mock_streams: tuple[AsyncMock, AsyncMock]
+) -> None:
+    """Messages from send_queue are written to targeted client."""
+    _, writer = mock_streams
+    client_id = '127.0.0.1:12345'
+    server.client_id_to_writer[client_id] = writer
+
+    msg = b'{"type": "state"}\n'
+    server.send_queue.put_nowait(([client_id], msg))
+
+    # the following lines were written with the help of AI
+    async def run_test() -> None:
+        # Set stop event after a short delay to exit the loop
+        async def stop_after_message() -> None:
+            await asyncio.sleep(0.01)
+            server.stop_event.set()
+
+        # Run broadcast_sender with timeout to prevent hanging
+        await asyncio.gather(
+            asyncio.wait_for(server.broadcast_sender(), timeout=0.1),
+            stop_after_message(),
+        )
+
+    # CancelledError is expected when timeout fires
+    with pytest.raises(asyncio.TimeoutError):
+        asyncio.run(run_test())
+
+    writer.write.assert_called_with(msg)
+    writer.drain.assert_called()
