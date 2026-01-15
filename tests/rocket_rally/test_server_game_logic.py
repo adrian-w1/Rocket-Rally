@@ -9,7 +9,7 @@ broadcast functionality, and edge cases. All networking and pygame are mocked.
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 from unittest.mock import patch
 
 import pytest
@@ -99,18 +99,24 @@ def test_state_machine_full_flow(logic: ServerGameLogic, server: Server) -> None
     assert len(session.team_selections) == 4
 
     # Select teams (2v2) and confirm - last confirm triggers PLAYING
-    teams = ['left', 'left', 'right', 'right']
+    teams: list[Literal['left', 'right']] = ['left', 'left', 'right', 'right']
+    # https://stackoverflow.com/questions/522563/how-can-i-access-the-index-value-in-a-for-loop
     for i, team in enumerate(teams):
         q.put_nowait((f'c{i}', {'type': 'team_select', 'team': team}))
-    for i in range(4):
+    for i in range(3):
         q.put_nowait((f'c{i}', {'type': 'team_confirm'}))
-    # We need to mock update_session to avoid physics errors
+    # check that after only three confirms, we are still in the team selection state
+    assert session.state == SessionState.TEAM_SELECTION
     with patch.object(logic, 'update_session'):
         logic.process_updates()
-
+    # confirm the last player
+    q.put_nowait(('c3', {'type': 'team_confirm'}))
+    with patch.object(logic, 'update_session'):
+        logic.process_updates()
+    # assert we are in playing state now after everyone confirmed teams
     assert session.state == SessionState.PLAYING
 
-    # Leave during PLAYING ends game
+    # If one player leaves, the session should be ended (-> GAME_OVER)
     q.put_nowait(('c0', {'type': 'leave'}))
     with patch.object(logic, 'update_session'):
         logic.process_updates()
@@ -118,5 +124,27 @@ def test_state_machine_full_flow(logic: ServerGameLogic, server: Server) -> None
     assert session not in logic.sessions
 
 
+def test_invalid_teams_resets_confirmations(
+    logic: ServerGameLogic, server: Server
+) -> None:
+    """Invalid team distribution (3v1) resets all confirmations."""
+    # similar setup like above
+    q = server.receive_queue
+    for i in range(4):
+        q.put_nowait((f'c{i}', {'type': 'join'}))
+    logic.process_updates()
+    session = logic.client_to_session['c0']
 
+    # 3v1 setup
+    teams: list[Literal['left', 'right']] = ['left', 'left', 'left', 'right']
+    for i, team in enumerate(teams):
+        q.put_nowait((f'c{i}', {'type': 'team_select', 'team': team}))
+    logic.process_updates()
+    for i in range(4):
+        q.put_nowait((f'c{i}', {'type': 'team_confirm'}))
+    logic.process_updates()
+
+    # Should still be in team selection state with reset confirmations (they should reselect teams)
+    assert session.state == SessionState.TEAM_SELECTION
+    assert all(not s['confirmed'] for s in session.team_selections.values())
 
