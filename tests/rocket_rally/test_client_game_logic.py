@@ -64,3 +64,148 @@ def test_initial_state_is_menu(logic: GameLogic) -> None:
 
 
 
+# --- Test State Machine: Full Flow ---
+
+
+def test_state_machine_menu_to_connecting(logic: GameLogic) -> None:
+    """MENU -> CONNECTING when user presses Enter (via signal_connect)."""
+    assert logic.state == ClientState.MENU
+    # Simulate pressing Enter - this would call signal_connect
+    logic.state = ClientState.CONNECTING
+    logic.client.signal_connect()
+    assert logic.state == ClientState.CONNECTING
+
+
+def test_state_machine_connecting_to_waiting(logic: GameLogic) -> None:
+    """CONNECTING -> WAITING_FOR_PLAYERS on 'waiting' message."""
+    logic.state = ClientState.CONNECTING
+    put_message(logic, {'type': 'waiting', 'player_count': 2})
+    logic.process_messages()
+
+    assert logic.state == ClientState.WAITING_FOR_PLAYERS
+    assert logic.player_count == 2
+
+
+def test_state_machine_connecting_to_team_selection(logic: GameLogic) -> None:
+    """CONNECTING -> TEAM_SELECTION on 'team_selection' message."""
+    logic.state = ClientState.CONNECTING
+    put_message(
+        logic,
+        {
+            'type': 'team_selection',
+            'teams': {'p1': {'team': None, 'confirmed': False}},
+            'your_player_id': 'p1',
+        },
+    )
+    logic.process_messages()
+
+    assert logic.state == ClientState.TEAM_SELECTION
+    assert logic.my_player_id == 'p1'
+
+
+def test_state_machine_connecting_to_playing(logic: GameLogic) -> None:
+    """CONNECTING -> PLAYING on 'game_start' message (4th player joins)."""
+    logic.state = ClientState.CONNECTING
+    put_message(logic, {'type': 'game_start'})
+    logic.process_messages()
+
+    assert logic.state == ClientState.PLAYING
+
+
+def test_state_machine_waiting_updates_player_count(logic: GameLogic) -> None:
+    """WAITING_FOR_PLAYERS updates player count on 'waiting' message."""
+    logic.state = ClientState.WAITING_FOR_PLAYERS
+    logic.player_count = 1
+
+    put_message(logic, {'type': 'waiting', 'player_count': 3})
+    logic.process_messages()
+
+    assert logic.state == ClientState.WAITING_FOR_PLAYERS
+    assert logic.player_count == 3
+
+
+def test_state_machine_waiting_to_team_selection(logic: GameLogic) -> None:
+    """WAITING_FOR_PLAYERS -> TEAM_SELECTION on 'team_selection' message."""
+    logic.state = ClientState.WAITING_FOR_PLAYERS
+    put_message(
+        logic,
+        {
+            'type': 'team_selection',
+            'teams': {
+                'p1': {'team': None, 'confirmed': False},
+                'p2': {'team': None, 'confirmed': False},
+                'p3': {'team': None, 'confirmed': False},
+                'p4': {'team': None, 'confirmed': False},
+            },
+            'your_player_id': 'p2',
+        },
+    )
+    logic.process_messages()
+
+    assert logic.state == ClientState.TEAM_SELECTION
+    assert logic.my_player_id == 'p2'
+    assert len(logic.team_selections) == 4
+
+
+def test_state_machine_team_selection_to_playing(logic: GameLogic) -> None:
+    """TEAM_SELECTION -> PLAYING on 'game_start' message."""
+    logic.state = ClientState.TEAM_SELECTION
+    put_message(logic, {'type': 'game_start'})
+    logic.process_messages()
+
+    assert logic.state == ClientState.PLAYING
+
+
+def test_state_machine_team_selection_updates(logic: GameLogic) -> None:
+    """TEAM_SELECTION updates team selections on 'team_selection' message."""
+    logic.state = ClientState.TEAM_SELECTION
+    logic.my_player_id = 'p1'
+
+    put_message(
+        logic,
+        {
+            'type': 'team_selection',
+            'teams': {
+                'p1': {'team': 'left', 'confirmed': False},
+                'p2': {'team': 'right', 'confirmed': True},
+            },
+            'your_player_id': 'p1',
+        },
+    )
+    logic.process_messages()
+
+    assert logic.my_team == 'left'
+    assert logic.my_confirmed is False
+    assert logic.team_selections['p2']['confirmed'] is True
+
+
+def test_state_machine_playing_updates_gamestate(logic: GameLogic) -> None:
+    """PLAYING updates gamestate on 'state' message."""
+    logic.state = ClientState.PLAYING
+
+    put_message(
+        logic,
+        {
+            'type': 'state',
+            'players': {
+                'p1': {
+                    'id': 'p1',
+                    'fri': 0,
+                    'hea': 0,
+                    'spe': 0,
+                    'pos': {'x': 100, 'y': 100},
+                    'vel': {'x': 0, 'y': 0},
+                },
+            },
+            'ball': {'fri': 0, 'pos': {'x': 400, 'y': 300}, 'vel': {'x': 0, 'y': 0}},
+            'score': {'left': 1, 'right': 0},
+            'tick': 120,
+            'tick_rate': 60,
+        },
+    )
+    logic.process_messages()
+
+    assert logic.gamestate.tick == 120
+    assert logic.gamestate.score.left == 1
+    assert logic.timer == (0, 2)  # 120 ticks / 60 fps = 2 seconds
+
