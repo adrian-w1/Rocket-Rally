@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 import pygame
 
@@ -14,6 +14,23 @@ from .base_screen import BaseScreen
 
 if TYPE_CHECKING:
     from rocket_rally.client_game_logic import GameLogic
+
+
+class PlayerBoxConfig(NamedTuple):
+    """Configuration for drawing a player box."""
+
+    x: int
+    y: int
+    width: int
+    height: int
+
+
+class PlayerCounts(NamedTuple):
+    """Counts of players in each team category."""
+
+    left: int
+    right: int
+    unassigned: int
 
 
 class LobbyScreen(BaseScreen):
@@ -147,66 +164,55 @@ class LobbyScreen(BaseScreen):
             confirmed = selection['confirmed']
             is_me = player_id == self.game_logic.my_player_id
 
-            x, y, left_count, right_count, unassigned_count = self._calculate_player_position(
+            counts = PlayerCounts(left_count, right_count, unassigned_count)
+            x, y, updated_counts = self._calculate_player_position(
                 team,
-                left_count,
-                right_count,
-                unassigned_count,
+                counts,
                 start_y,
                 player_box_height,
                 player_spacing,
             )
+            left_count, right_count, unassigned_count = updated_counts
 
-            self._draw_player_box(
-                screen, player_id, is_me, confirmed, x, y, player_box_width, player_box_height
-            )
+            box_config = PlayerBoxConfig(x, y, player_box_width, player_box_height)
+            self._draw_player_box(screen, player_id, is_me, confirmed, box_config)
 
     def _calculate_player_position(
         self,
         team: str,
-        left_count: int,
-        right_count: int,
-        unassigned_count: int,
+        counts: PlayerCounts,
         start_y: int,
         box_height: int,
         spacing: int,
-    ) -> tuple[int, int, int, int, int]:
+    ) -> tuple[int, int, PlayerCounts]:
         """Calculate player box position based on team.
 
         Args:
             team: Team assignment ('left', 'right', or None).
-            left_count: Current count of left team players.
-            right_count: Current count of right team players.
-            unassigned_count: Current count of unassigned players.
+            counts: Current player counts for each team.
             start_y: Starting Y position.
             box_height: Height of player box.
             spacing: Spacing between boxes.
 
         Returns:
-            Tuple of (x, y, updated_left_count, updated_right_count, updated_unassigned_count).
+            Tuple of (x, y, updated_counts).
         """
         if team == 'left':
             return (
                 100,
-                start_y + left_count * (box_height + spacing),
-                left_count + 1,
-                right_count,
-                unassigned_count,
+                start_y + counts.left * (box_height + spacing),
+                PlayerCounts(counts.left + 1, counts.right, counts.unassigned),
             )
         if team == 'right':
             return (
                 500,
-                start_y + right_count * (box_height + spacing),
-                left_count,
-                right_count + 1,
-                unassigned_count,
+                start_y + counts.right * (box_height + spacing),
+                PlayerCounts(counts.left, counts.right + 1, counts.unassigned),
             )
         return (
             300,
-            start_y + unassigned_count * (box_height + spacing),
-            left_count,
-            right_count,
-            unassigned_count + 1,
+            start_y + counts.unassigned * (box_height + spacing),
+            PlayerCounts(counts.left, counts.right, counts.unassigned + 1),
         )
 
     def _draw_player_box(
@@ -215,10 +221,7 @@ class LobbyScreen(BaseScreen):
         player_id: str,
         is_me: bool,  # noqa: FBT001
         confirmed: bool,  # noqa: FBT001
-        x: int,
-        y: int,
-        width: int,
-        height: int,
+        config: PlayerBoxConfig,
     ) -> None:
         """Draw a single player box.
 
@@ -227,13 +230,10 @@ class LobbyScreen(BaseScreen):
             player_id: Player identifier.
             is_me: Whether this is the current player.
             confirmed: Whether player is ready.
-            x: X position.
-            y: Y position.
-            width: Box width.
-            height: Box height.
+            config: Box position and dimensions.
         """
         player_name = f'{player_id} (YOU)' if is_me else player_id
-        box_rect = pygame.Rect(x, y, width, height)
+        box_rect = pygame.Rect(config.x, config.y, config.width, config.height)
         box_color = (100, 200, 100) if confirmed else self.player_box_color
 
         pygame.draw.rect(screen, box_color, box_rect)
