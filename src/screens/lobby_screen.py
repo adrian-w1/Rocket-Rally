@@ -8,6 +8,8 @@ from typing import TYPE_CHECKING
 
 import pygame
 
+from rocket_rally.client_state import ClientState
+
 from .base_screen import BaseScreen
 
 if TYPE_CHECKING:
@@ -27,7 +29,7 @@ class LobbyScreen(BaseScreen):
         self.font_title = pygame.font.Font(None, 100)
         self.font_label = pygame.font.Font(None, 48)
         self.font_player = pygame.font.Font(None, 36)
-        
+
         # Dark color scheme
         self.bg_color = (20, 20, 30)
         self.text_color = (240, 240, 250)
@@ -36,15 +38,15 @@ class LobbyScreen(BaseScreen):
         self.button_color = (80, 80, 90)
         self.button_hover_color = (100, 100, 110)
         self.button_text_color = (240, 240, 250)
-        
+
         # Button dimensions
         self.button_width = 200
         self.button_height = 60
-        
+
         # Create button rectangles
         self.ready_button = pygame.Rect(150, 530, self.button_width, self.button_height)
         self.exit_button = pygame.Rect(450, 530, self.button_width, self.button_height)
-        
+
         # Player ready states (track which players are ready)
         self.ready_states: dict[str, bool] = {}
 
@@ -57,10 +59,9 @@ class LobbyScreen(BaseScreen):
         if self.ready_button.collidepoint(pos):
             # Confirm team selection (ready)
             if self.game_logic.my_team is not None:
-                self.game_logic.client.put_to_send_queue({"type": "team_confirm"})
+                self.game_logic.client.put_to_send_queue({'type': 'team_confirm'})
         elif self.exit_button.collidepoint(pos):
-            from rocket_rally.client_game_logic import ClientState
-            self.game_logic._reset_to_menu()
+            self.game_logic.reset_to_menu()
             self.game_logic.client.signal_disconnect()
 
     def draw(self, screen: pygame.Surface) -> None:
@@ -71,15 +72,13 @@ class LobbyScreen(BaseScreen):
         """
         screen.fill(self.bg_color)
 
-        from rocket_rally.client_game_logic import ClientState
-
         if self.game_logic.state == ClientState.CONNECTING:
             self._draw_connecting(screen)
         elif self.game_logic.state == ClientState.WAITING_FOR_PLAYERS:
             self._draw_waiting(screen)
         elif self.game_logic.state == ClientState.TEAM_SELECTION:
             # Draw title for lobby
-            title = self.font_title.render("LOBBY", True, self.text_color)
+            title = self.font_title.render('LOBBY', True, self.text_color)  # noqa: FBT003 TODO
             screen.blit(title, (400 - title.get_width() // 2, 50))
             self._draw_lobby_content(screen)
 
@@ -89,7 +88,7 @@ class LobbyScreen(BaseScreen):
         Args:
             screen: The pygame surface to draw on.
         """
-        text = self.font_label.render("Connecting...", True, self.text_color)
+        text = self.font_label.render('Connecting...', True, self.text_color)  # noqa: FBT003 TODO
         screen.blit(text, (400 - text.get_width() // 2, 280))
 
     def _draw_waiting(self, screen: pygame.Surface) -> None:
@@ -100,8 +99,8 @@ class LobbyScreen(BaseScreen):
         """
         player_count = self.game_logic.player_count
         text = self.font_label.render(
-            f"Waiting for players... ({player_count}/4)",
-            True,
+            f'Waiting for players... ({player_count}/4)',
+            True,  # noqa: FBT003 TODO
             self.text_color,
         )
         screen.blit(text, (400 - text.get_width() // 2, 280))
@@ -112,94 +111,183 @@ class LobbyScreen(BaseScreen):
         Args:
             screen: The pygame surface to draw on.
         """
-        # Draw Team A label
-        team_a_label = self.font_label.render("Team A", True, self.text_color)
+        self._draw_team_labels(screen)
+        self._draw_players(screen)
+        self._draw_buttons(screen)
+
+    def _draw_team_labels(self, screen: pygame.Surface) -> None:
+        """Draw team labels.
+
+        Args:
+            screen: The pygame surface to draw on.
+        """
+        team_a_label = self.font_label.render('Team A', True, self.text_color)  # noqa: FBT003 TODO
         screen.blit(team_a_label, (120, 120))
 
-        # Draw Team B label
-        team_b_label = self.font_label.render("Team B", True, self.text_color)
+        team_b_label = self.font_label.render('Team B', True, self.text_color)  # noqa: FBT003 TODO
         screen.blit(team_b_label, (600, 120))
 
-        # Draw players based on their team selection
+    def _draw_players(self, screen: pygame.Surface) -> None:
+        """Draw all players in their respective teams.
+
+        Args:
+            screen: The pygame surface to draw on.
+        """
         player_box_width = 200
         player_box_height = 50
         player_spacing = 10
         start_y = 180
-        
-        # Track how many players in each team for positioning
+
         left_count = 0
         right_count = 0
         unassigned_count = 0
 
         for player_id, selection in self.game_logic.team_selections.items():
-            team = selection["team"]
-            confirmed = selection["confirmed"]
+            team = selection['team']
+            confirmed = selection['confirmed']
             is_me = player_id == self.game_logic.my_player_id
-            
-            # Determine position based on team
-            if team == "left":
-                x = 100
-                y = start_y + left_count * (player_box_height + player_spacing)
-                left_count += 1
-            elif team == "right":
-                x = 500
-                y = start_y + right_count * (player_box_height + player_spacing)
-                right_count += 1
-            else:
-                # Unassigned - show in center
-                x = 300
-                y = start_y + unassigned_count * (player_box_height + player_spacing)
-                unassigned_count += 1
-            
-            # Determine player display name
-            player_name = player_id
-            if is_me:
-                player_name = f"{player_name} (YOU)"
-            
-            # Create player box
-            box_rect = pygame.Rect(x, y, player_box_width, player_box_height)
-            
-            # Choose color based on ready state
-            if confirmed:
-                box_color = (100, 200, 100)  # Green when ready
-            else:
-                box_color = self.player_box_color  # White when not ready
-            
-            # Draw player box
-            pygame.draw.rect(screen, box_color, box_rect)
-            pygame.draw.rect(screen, self.player_box_border, box_rect, 2)
-            
-            # Draw player name
-            text_color = (10, 10, 20)
-            player_text = self.font_player.render(player_name, True, text_color)
-            text_rect = player_text.get_rect(center=box_rect.center)
-            screen.blit(player_text, text_rect)
 
-        # Draw buttons
+            x, y, left_count, right_count, unassigned_count = self._calculate_player_position(
+                team,
+                left_count,
+                right_count,
+                unassigned_count,
+                start_y,
+                player_box_height,
+                player_spacing,
+            )
+
+            self._draw_player_box(
+                screen, player_id, is_me, confirmed, x, y, player_box_width, player_box_height
+            )
+
+    def _calculate_player_position(
+        self,
+        team: str,
+        left_count: int,
+        right_count: int,
+        unassigned_count: int,
+        start_y: int,
+        box_height: int,
+        spacing: int,
+    ) -> tuple[int, int, int, int, int]:
+        """Calculate player box position based on team.
+
+        Args:
+            team: Team assignment ('left', 'right', or None).
+            left_count: Current count of left team players.
+            right_count: Current count of right team players.
+            unassigned_count: Current count of unassigned players.
+            start_y: Starting Y position.
+            box_height: Height of player box.
+            spacing: Spacing between boxes.
+
+        Returns:
+            Tuple of (x, y, updated_left_count, updated_right_count, updated_unassigned_count).
+        """
+        if team == 'left':
+            return (
+                100,
+                start_y + left_count * (box_height + spacing),
+                left_count + 1,
+                right_count,
+                unassigned_count,
+            )
+        if team == 'right':
+            return (
+                500,
+                start_y + right_count * (box_height + spacing),
+                left_count,
+                right_count + 1,
+                unassigned_count,
+            )
+        return (
+            300,
+            start_y + unassigned_count * (box_height + spacing),
+            left_count,
+            right_count,
+            unassigned_count + 1,
+        )
+
+    def _draw_player_box(
+        self,
+        screen: pygame.Surface,
+        player_id: str,
+        is_me: bool,  # noqa: FBT001
+        confirmed: bool,  # noqa: FBT001
+        x: int,
+        y: int,
+        width: int,
+        height: int,
+    ) -> None:
+        """Draw a single player box.
+
+        Args:
+            screen: The pygame surface to draw on.
+            player_id: Player identifier.
+            is_me: Whether this is the current player.
+            confirmed: Whether player is ready.
+            x: X position.
+            y: Y position.
+            width: Box width.
+            height: Box height.
+        """
+        player_name = f'{player_id} (YOU)' if is_me else player_id
+        box_rect = pygame.Rect(x, y, width, height)
+        box_color = (100, 200, 100) if confirmed else self.player_box_color
+
+        pygame.draw.rect(screen, box_color, box_rect)
+        pygame.draw.rect(screen, self.player_box_border, box_rect, 2)
+
+        player_text = self.font_player.render(player_name, True, (10, 10, 20))  # noqa: FBT003 TODO
+        text_rect = player_text.get_rect(center=box_rect.center)
+        screen.blit(player_text, text_rect)
+
+    def _draw_buttons(self, screen: pygame.Surface) -> None:
+        """Draw ready and exit buttons.
+
+        Args:
+            screen: The pygame surface to draw on.
+        """
         mouse_pos = pygame.mouse.get_pos()
-        
-        # Ready button - only enabled if user has selected a team
+        self._draw_ready_button(screen, mouse_pos)
+        self._draw_exit_button(screen, mouse_pos)
+
+    def _draw_ready_button(self, screen: pygame.Surface, mouse_pos: tuple[int, int]) -> None:
+        """Draw the ready button.
+
+        Args:
+            screen: The pygame surface to draw on.
+            mouse_pos: Current mouse position.
+        """
         can_ready = self.game_logic.my_team is not None and not self.game_logic.my_confirmed
         if can_ready:
-            ready_color = self.button_hover_color if self.ready_button.collidepoint(mouse_pos) else self.button_color
+            ready_hover = self.ready_button.collidepoint(mouse_pos)
+            ready_color = self.button_hover_color if ready_hover else self.button_color
         else:
-            ready_color = (60, 60, 70)  # Disabled color
-        
+            ready_color = (60, 60, 70)
+
         pygame.draw.rect(screen, ready_color, self.ready_button)
         pygame.draw.rect(screen, (50, 50, 60), self.ready_button, 3)
-        
-        # Change button text based on ready state
+
         if self.game_logic.my_confirmed:
-            ready_text = self.font_label.render("Ready!", True, (100, 200, 100))
+            ready_text = self.font_label.render('Ready!', True, (100, 200, 100))  # noqa: FBT003
         else:
-            ready_text = self.font_label.render("Ready", True, self.button_text_color)
+            ready_text = self.font_label.render('Ready', True, self.button_text_color)  # noqa: FBT003
         ready_text_rect = ready_text.get_rect(center=self.ready_button.center)
         screen.blit(ready_text, ready_text_rect)
-        
-        # Exit button
-        exit_color = self.button_hover_color if self.exit_button.collidepoint(mouse_pos) else self.button_color
+
+    def _draw_exit_button(self, screen: pygame.Surface, mouse_pos: tuple[int, int]) -> None:
+        """Draw the exit button.
+
+        Args:
+            screen: The pygame surface to draw on.
+            mouse_pos: Current mouse position.
+        """
+        exit_hover = self.exit_button.collidepoint(mouse_pos)
+        exit_color = self.button_hover_color if exit_hover else self.button_color
         pygame.draw.rect(screen, exit_color, self.exit_button)
         pygame.draw.rect(screen, (50, 50, 60), self.exit_button, 3)
-        exit_text = self.font_label.render("Exit", True, self.button_text_color)
+        exit_text = self.font_label.render('Exit', True, self.button_text_color)  # noqa: FBT003
         exit_text_rect = exit_text.get_rect(center=self.exit_button.center)
         screen.blit(exit_text, exit_text_rect)

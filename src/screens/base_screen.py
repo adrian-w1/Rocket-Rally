@@ -6,9 +6,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-import pygame
-
 if TYPE_CHECKING:
+    import pygame
+
     from rocket_rally.client_game_logic import GameLogic
 
 

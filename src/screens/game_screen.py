@@ -8,6 +8,8 @@ from typing import TYPE_CHECKING, cast
 
 import pygame
 
+from rocket_rally.gamestate import gamestate_to_lg
+
 from .base_screen import BaseScreen
 
 if TYPE_CHECKING:
@@ -25,43 +27,40 @@ class GameScreen(BaseScreen):
             game_logic: Reference to the GameLogic instance.
         """
         super().__init__(game_logic)
-        
+
         # Pause state
         self.paused = False
-        
+
         # Fonts
         self.font_button = pygame.font.Font(None, 48)
-        
+
         # Dark color scheme
         self.button_color = (80, 80, 90)
         self.button_hover_color = (100, 100, 110)
         self.button_text_color = (240, 240, 250)
         self.text_color = (240, 240, 250)
-        
+
         # Pause button (top-right, next to timer)
         self.pause_button = pygame.Rect(1110, 10, 80, 40)
-        
+
         # Pause menu buttons (center of screen)
         button_width = 200
         button_height = 60
         button_spacing = 20
         center_x = 600  # 1200 / 2
         center_y = 350  # Adjusted for 800 height
-        
+
         self.resume_button = pygame.Rect(
-            center_x - button_width // 2,
-            center_y,
-            button_width,
-            button_height
+            center_x - button_width // 2, center_y, button_width, button_height
         )
-        
+
         self.quit_button = pygame.Rect(
             center_x - button_width // 2,
             center_y + button_height + button_spacing,
             button_width,
-            button_height
+            button_height,
         )
-    
+
     def handle_click(self, pos: tuple[int, int]) -> None:
         """Handle mouse click on game screen buttons.
 
@@ -72,15 +71,13 @@ class GameScreen(BaseScreen):
             # Check pause button
             if self.pause_button.collidepoint(pos):
                 self.paused = True
-        else:
-            # Check pause menu buttons
-            if self.resume_button.collidepoint(pos):
-                self.paused = False
-            elif self.quit_button.collidepoint(pos):
-                # Quit to menu
-                from rocket_rally.client_game_logic import ClientState
-                self.game_logic._reset_to_menu()
-                self.game_logic.client.signal_disconnect()
+        elif self.resume_button.collidepoint(pos):
+            # Resume game
+            self.paused = False
+        elif self.quit_button.collidepoint(pos):
+            # Quit to menu
+            self.game_logic.reset_to_menu()
+            self.game_logic.client.signal_disconnect()
 
     def draw(self, screen: pygame.Surface) -> None:
         """Draw the game screen.
@@ -88,15 +85,13 @@ class GameScreen(BaseScreen):
         Args:
             screen: The pygame surface to draw on.
         """
-        from rocket_rally.gamestate import gamestate_to_lg
-
         game_playing = self.game_logic.game_playing
         gamestate = self.game_logic.gamestate
 
         new_state = gamestate_to_lg(gamestate, game_playing.cars, game_playing.ball)
 
         for i, sprite in enumerate(game_playing.cars):
-            server_car = cast("CarSprite", new_state[i])
+            server_car = cast('CarSprite', new_state[i])
 
             sprite.position.x = server_car.position.x
             sprite.position.y = server_car.position.y
@@ -112,19 +107,19 @@ class GameScreen(BaseScreen):
 
         game_playing.timer = self.game_logic.timer
         # Update score
-        game_playing.score["left"] = gamestate.score.left
-        game_playing.score["right"] = gamestate.score.right
+        game_playing.score['left'] = gamestate.score.left
+        game_playing.score['right'] = gamestate.score.right
 
         # Draw
         game_playing.draw_game()
-        
+
         # Draw pause button
         self._draw_pause_button(screen)
-        
+
         # Draw pause menu if paused
         if self.paused:
             self._draw_pause_menu(screen)
-    
+
     def _draw_pause_button(self, screen: pygame.Surface) -> None:
         """Draw pause button in top-right corner.
 
@@ -132,15 +127,16 @@ class GameScreen(BaseScreen):
             screen: The pygame surface to draw on.
         """
         mouse_pos = pygame.mouse.get_pos()
-        
+
         # Draw pause button
-        pause_color = self.button_hover_color if self.pause_button.collidepoint(mouse_pos) and not self.paused else self.button_color
+        is_hover = self.pause_button.collidepoint(mouse_pos) and not self.paused
+        pause_color = self.button_hover_color if is_hover else self.button_color
         pygame.draw.rect(screen, pause_color, self.pause_button)
         pygame.draw.rect(screen, (50, 50, 60), self.pause_button, 2)
-        pause_text = pygame.font.Font(None, 36).render("II", True, self.button_text_color)
+        pause_text = pygame.font.Font(None, 36).render('II', True, self.button_text_color)  # noqa: FBT003
         pause_text_rect = pause_text.get_rect(center=self.pause_button.center)
         screen.blit(pause_text, pause_text_rect)
-    
+
     def _draw_pause_menu(self, screen: pygame.Surface) -> None:
         """Draw pause menu overlay.
 
@@ -152,26 +148,28 @@ class GameScreen(BaseScreen):
         overlay.set_alpha(200)
         overlay.fill((20, 20, 30))
         screen.blit(overlay, (0, 0))
-        
+
         # Draw PAUSED title
         title_font = pygame.font.Font(None, 80)
-        title = title_font.render("PAUSED", True, self.text_color)
+        title = title_font.render('PAUSED', True, self.text_color)  # noqa: FBT003
         screen.blit(title, (600 - title.get_width() // 2, 200))
-        
+
         mouse_pos = pygame.mouse.get_pos()
-        
+
         # Draw Resume button
-        resume_color = self.button_hover_color if self.resume_button.collidepoint(mouse_pos) else self.button_color
+        resume_hover = self.resume_button.collidepoint(mouse_pos)
+        resume_color = self.button_hover_color if resume_hover else self.button_color
         pygame.draw.rect(screen, resume_color, self.resume_button)
         pygame.draw.rect(screen, (50, 50, 60), self.resume_button, 3)
-        resume_text = self.font_button.render("RESUME", True, self.button_text_color)
+        resume_text = self.font_button.render('RESUME', True, self.button_text_color)  # noqa: FBT003
         resume_text_rect = resume_text.get_rect(center=self.resume_button.center)
         screen.blit(resume_text, resume_text_rect)
-        
+
         # Draw Quit button
-        quit_color = self.button_hover_color if self.quit_button.collidepoint(mouse_pos) else self.button_color
+        quit_hover = self.quit_button.collidepoint(mouse_pos)
+        quit_color = self.button_hover_color if quit_hover else self.button_color
         pygame.draw.rect(screen, quit_color, self.quit_button)
         pygame.draw.rect(screen, (50, 50, 60), self.quit_button, 3)
-        quit_text = self.font_button.render("QUIT", True, self.button_text_color)
+        quit_text = self.font_button.render('QUIT', True, self.button_text_color)  # noqa: FBT003
         quit_text_rect = quit_text.get_rect(center=self.quit_button.center)
         screen.blit(quit_text, quit_text_rect)

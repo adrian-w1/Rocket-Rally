@@ -9,22 +9,23 @@ input processing, and rendering based on the current client state.
 from __future__ import annotations
 
 import queue
-from enum import Enum, auto
 from typing import TYPE_CHECKING, cast
 
 import pygame
 
+from rocket_rally.client_state import ClientState
 from rocket_rally.gamestate import (
     Gamestate,
     Score,
     SimpleBall,
     gamestate_from_dict,
-    gamestate_to_lg,
 )
 from rocket_rally.gui import PlayingGame
+from screens.game_screen import GameScreen
+from screens.lobby_screen import LobbyScreen
+from screens.menu_screen import MenuScreen
 
 if TYPE_CHECKING:
-    from rocket_rally.logic import CarSprite
     from rocket_rally.message_format import (
         PlayerTeamSelection,
         ServerToClientMessage,
@@ -34,28 +35,6 @@ if TYPE_CHECKING:
     )
 
     from .client import GameClient
-
-
-class ClientState(Enum):
-    """Client state machine states.
-
-    Defines the possible states for the client FSM according to Issue #22.
-
-    Attributes:
-        MENU: Initial state, waiting for user to press Enter.
-        CONNECTING: Attempting to connect to the server.
-        WAITING_FOR_PLAYERS: Connected, waiting for enough players to start.
-        TEAM_SELECTION: Selecting teams before game starts.
-        PLAYING: Game is in progress.
-    """
-
-    # Using auto as the value does not matter for us
-    # See https://docs.python.org/3/howto/enum.html
-    MENU = auto()
-    CONNECTING = auto()
-    WAITING_FOR_PLAYERS = auto()
-    TEAM_SELECTION = auto()
-    PLAYING = auto()
 
 
 class GameLogic:
@@ -90,12 +69,8 @@ class GameLogic:
         self.team_selections: dict[str, PlayerTeamSelection] = {}
         self.my_team: str | None = None
         self.my_confirmed = False
-        
+
         # Screen instances
-        from screens.menu_screen import MenuScreen
-        from screens.lobby_screen import LobbyScreen
-        from screens.game_screen import GameScreen
-        
         self.menu_screen = MenuScreen(self)
         self.lobby_screen = LobbyScreen(self)
         self.game_screen = GameScreen(self)
@@ -124,11 +99,12 @@ class GameLogic:
             msg: The server message to handle.
         """
         msg_type = msg.get('type')
+        print(f'[DEBUG] Received message: {msg_type}, Current state: {self.state}')
         # if one player disconnects, we will reset EVERYONE to the menu
         # NOTE: we can change this later to only reset the disconnected player
         # NOTE: this is only for the MVP
         if msg_type == 'disconnected':
-            self._reset_to_menu()
+            self.reset_to_menu()
             return
         # Otherwise do different things depending on state
         match self.state:
@@ -144,7 +120,7 @@ class GameLogic:
             case ClientState.PLAYING:
                 self._handle_playing_state(msg_type, msg)
 
-    def _reset_to_menu(self) -> None:
+    def reset_to_menu(self) -> None:
         """Reset client state to menu.
 
         Clears the player count and game state, returning the client to the
@@ -203,7 +179,7 @@ class GameLogic:
             case 'game_start':
                 self.state = ClientState.PLAYING
             case 'game_over':
-                self._reset_to_menu()
+                self.reset_to_menu()
                 self.client.signal_disconnect()
             case _:
                 # Fail-safe: ignore unexpected messages
@@ -227,7 +203,7 @@ class GameLogic:
             case 'game_start':
                 self.state = ClientState.PLAYING
             case 'game_over':
-                self._reset_to_menu()
+                self.reset_to_menu()
                 self.client.signal_disconnect()
             case _:
                 print(f'Ignoring unexpected message in TEAM_SELECTION state: {msg_type}')
@@ -250,7 +226,7 @@ class GameLogic:
                     (self.gamestate.tick // self.gamestate.tick_rate) % 60,
                 )
             case 'game_over':
-                self._reset_to_menu()
+                self.reset_to_menu()
                 self.client.signal_disconnect()
             case _:
                 # Fail-safe: ignore unexpected messages
@@ -274,7 +250,11 @@ class GameLogic:
                 self._process_game_input(events)
             case ClientState.MENU:
                 self._process_menu_input(events)
-            case ClientState.WAITING_FOR_PLAYERS | ClientState.CONNECTING | ClientState.TEAM_SELECTION:
+            case (
+                ClientState.WAITING_FOR_PLAYERS
+                | ClientState.CONNECTING
+                | ClientState.TEAM_SELECTION
+            ):
                 self._process_lobby_input(events)
             case _:
                 pass
@@ -303,15 +283,15 @@ class GameLogic:
         for event in events:
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 self.lobby_screen.handle_click(event.pos)
-            elif event.type == pygame.KEYDOWN:
+            elif event.type == pygame.KEYDOWN and self.state == ClientState.TEAM_SELECTION \
+                and not self.my_confirmed:
                 # Allow team selection in TEAM_SELECTION state
-                if self.state == ClientState.TEAM_SELECTION and not self.my_confirmed:
-                    if event.key == pygame.K_LEFT:
-                        self.client.put_to_send_queue({"type": "team_select", "team": "left"})
-                    elif event.key == pygame.K_RIGHT:
-                        self.client.put_to_send_queue({"type": "team_select", "team": "right"})
-                    elif event.key == pygame.K_RETURN and self.my_team is not None:
-                        self.client.put_to_send_queue({"type": "team_confirm"})
+                if event.key == pygame.K_LEFT:
+                    self.client.put_to_send_queue({'type': 'team_select', 'team': 'left'})
+                elif event.key == pygame.K_RIGHT:
+                    self.client.put_to_send_queue({'type': 'team_select', 'team': 'right'})
+                elif event.key == pygame.K_RETURN and self.my_team is not None:
+                    self.client.put_to_send_queue({'type': 'team_confirm'})
 
     def _process_game_input(self, events: list[pygame.event.Event]) -> None:
         """Process game input (movement and pause).
@@ -323,7 +303,7 @@ class GameLogic:
         for event in events:
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 self.game_screen.handle_click(event.pos)
-        
+
         # Only process movement if not paused
         if not self.game_screen.paused:
             self._process_movement_input()
@@ -355,7 +335,9 @@ class GameLogic:
         match self.state:
             case ClientState.MENU:
                 self.menu_screen.draw(screen)
-            case ClientState.CONNECTING | ClientState.WAITING_FOR_PLAYERS | ClientState.TEAM_SELECTION:
+            case ClientState.CONNECTING \
+                | ClientState.WAITING_FOR_PLAYERS \
+                | ClientState.TEAM_SELECTION:
                 self.lobby_screen.draw(screen)
             case ClientState.PLAYING:
                 self.game_screen.draw(screen)
