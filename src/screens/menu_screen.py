@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
 
 class MenuScreen(BaseScreen):
-    """Menu screen displaying title and prompt to start."""
+    """Menu screen displaying title and menu buttons."""
 
     def __init__(self, game_logic: GameLogic) -> None:
         """Initialize the menu screen.
@@ -24,8 +24,61 @@ class MenuScreen(BaseScreen):
             game_logic: Reference to the GameLogic instance.
         """
         super().__init__(game_logic)
-        self.font_large = pygame.font.Font(None, 74)
-        self.font_small = pygame.font.Font(None, 36)
+        self.font_title = pygame.font.Font(None, 100)
+        self.font_button = pygame.font.Font(None, 48)
+        
+        # Dark color scheme
+        self.bg_color = (20, 20, 30)
+        self.button_color = (240, 240, 250)
+        self.button_hover_color = (200, 200, 210)
+        self.text_color = (10, 10, 20)
+        self.title_color = (240, 240, 250)
+        
+        # Button dimensions
+        self.button_width = 300
+        self.button_height = 70
+        self.button_spacing = 20
+        
+        # Create button rectangles
+        center_x = 400
+        start_y = 280
+        
+        self.join_button = pygame.Rect(
+            center_x - self.button_width // 2,
+            start_y,
+            self.button_width,
+            self.button_height
+        )
+        
+        self.settings_button = pygame.Rect(
+            center_x - self.button_width // 2,
+            start_y + self.button_height + self.button_spacing,
+            self.button_width,
+            self.button_height
+        )
+        
+        self.quit_button = pygame.Rect(
+            center_x - self.button_width // 2,
+            start_y + 2 * (self.button_height + self.button_spacing),
+            self.button_width,
+            self.button_height
+        )
+
+    def handle_click(self, pos: tuple[int, int]) -> None:
+        """Handle mouse click on menu buttons.
+
+        Args:
+            pos: Mouse position (x, y).
+        """
+        if self.join_button.collidepoint(pos):
+            from rocket_rally.client_game_logic import ClientState
+            self.game_logic.state = ClientState.CONNECTING
+            self.game_logic.client.signal_connect()
+        elif self.settings_button.collidepoint(pos):
+            # TODO: Implement settings screen
+            print("Settings button clicked")
+        elif self.quit_button.collidepoint(pos):
+            self.game_logic.client.stop_event.set()
 
     def draw(self, screen: pygame.Surface) -> None:
         """Draw the menu screen.
@@ -33,10 +86,27 @@ class MenuScreen(BaseScreen):
         Args:
             screen: The pygame surface to draw on.
         """
-        screen.fill((0, 0, 0))
+        screen.fill(self.bg_color)
 
-        title = self.font_large.render("Rocket Rally", True, (255, 255, 255))
-        prompt = self.font_small.render("Press ENTER to Play", True, (200, 200, 200))
+        # Draw title
+        title = self.font_title.render("MENU", True, self.title_color)
+        screen.blit(title, (400 - title.get_width() // 2, 120))
 
-        screen.blit(title, (400 - title.get_width() // 2, 200))
-        screen.blit(prompt, (400 - prompt.get_width() // 2, 350))
+        # Get mouse position for hover effect
+        mouse_pos = pygame.mouse.get_pos()
+
+        # Draw buttons
+        for button, text in [
+            (self.join_button, "Join game"),
+            (self.settings_button, "Settings"),
+            (self.quit_button, "Quit")
+        ]:
+            # Button background with hover effect
+            color = self.button_hover_color if button.collidepoint(mouse_pos) else self.button_color
+            pygame.draw.rect(screen, color, button)
+            pygame.draw.rect(screen, (50, 50, 60), button, 3)  # Border
+            
+            # Button text
+            text_surf = self.font_button.render(text, True, self.text_color)
+            text_rect = text_surf.get_rect(center=button.center)
+            screen.blit(text_surf, text_rect)

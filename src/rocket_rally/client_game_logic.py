@@ -271,40 +271,62 @@ class GameLogic:
         # the only states where we process input are Playing, Menu and Team Selection
         match self.state:
             case ClientState.PLAYING:
-                self._process_movement_input()
+                self._process_game_input(events)
             case ClientState.MENU:
                 self._process_menu_input(events)
-            case ClientState.TEAM_SELECTION:
-                self._process_team_selection_input(events)
+            case ClientState.WAITING_FOR_PLAYERS | ClientState.CONNECTING | ClientState.TEAM_SELECTION:
+                self._process_lobby_input(events)
             case _:
                 pass
 
     def _process_menu_input(self, events: list[pygame.event.Event]) -> None:
         """Process menu input.
 
-        NOTE: @doruk & @adrian we can later add more menu options here.
+        Args:
+            events: List of pygame events to process.
         """
         for event in events:
-            if event.type == pygame.KEYDOWN and event.key == pygame.K_RETURN:
+            if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                self.menu_screen.handle_click(event.pos)
+            elif event.type == pygame.KEYDOWN and event.key == pygame.K_RETURN:
+                # Legacy keyboard support
                 self.state = ClientState.CONNECTING
                 self.client.signal_connect()
                 return
 
-    def _process_team_selection_input(self, events: list[pygame.event.Event]) -> None:
-        """Process team selection input."""
-        if self.my_confirmed:
-            return
+    def _process_lobby_input(self, events: list[pygame.event.Event]) -> None:
+        """Process lobby input (button clicks and team selection keys).
+
+        Args:
+            events: List of pygame events to process.
+        """
         for event in events:
-            if event.type != pygame.KEYDOWN:
-                continue
-            match event.key:
-                case pygame.K_LEFT:
-                    self.client.put_to_send_queue({'type': 'team_select', 'team': 'left'})
-                case pygame.K_RIGHT:
-                    self.client.put_to_send_queue({'type': 'team_select', 'team': 'right'})
-                case pygame.K_RETURN:
-                    if self.my_team is not None:
-                        self.client.put_to_send_queue({'type': 'team_confirm'})
+            if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                self.lobby_screen.handle_click(event.pos)
+            elif event.type == pygame.KEYDOWN:
+                # Allow team selection in TEAM_SELECTION state
+                if self.state == ClientState.TEAM_SELECTION and not self.my_confirmed:
+                    if event.key == pygame.K_LEFT:
+                        self.client.put_to_send_queue({"type": "team_select", "team": "left"})
+                    elif event.key == pygame.K_RIGHT:
+                        self.client.put_to_send_queue({"type": "team_select", "team": "right"})
+                    elif event.key == pygame.K_RETURN and self.my_team is not None:
+                        self.client.put_to_send_queue({"type": "team_confirm"})
+
+    def _process_game_input(self, events: list[pygame.event.Event]) -> None:
+        """Process game input (movement and pause).
+
+        Args:
+            events: List of pygame events to process.
+        """
+        # Check for mouse clicks (pause menu)
+        for event in events:
+            if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                self.game_screen.handle_click(event.pos)
+        
+        # Only process movement if not paused
+        if not self.game_screen.paused:
+            self._process_movement_input()
 
     def _process_movement_input(self) -> None:
         """Process movement input during gameplay.
