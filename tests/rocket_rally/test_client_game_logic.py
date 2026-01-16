@@ -62,6 +62,7 @@ def test_initial_state_is_menu(logic: GameLogic) -> None:
     assert logic.my_team is None
     assert logic.my_confirmed is False
 
+
 # --- Test Multiple Messages Processing ---
 
 
@@ -76,6 +77,7 @@ def test_process_messages_drains_queue(logic: GameLogic) -> None:
 
     assert logic.player_count == 4
     assert logic.client.receive_queue.empty()
+
 
 # --- Test State Machine: Full Flow ---
 
@@ -191,6 +193,7 @@ def test_state_machine_team_selection_updates(logic: GameLogic) -> None:
     assert logic.my_confirmed is False
     assert logic.team_selections['p2']['confirmed'] is True
 
+
 # NOTE: @adrian und @daniel -> hier sollten wir wie besprochen die genaueren Tests schreiben
 # für das Testen der Logik / Gui
 def test_state_machine_playing_updates_gamestate(logic: GameLogic) -> None:
@@ -222,6 +225,7 @@ def test_state_machine_playing_updates_gamestate(logic: GameLogic) -> None:
     assert logic.gamestate.tick == 120
     assert logic.gamestate.score.left == 1
     assert logic.timer == (0, 2)  # 120 ticks / 60 fps = 2 seconds
+
 
 # --- Test Disconnection Handling ---
 
@@ -270,6 +274,7 @@ def test_game_over_resets_to_menu(logic: GameLogic, state: ClientState) -> None:
         assert logic.state == ClientState.MENU
         mock_disconnect.assert_called_once()
 
+
 # --- Test Unexpected Messages (Fail-safe Behavior) ---
 
 
@@ -292,5 +297,3 @@ def test_unexpected_messages_ignored(logic: GameLogic, state: ClientState) -> No
     logic.process_messages()
 
     assert logic.state == state
-
-
