@@ -1,12 +1,16 @@
 # Copyright 2025 Projektpraktikum Python.
 # SPDX-License-Identifier: Apache-2.0
-"""Server Executable Tests."""
-# The initial versions of most tests were produced with AI, but
-# they were significantly altered during development.
+"""Server networking tests.
+
+Tests the Server class networking layer: client handling, message routing,
+and broadcast functionality. Game logic is tested separately.
+"""
 
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import json
 import signal
 from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock, MagicMock, Mock, patch
@@ -17,7 +21,135 @@ import pytest_asyncio
 from rocket_rally.server import Server, run
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncGenerator, Awaitable
+    from collections.abc import AsyncGenerator, Awaitable, Generator
+
+
+def test_entrypoint() -> None:
+    """Entry point is callable."""
+    assert callable(run)
+
+
+# fixtures for client tests
+@pytest.fixture
+def server() -> Generator[Server, None, None]:
+    """Create a fresh Server instance with mocked game logic."""
+    with patch('rocket_rally.server.ServerGameLogic'):
+        yield Server()
+
+
+# https://leapcell.io/blog/mock-async-functions-in-python
+@pytest.fixture
+def mock_streams() -> tuple[AsyncMock, AsyncMock]:
+    """Create mock reader/writer pair simulating a client connection."""
+    reader = AsyncMock(spec=asyncio.StreamReader)
+    writer = AsyncMock(spec=asyncio.StreamWriter)
+    writer.get_extra_info.return_value = ('127.0.0.1', 12345)
+    return reader, writer
+
+
+# --- Server Initialization ---
+def test_server_init_stop_event_not_set(server: Server) -> None:
+    """Server starts with stop_event cleared."""
+    assert not server.stop_event.is_set()
+
+
+# --- Client Connection Handling ---
+def test_handle_client_sends_leave_on_disconnect(
+    server: Server, mock_streams: tuple[AsyncMock, AsyncMock]
+) -> None:
+    """Disconnecting client triggers leave message in receive queue."""
+    reader, writer = mock_streams
+    reader.readline.return_value = b''
+
+    asyncio.run(server.handle_client(reader, writer))
+
+    _, msg = server.receive_queue.get_nowait()
+    assert msg['type'] == 'leave'
+
+
+def test_handle_client_routes_valid_json(
+    server: Server, mock_streams: tuple[AsyncMock, AsyncMock]
+) -> None:
+    """Valid JSON messages are routed to receive queue."""
+    reader, writer = mock_streams
+    test_msg = {'type': 'join'}
+    reader.readline.side_effect = [json.dumps(test_msg).encode() + b'\n', b'']
+
+    asyncio.run(server.handle_client(reader, writer))
+
+    client_id, msg = server.receive_queue.get_nowait()
+    assert msg == test_msg
+    assert client_id == '127.0.0.1:12345'
+
+
+def test_handle_client_ignores_invalid_json(
+    server: Server, mock_streams: tuple[AsyncMock, AsyncMock]
+) -> None:
+    """Invalid JSON is silently ignored, no crash."""
+    reader, writer = mock_streams
+    reader.readline.side_effect = [b'not valid json\n', b'']
+
+    asyncio.run(server.handle_client(reader, writer))
+
+    _, msg = server.receive_queue.get_nowait()
+    assert msg['type'] == 'leave'
+
+
+def test_handle_client_closes_writer_on_disconnect(
+    server: Server, mock_streams: tuple[AsyncMock, AsyncMock]
+) -> None:
+    """Writer is closed when client disconnects."""
+    reader, writer = mock_streams
+    reader.readline.return_value = b''
+
+    asyncio.run(server.handle_client(reader, writer))
+
+    writer.close.assert_called_once()
+
+
+# --- Test Broadcast Sender ---
+
+
+def test_broadcast_sender_writes_to_client(
+    server: Server, mock_streams: tuple[AsyncMock, AsyncMock]
+) -> None:
+    """Messages from send_queue are written to targeted client."""
+    _, writer = mock_streams
+    client_id = '127.0.0.1:12345'
+    server.client_id_to_writer[client_id] = writer
+
+    msg = b'{"type": "state"}\n'
+    server.send_queue.put_nowait(([client_id], msg))
+
+    # the following lines were written with the help of AI
+    async def run_test() -> None:
+        task = asyncio.create_task(server.broadcast_sender())
+        await asyncio.sleep(0.01)
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+
+    asyncio.run(run_test())
+
+    writer.write.assert_called_with(msg)
+    writer.drain.assert_called()
+
+
+# --- Shutdown Coordination ---
+
+
+def test_keyboard_interrupt_is_suppressed_in_entrypoint() -> None:
+    """Ctrl+C is caught gracefully in run()."""
+    # added one line here with AI after rebasing and having additional args
+    with (
+        patch('rocket_rally.server.argparse.ArgumentParser.parse_args'),
+        patch('rocket_rally.server.asyncio.run', side_effect=KeyboardInterrupt),
+    ):
+        run()  #  should not raise an error
+
+
+# The initial versions of most of the following tests were produced with AI, but
+# they were significantly altered during development.
 
 
 @pytest_asyncio.fixture
@@ -59,11 +191,6 @@ async def async_mock_streams() -> AsyncGenerator[tuple[AsyncMock, MagicMock], No
     yield reader, writer
 
 
-def test_entrypoint() -> None:
-    """Verify that the run entrypoint is callable."""
-    assert callable(run)
-
-
 class TestServerBasics:
     """Basic server functionality tests."""
 
@@ -84,6 +211,8 @@ class TestClientLifecycle:
     """Test complete client lifecycle including connection and disconnection."""
 
     @pytest.mark.asyncio
+    @pytest.mark.filterwarnings("ignore:coroutine '.*' was never awaited")
+    # Warning suppressed: asyncio.run() receives mocked coroutine that's never awaited in test
     @pytest.mark.parametrize(
         ('messages', 'expected_queue_size'),
         [
@@ -140,7 +269,10 @@ class TestClientLifecycle:
         ],
     )
     async def test_invalid_messages_handled_gracefully(
-        self, async_server: Server, async_mock_streams: tuple[AsyncMock, MagicMock], invalid_message: bytes
+        self,
+        async_server: Server,
+        async_mock_streams: tuple[AsyncMock, MagicMock],
+        invalid_message: bytes,
     ) -> None:
         """Test server robustness when receiving malformed messages.
 
