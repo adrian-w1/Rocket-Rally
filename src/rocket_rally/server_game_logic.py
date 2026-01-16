@@ -518,46 +518,46 @@ class ServerGameLogic:
         Args:
             session: The game session to update.
         """
-        session.physics.ball.update()
+        for _ in range(int(60 / session.gamestate.tick_rate)):
+            session.physics.ball.update()
 
-        (left_goal, right_goal), scoring_side = (
-            session.physics.goals,
-            {0: 'right', 1: 'left'},
-        )
-        for i, goals in enumerate((left_goal, right_goal)):
-            if any(g.check_for_goal(session.physics.ball) for g in goals):
-                session.physics.score[scoring_side[i]] += 1
-                reset_game(
-                    session.physics.ball,
-                    session.physics.car_group,
-                    [session.physics.ball_start_position],
-                    session.physics.start_positions,
-                    session.physics.start_angles_cars,
-                )
-                break
+            (left_goal, right_goal), scoring_side = (
+                session.physics.goals,
+                {0: 'right', 1: 'left'},
+            )
+            for i, goals in enumerate((left_goal, right_goal)):
+                if any(g.check_for_goal(session.physics.ball) for g in goals):
+                    session.physics.score[scoring_side[i]] += 1
+                    reset_game(
+                        session.physics.ball,
+                        session.physics.car_group,
+                        [session.physics.ball_start_position],
+                        session.physics.start_positions,
+                        session.physics.start_angles_cars,
+                    )
+                    break
 
-        session.physics.ball.handle_ball_wall_collisions(session.physics.walls)
+            session.physics.ball.handle_ball_wall_collisions(session.physics.walls)
 
-        for c in session.physics.car_group:
-            c.update()
-            c.handle_car_wall_collision(session.physics.walls)
-            c.handle_car_ball_collision(session.physics.ball)
-            handle_all_car_collisions(session.physics.car_group)
+            for c in session.physics.car_group:
+                c.update()
+                c.handle_car_wall_collision(session.physics.walls)
+                c.handle_car_ball_collision(session.physics.ball)
+                handle_all_car_collisions(session.physics.car_group)
 
         for i, car in enumerate(session.physics.car_group, start=1):
             pid = f'p{i}'
             if pid in session.gamestate.players:
-                session.gamestate.players[pid].pos.x = car.position.x
-                session.gamestate.players[pid].pos.y = car.position.y
-                session.gamestate.players[pid].vel.x = car.velocity.x
-                session.gamestate.players[pid].vel.y = car.velocity.y
-                session.gamestate.players[pid].hea = car.heading
-                session.gamestate.players[pid].spe = car.speed
+                player = session.gamestate.players[pid]
+                player.pos.x, player.pos.y = car.position.x, car.position.y
+                player.vel.x, player.vel.y = car.velocity.x, car.velocity.y
+                player.hea, player.spe = car.heading, car.speed
 
-        session.gamestate.ball.pos.x = session.physics.ball.pos.x
-        session.gamestate.ball.pos.y = session.physics.ball.pos.y
-        session.gamestate.ball.vel.x = session.physics.ball.vel.x
-        session.gamestate.ball.vel.y = session.physics.ball.vel.y
+        game_ball = session.physics.ball
+        state_ball = session.gamestate.ball
+
+        state_ball.pos.x, state_ball.pos.y = game_ball.pos.x, game_ball.pos.y
+        state_ball.vel.x, state_ball.vel.y = game_ball.vel.x, game_ball.vel.y
         session.gamestate.tick += 1
         if session.gamestate.tick == 18000:
             session.state = SessionState.GAME_OVER
