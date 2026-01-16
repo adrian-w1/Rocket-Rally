@@ -62,7 +62,20 @@ def test_initial_state_is_menu(logic: GameLogic) -> None:
     assert logic.my_team is None
     assert logic.my_confirmed is False
 
+# --- Test Multiple Messages Processing ---
 
+
+def test_process_messages_drains_queue(logic: GameLogic) -> None:
+    """process_messages drains all messages from the queue."""
+    logic.state = ClientState.WAITING_FOR_PLAYERS
+
+    put_message(logic, {'type': 'waiting', 'player_count': 2})
+    put_message(logic, {'type': 'waiting', 'player_count': 3})
+    put_message(logic, {'type': 'waiting', 'player_count': 4})
+    logic.process_messages()
+
+    assert logic.player_count == 4
+    assert logic.client.receive_queue.empty()
 
 # --- Test State Machine: Full Flow ---
 
@@ -279,4 +292,5 @@ def test_unexpected_messages_ignored(logic: GameLogic, state: ClientState) -> No
     logic.process_messages()
 
     assert logic.state == state
+
 
