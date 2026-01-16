@@ -99,7 +99,6 @@ class GameLogic:
             msg: The server message to handle.
         """
         msg_type = msg.get('type')
-        print(f'[DEBUG] Received message: {msg_type}, Current state: {self.state}')
         # if one player disconnects, we will reset EVERYONE to the menu
         # NOTE: we can change this later to only reset the disconnected player
         # NOTE: this is only for the MVP
