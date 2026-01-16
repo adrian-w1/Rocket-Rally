@@ -213,31 +213,42 @@ def test_state_machine_playing_updates_gamestate(logic: GameLogic) -> None:
 # --- Test Disconnection Handling ---
 
 
-def test_disconnected_resets_to_menu_from_any_state(logic: GameLogic) -> None:
-    """'disconnected' message resets to MENU from any state."""
-    for state in [
+@pytest.mark.parametrize(
+    'state',
+    [
         ClientState.CONNECTING,
         ClientState.WAITING_FOR_PLAYERS,
         ClientState.TEAM_SELECTION,
         ClientState.PLAYING,
-    ]:
-        logic.state = state
-        logic.player_count = 3
-        logic.my_player_id = 'p1'
-        logic.my_team = 'left'
+    ],
+)
+def test_disconnected_resets_to_menu(logic: GameLogic, state: ClientState) -> None:
+    """'disconnected' message resets to MENU from any state."""
+    logic.state = state
+    logic.player_count = 3
+    logic.my_player_id = 'p1'
+    logic.my_team = 'left'
 
-        put_message(logic, {'type': 'disconnected'})
-        logic.process_messages()
+    put_message(logic, {'type': 'disconnected'})
+    logic.process_messages()
 
-        assert logic.state == ClientState.MENU
-        assert logic.player_count == 0
-        assert logic.my_player_id is None
-        assert logic.my_team is None
+    assert logic.state == ClientState.MENU
+    assert logic.player_count == 0
+    assert logic.my_player_id is None
+    assert logic.my_team is None
 
 
-def test_game_over_resets_to_menu(logic: GameLogic) -> None:
+@pytest.mark.parametrize(
+    'state',
+    [
+        ClientState.WAITING_FOR_PLAYERS,
+        ClientState.TEAM_SELECTION,
+        ClientState.PLAYING,
+    ],
+)
+def test_game_over_resets_to_menu(logic: GameLogic, state: ClientState) -> None:
     """'game_over' message resets to MENU and signals disconnect."""
-    logic.state = ClientState.PLAYING
+    logic.state = state
 
     with patch.object(logic.client, 'signal_disconnect') as mock_disconnect:
         put_message(logic, {'type': 'game_over'})
@@ -246,27 +257,26 @@ def test_game_over_resets_to_menu(logic: GameLogic) -> None:
         assert logic.state == ClientState.MENU
         mock_disconnect.assert_called_once()
 
-
-def test_game_over_in_waiting_resets_to_menu(logic: GameLogic) -> None:
-    """'game_over' in WAITING_FOR_PLAYERS resets to MENU."""
-    logic.state = ClientState.WAITING_FOR_PLAYERS
-
-    with patch.object(logic.client, 'signal_disconnect') as mock_disconnect:
-        put_message(logic, {'type': 'game_over'})
-        logic.process_messages()
-
-        assert logic.state == ClientState.MENU
-        mock_disconnect.assert_called_once()
+# --- Test Unexpected Messages (Fail-safe Behavior) ---
 
 
-def test_game_over_in_team_selection_resets_to_menu(logic: GameLogic) -> None:
-    """'game_over' in TEAM_SELECTION resets to MENU."""
-    logic.state = ClientState.TEAM_SELECTION
+@pytest.mark.parametrize(
+    'state',
+    [
+        ClientState.MENU,
+        ClientState.CONNECTING,
+        ClientState.WAITING_FOR_PLAYERS,
+        ClientState.TEAM_SELECTION,
+        ClientState.PLAYING,
+    ],
+)
+def test_unexpected_messages_ignored(logic: GameLogic, state: ClientState) -> None:
+    """Unexpected/invalid messages are silently ignored in all states."""
+    logic.state = state
 
-    with patch.object(logic.client, 'signal_disconnect') as mock_disconnect:
-        put_message(logic, {'type': 'game_over'})
-        logic.process_messages()
+    put_raw_message(logic, {'type': 'unknown_type'})
+    put_raw_message(logic, {'type': 'invalid'})
+    logic.process_messages()
 
-        assert logic.state == ClientState.MENU
-        mock_disconnect.assert_called_once()
+    assert logic.state == state
 
