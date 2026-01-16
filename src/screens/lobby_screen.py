@@ -179,7 +179,7 @@ class LobbyScreen(BaseScreen):
 
     def _calculate_player_position(
         self,
-        team: str,
+        team: str | None,
         counts: PlayerCounts,
         start_y: int,
         box_height: int,
