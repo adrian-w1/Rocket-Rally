@@ -91,6 +91,7 @@ def test_session_duplicate_and_unknown_raises(session: GameSession) -> None:
 
 # --- State Machine: Full Flow ---
 
+
 # We got a warning for sync testing async functions
 # But ai said it is not a problem and suggested this fix (ignoring the warning)
 @pytest.mark.filterwarnings('ignore::RuntimeWarning')
@@ -138,9 +139,7 @@ def test_state_machine_full_flow(logic: ServerGameLogic, server: Server) -> None
     assert session not in logic.sessions
 
 
-def test_invalid_teams_resets_confirmations(
-    logic: ServerGameLogic, server: Server
-) -> None:
+def test_invalid_teams_resets_confirmations(logic: ServerGameLogic, server: Server) -> None:
     """Invalid team distribution (3v1) resets all confirmations."""
     session = join_four_players(logic, server)
     q = server.receive_queue
@@ -158,7 +157,9 @@ def test_invalid_teams_resets_confirmations(
     assert session.state == SessionState.TEAM_SELECTION
     assert all(not s['confirmed'] for s in session.team_selections.values())
 
+
 # --- Test Leave Behavior in Different States ---
+
 
 # helpers
 def drain_queue(q: asyncio.Queue[tuple[list[str], bytes]]) -> list[tuple[list[str], bytes]]:
@@ -204,9 +205,7 @@ def transition_to_playing(logic: ServerGameLogic, server: Server) -> None:
         logic.process_updates()
 
 
-def test_leave_during_waiting_updates_count(
-    logic: ServerGameLogic, server: Server
-) -> None:
+def test_leave_during_waiting_updates_count(logic: ServerGameLogic, server: Server) -> None:
     """Leave during waiting removes player and broadcasts updated count."""
     q = server.receive_queue
     q.put_nowait(('c0', {'type': 'join'}))
@@ -224,9 +223,7 @@ def test_leave_during_waiting_updates_count(
     assert msg['player_count'] == 1
 
 
-def test_leave_last_player_removes_session(
-    logic: ServerGameLogic, server: Server
-) -> None:
+def test_leave_last_player_removes_session(logic: ServerGameLogic, server: Server) -> None:
     """Empty session is removed when last player leaves."""
     q = server.receive_queue
     q.put_nowait(('c0', {'type': 'join'}))
@@ -238,9 +235,7 @@ def test_leave_last_player_removes_session(
     assert session not in logic.sessions
 
 
-def test_leave_during_team_selection_ends_session(
-    logic: ServerGameLogic, server: Server
-) -> None:
+def test_leave_during_team_selection_ends_session(logic: ServerGameLogic, server: Server) -> None:
     """Player leaving during team selection ends the session."""
     session = join_four_players(logic, server)
     q = server.receive_queue
@@ -255,9 +250,7 @@ def test_leave_during_team_selection_ends_session(
 # --- Test Unexpected Messages (State Machine Failure Handling) ---
 
 
-def test_unexpected_messages_in_waiting_state(
-    logic: ServerGameLogic, server: Server
-) -> None:
+def test_unexpected_messages_in_waiting_state(logic: ServerGameLogic, server: Server) -> None:
     """Messages invalid in WAITING_FOR_PLAYERS state are silently ignored."""
     q = server.receive_queue
     q.put_nowait(('c0', {'type': 'join'}))
@@ -310,9 +303,7 @@ def test_unexpected_messages_in_team_selection_state(
     assert session.state == SessionState.TEAM_SELECTION
 
 
-def test_unexpected_messages_in_playing_state(
-    logic: ServerGameLogic, server: Server
-) -> None:
+def test_unexpected_messages_in_playing_state(logic: ServerGameLogic, server: Server) -> None:
     """Messages invalid in PLAYING state are silently ignored."""
     session = join_four_players(logic, server)
     transition_to_playing(logic, server)
@@ -339,9 +330,7 @@ def test_unexpected_messages_in_playing_state(
     assert session.state == SessionState.PLAYING
 
 
-def test_confirmed_player_cannot_change_team(
-    logic: ServerGameLogic, server: Server
-) -> None:
+def test_confirmed_player_cannot_change_team(logic: ServerGameLogic, server: Server) -> None:
     """Player who confirmed cannot change team selection."""
     q = server.receive_queue
     for i in range(4):
@@ -360,9 +349,7 @@ def test_confirmed_player_cannot_change_team(
 # --- Check that each state sends out correct messages ---
 
 
-def test_waiting_state_sends_player_count(
-    logic: ServerGameLogic, server: Server
-) -> None:
+def test_waiting_state_sends_player_count(logic: ServerGameLogic, server: Server) -> None:
     """WAITING_FOR_PLAYERS state sends waiting message with player count."""
     q = server.receive_queue
     q.put_nowait(('c0', {'type': 'join'}))
@@ -384,9 +371,7 @@ def test_team_selection_sends_personalized_player_id(
     assert player_ids == {'p1', 'p2', 'p3', 'p4'}
 
 
-def test_playing_state_sends_game_start(
-    logic: ServerGameLogic, server: Server
-) -> None:
+def test_playing_state_sends_game_start(logic: ServerGameLogic, server: Server) -> None:
     """PLAYING state sends game_start message when game begins."""
     join_four_players(logic, server)
     drain_queue(server.send_queue)  # clear team selection messages
@@ -424,9 +409,7 @@ def test_playing_state_sends_game_state_to_all_clients(
     # also zwischen zwei Zuständen um zu schauen ob unsere Berechnungen korrekt sind
 
 
-def test_game_over_state_sends_game_over_message(
-    logic: ServerGameLogic, server: Server
-) -> None:
+def test_game_over_state_sends_game_over_message(logic: ServerGameLogic, server: Server) -> None:
     """GAME_OVER state sends game_over message when session ends."""
     session = join_four_players(logic, server)
     drain_queue(server.send_queue)
@@ -447,9 +430,7 @@ def test_game_over_state_sends_game_over_message(
 # --- Test Multiple Sessions ---
 
 
-def test_multiple_sessions_independent(
-    logic: ServerGameLogic, server: Server
-) -> None:
+def test_multiple_sessions_independent(logic: ServerGameLogic, server: Server) -> None:
     """Multiple sessions operate independently."""
     # fill the first session
     join_four_players(logic, server)
@@ -459,7 +440,7 @@ def test_multiple_sessions_independent(
     q.put_nowait(('s2_c0', {'type': 'join'}))
     logic.process_updates()
 
-    s1 = logic.client_to_session['c0'] # 'c0' is in first session according to helper function
+    s1 = logic.client_to_session['c0']  # 'c0' is in first session according to helper function
     s2 = logic.client_to_session['s2_c0']
 
     assert s1 is not s2
@@ -467,4 +448,3 @@ def test_multiple_sessions_independent(
     assert s2.state == SessionState.WAITING_FOR_PLAYERS
     assert s1.session_id == 1
     assert s2.session_id == 2
-
