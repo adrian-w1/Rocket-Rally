@@ -396,6 +396,34 @@ def test_playing_state_sends_game_start(
     assert find_message_of_type(server.send_queue, 'game_start') is not None
 
 
+def test_playing_state_sends_game_state_to_all_clients(
+    logic: ServerGameLogic, server: Server
+) -> None:
+    """PLAYING state sends state message addressed to all 4 clients."""
+    join_four_players(logic, server)
+    drain_queue(server.send_queue)
+    transition_to_playing(logic, server)
+    drain_queue(server.send_queue)  # clear game_start messages
+
+    # trigger a game tick to send state messages
+    with patch.object(logic, 'update_session'):
+        logic.process_updates()
+
+    # state is broadcast as one message to all clients (client_ids list)
+    raw_msgs = drain_queue(server.send_queue)
+    state_items = [
+        (client_ids, json.loads(msg_bytes.decode().strip()))
+        for client_ids, msg_bytes in raw_msgs
+        if json.loads(msg_bytes.decode().strip()).get('type') == 'state'
+    ]
+    assert len(state_items) == 1
+    client_ids, msg = state_items[0]
+    assert set(client_ids) == {'c0', 'c1', 'c2', 'c3'}
+    assert msg['type'] == 'state'
+    # NOTE: @adrian & @daniel hier könnten wir auch den content der messages vergleichen
+    # also zwischen zwei Zuständen um zu schauen ob unsere Berechnungen korrekt sind
+
+
 def test_game_over_state_sends_game_over_message(
     logic: ServerGameLogic, server: Server
 ) -> None:
