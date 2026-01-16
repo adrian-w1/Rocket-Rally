@@ -178,7 +178,8 @@ def test_state_machine_team_selection_updates(logic: GameLogic) -> None:
     assert logic.my_confirmed is False
     assert logic.team_selections['p2']['confirmed'] is True
 
-
+# NOTE: @adrian und @daniel -> hier sollten wir wie besprochen die genaueren Tests schreiben
+# für das Testen der Logik / Gui
 def test_state_machine_playing_updates_gamestate(logic: GameLogic) -> None:
     """PLAYING updates gamestate on 'state' message."""
     logic.state = ClientState.PLAYING
@@ -208,4 +209,64 @@ def test_state_machine_playing_updates_gamestate(logic: GameLogic) -> None:
     assert logic.gamestate.tick == 120
     assert logic.gamestate.score.left == 1
     assert logic.timer == (0, 2)  # 120 ticks / 60 fps = 2 seconds
+
+# --- Test Disconnection Handling ---
+
+
+def test_disconnected_resets_to_menu_from_any_state(logic: GameLogic) -> None:
+    """'disconnected' message resets to MENU from any state."""
+    for state in [
+        ClientState.CONNECTING,
+        ClientState.WAITING_FOR_PLAYERS,
+        ClientState.TEAM_SELECTION,
+        ClientState.PLAYING,
+    ]:
+        logic.state = state
+        logic.player_count = 3
+        logic.my_player_id = 'p1'
+        logic.my_team = 'left'
+
+        put_message(logic, {'type': 'disconnected'})
+        logic.process_messages()
+
+        assert logic.state == ClientState.MENU
+        assert logic.player_count == 0
+        assert logic.my_player_id is None
+        assert logic.my_team is None
+
+
+def test_game_over_resets_to_menu(logic: GameLogic) -> None:
+    """'game_over' message resets to MENU and signals disconnect."""
+    logic.state = ClientState.PLAYING
+
+    with patch.object(logic.client, 'signal_disconnect') as mock_disconnect:
+        put_message(logic, {'type': 'game_over'})
+        logic.process_messages()
+
+        assert logic.state == ClientState.MENU
+        mock_disconnect.assert_called_once()
+
+
+def test_game_over_in_waiting_resets_to_menu(logic: GameLogic) -> None:
+    """'game_over' in WAITING_FOR_PLAYERS resets to MENU."""
+    logic.state = ClientState.WAITING_FOR_PLAYERS
+
+    with patch.object(logic.client, 'signal_disconnect') as mock_disconnect:
+        put_message(logic, {'type': 'game_over'})
+        logic.process_messages()
+
+        assert logic.state == ClientState.MENU
+        mock_disconnect.assert_called_once()
+
+
+def test_game_over_in_team_selection_resets_to_menu(logic: GameLogic) -> None:
+    """'game_over' in TEAM_SELECTION resets to MENU."""
+    logic.state = ClientState.TEAM_SELECTION
+
+    with patch.object(logic.client, 'signal_disconnect') as mock_disconnect:
+        put_message(logic, {'type': 'game_over'})
+        logic.process_messages()
+
+        assert logic.state == ClientState.MENU
+        mock_disconnect.assert_called_once()
 
