@@ -283,8 +283,11 @@ class GameLogic:
         for event in events:
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 self.lobby_screen.handle_click(event.pos)
-            elif event.type == pygame.KEYDOWN and self.state == ClientState.TEAM_SELECTION \
-                and not self.my_confirmed:
+            elif (
+                event.type == pygame.KEYDOWN
+                and self.state == ClientState.TEAM_SELECTION
+                and not self.my_confirmed
+            ):
                 # Allow team selection in TEAM_SELECTION state
                 if event.key == pygame.K_LEFT:
                     self.client.put_to_send_queue({'type': 'team_select', 'team': 'left'})
@@ -335,9 +338,11 @@ class GameLogic:
         match self.state:
             case ClientState.MENU:
                 self.menu_screen.draw(screen)
-            case ClientState.CONNECTING \
-                | ClientState.WAITING_FOR_PLAYERS \
-                | ClientState.TEAM_SELECTION:
+            case (
+                ClientState.CONNECTING
+                | ClientState.WAITING_FOR_PLAYERS
+                | ClientState.TEAM_SELECTION
+            ):
                 self.lobby_screen.draw(screen)
             case ClientState.PLAYING:
                 self.game_screen.draw(screen)
