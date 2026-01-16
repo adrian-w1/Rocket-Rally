@@ -90,6 +90,15 @@ class GameLogic:
         self.team_selections: dict[str, PlayerTeamSelection] = {}
         self.my_team: str | None = None
         self.my_confirmed = False
+        
+        # Screen instances
+        from screens.menu_screen import MenuScreen
+        from screens.lobby_screen import LobbyScreen
+        from screens.game_screen import GameScreen
+        
+        self.menu_screen = MenuScreen(self)
+        self.lobby_screen = LobbyScreen(self)
+        self.game_screen = GameScreen(self)
 
     def process_messages(self) -> None:
         """Process all pending messages from the server.
@@ -323,141 +332,12 @@ class GameLogic:
         """
         match self.state:
             case ClientState.MENU:
-                self._draw_menu(screen)
-            case ClientState.CONNECTING:
-                self._draw_connecting(screen)
-            case ClientState.WAITING_FOR_PLAYERS:
-                self._draw_waiting(screen)
-            case ClientState.TEAM_SELECTION:
-                self._draw_team_selection(screen)
+                self.menu_screen.draw(screen)
+            case ClientState.CONNECTING | ClientState.WAITING_FOR_PLAYERS | ClientState.TEAM_SELECTION:
+                self.lobby_screen.draw(screen)
             case ClientState.PLAYING:
-                self._draw_game(screen)
+                self.game_screen.draw(screen)
         pygame.display.flip()
-
-    def _draw_menu(self, screen: pygame.Surface) -> None:
-        """Draw the menu screen.
-
-        Args:
-            screen: The pygame surface to draw on.
-        """
-        # THIS WAS DONE BY AI (for now)
-        # NOTE: @doruk & adrian pls improve the design and add some options perhaps#
-        screen.fill((0, 0, 0))
-        font_large = pygame.font.Font(None, 74)
-        font_small = pygame.font.Font(None, 36)
-
-        title = font_large.render('Rocket Rally', True, (255, 255, 255))  # noqa: FBT003
-        prompt = font_small.render('Press ENTER to Play', True, (200, 200, 200))  # noqa: FBT003
-
-        screen.blit(title, (400 - title.get_width() // 2, 200))
-        screen.blit(prompt, (400 - prompt.get_width() // 2, 350))
-
-    def _draw_connecting(self, screen: pygame.Surface) -> None:
-        """Draw the connecting screen.
-
-        Args:
-            screen: The pygame surface to draw on.
-        """
-        screen.fill((0, 0, 0))
-        # THIS WAS DONE BY AI (for now)
-        # NOTE: @doruk & adrian pls improve the design and add some options perhaps
-        font = pygame.font.Font(None, 48)
-        text = font.render('Connecting...', True, (255, 255, 255))  # noqa: FBT003
-        screen.blit(text, (400 - text.get_width() // 2, 280))
-
-    def _draw_waiting(self, screen: pygame.Surface) -> None:
-        """Draw the waiting for players screen.
-
-        Args:
-            screen: The pygame surface to draw on.
-        """
-        # THIS WAS DONE BY AI (for now)
-        # NOTE: @doruk & adrian pls improve the design and add some options perhaps
-        screen.fill((0, 0, 0))
-        font = pygame.font.Font(None, 48)
-        text = font.render(
-            f'Waiting for players... ({self.player_count}/4)',
-            True,  # noqa: FBT003
-            (255, 255, 255),
-        )
-        screen.blit(text, (400 - text.get_width() // 2, 280))
-
-    def _draw_team_selection(self, screen: pygame.Surface) -> None:
-        """Draw the team selection screen."""
-        # this was AI generated for now
-        # @doruk & adrian pls improve the design
-        screen.fill((30, 30, 30))
-        font = pygame.font.Font(None, 48)
-        font_small = pygame.font.Font(None, 32)
-
-        title = font.render('Select Your Team', True, (255, 255, 255))  # noqa: FBT003
-        screen.blit(title, (400 - title.get_width() // 2, 50))
-
-        # Draw team labels
-        left_lbl = font.render('LEFT', True, (100, 150, 255))  # noqa: FBT003
-        right_lbl = font.render('RIGHT', True, (255, 150, 100))  # noqa: FBT003
-        screen.blit(left_lbl, (150 - left_lbl.get_width() // 2, 120))
-        screen.blit(right_lbl, (650 - right_lbl.get_width() // 2, 120))
-
-        # Draw players
-        y = 180
-        for pid, sel in self.team_selections.items():
-            team = sel['team']
-            confirmed = sel['confirmed']
-            is_me = pid == self.my_player_id
-            x = 150 if team == 'left' else 650 if team == 'right' else 400
-            color = (255, 255, 100) if is_me else (200, 200, 200)
-            if confirmed:
-                color = (100, 255, 100)
-            label = f'{pid}' + (' (YOU)' if is_me else '') + (' [OK]' if confirmed else '')
-            txt = font_small.render(label, True, color)  # noqa: FBT003
-            screen.blit(txt, (x - txt.get_width() // 2, y))
-            y += 50
-
-        # Instructions
-        if self.my_confirmed:
-            instr = 'Waiting for others...'
-        elif self.my_team is None:
-            instr = 'Press LEFT or RIGHT to select team'
-        else:
-            instr = 'Press ENTER to confirm'
-        instr_txt = font_small.render(instr, True, (180, 180, 180))  # noqa: FBT003
-        screen.blit(instr_txt, (400 - instr_txt.get_width() // 2, 450))
-
-    def _draw_game(self, _screen: pygame.Surface) -> None:
-        """Draw the game state.
-
-        Updates car and ball positions from the server game state and renders
-        the game using the PlayingGame instance.
-
-        Args:
-            _screen: The pygame surface (unused, rendering done via PlayingGame).
-        """
-        new_state = gamestate_to_lg(self.gamestate, self.game_playing.cars, self.game_playing.ball)
-
-        for i, sprite in enumerate(self.game_playing.cars):
-            server_car = cast('CarSprite', new_state[i])
-
-            sprite.position.x = server_car.position.x
-            sprite.position.y = server_car.position.y
-
-            sprite.heading = server_car.heading
-            sprite.speed = server_car.speed
-
-        # Update ball
-        server_ball = new_state[4]
-        self.game_playing.ball.pos.x = server_ball.pos.x
-        self.game_playing.ball.pos.y = server_ball.pos.y
-        self.game_playing.ball.rect.center = (round(server_ball.pos.x), round(server_ball.pos.y))
-
-        self.game_playing.timer = self.timer
-        # Update score
-        self.game_playing.score['left'] = self.gamestate.score.left
-        self.game_playing.score['right'] = self.gamestate.score.right
-
-        # Draw
-        self.game_playing.draw_game()
-        # add draw rectangle function here if necesarry
 
     def run_game_loop(self) -> None:
         """Run the game loop on the main thread.
