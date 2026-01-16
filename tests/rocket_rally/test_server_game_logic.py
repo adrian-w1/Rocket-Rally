@@ -58,6 +58,22 @@ def join_four_players(logic: ServerGameLogic, server: Server) -> GameSession:
     return logic.client_to_session['c0']
 
 
+# --- Test Multiple Messages Processing ---
+
+
+def test_process_updates_drains_queue(logic: ServerGameLogic, server: Server) -> None:
+    """process_updates drains all messages from the receive queue."""
+    q = server.receive_queue
+    q.put_nowait(('c0', {'type': 'join'}))
+    q.put_nowait(('c1', {'type': 'join'}))
+    q.put_nowait(('c2', {'type': 'join'}))
+    logic.process_updates()
+
+    session = logic.client_to_session['c0']
+    assert session.player_count() == 3
+    assert server.receive_queue.empty()
+
+
 # --- Test GameSession Player Management ---
 
 
