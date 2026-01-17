@@ -121,14 +121,14 @@ def test_click_outside_buttons_when_paused(game_screen: GameScreen) -> None:
     assert game_screen.paused is True
 
 
-def test_draw_game_screen_not_paused(game_screen: GameScreen, mock_game_logic: MagicMock) -> None:
+def test_draw_game_screen_not_paused(game_screen: GameScreen) -> None:
     """Test pause button state when not paused."""
     # Verify pause button exists and paused state is correct
     assert game_screen.paused is False
     assert game_screen.pause_button is not None
 
 
-def test_draw_game_screen_paused(game_screen: GameScreen, mock_game_logic: MagicMock) -> None:
+def test_draw_game_screen_paused(game_screen: GameScreen) -> None:
     """Test pause button state when paused."""
     game_screen.paused = True
 

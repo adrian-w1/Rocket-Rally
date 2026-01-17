@@ -98,6 +98,7 @@ def test_draw_waiting_state(lobby_screen: LobbyScreen, mock_game_logic: MagicMoc
     # Should not raise any exceptions
     lobby_screen.draw(screen)
 
+
 def test_draw_team_selection_state(lobby_screen: LobbyScreen, mock_game_logic: MagicMock) -> None:
     """Test drawing lobby in TEAM_SELECTION state."""
     mock_game_logic.state = ClientState.TEAM_SELECTION
