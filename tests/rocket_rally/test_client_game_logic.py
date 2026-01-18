@@ -14,7 +14,7 @@ from unittest.mock import patch
 import pytest
 
 from rocket_rally.client import GameClient
-from rocket_rally.client_game_logic import ClientState, GameLogic
+from rocket_rally.client_game_logic import ClientState, GameLogic  # type: ignore[attr-defined]
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -34,7 +34,7 @@ def client() -> GameClient:
 @pytest.fixture
 def logic(client: GameClient) -> Generator[GameLogic, None, None]:
     """Create a GameLogic instance with mocked pygame and PlayingGame."""
-    with patch('rocket_rally.client_game_logic.PlayingGame'):
+    with patch('rocket_rally.client_game_logic.PlayingGame'), patch('pygame.font.Font'):
         yield GameLogic(client)
 
 
