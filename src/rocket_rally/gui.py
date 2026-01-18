@@ -42,87 +42,50 @@ class PlayingGame:
         self.screen_width: int = 1200
         self.screen_height: int = 800
         self.screen = pygame.display.set_mode((self.screen_width, self.screen_height))
-        self.field_image = self.create_image(
-            pygame.image.load(
-                str(importlib.resources.files('rocket_rally') / 'assets' / 'field.png')
-            ).convert_alpha(),
-            1,
-        )
+        self.y_middle = (self.screen_height - self.field_height) // 2
 
-        icon_path = importlib.resources.files('rocket_rally') / 'assets' / 'game_icon.png'
-        self.game_icon = pygame.image.load(str(icon_path)).convert_alpha()
+        assets = importlib.resources.files('rocket_rally') / 'assets'
 
-        image_paths = [
-            importlib.resources.files('rocket_rally') / 'assets' / 'cars' / 'orange.png',
-            importlib.resources.files('rocket_rally') / 'assets' / 'cars' / 'blue.png',
-        ] * 2
+        def load_img(name: str, folder: str = '') -> pygame.Surface:
+            path = assets / folder / name
+            return pygame.image.load(str(path)).convert_alpha()
 
-        self.ball_image = self.create_image(
-            pygame.image.load(
-                str(importlib.resources.files('rocket_rally') / 'assets' / 'ball.png')
-            ),
-            0.07,
-        )
+        self.field_image = self.create_image(load_img('field.png'), 1.0)
+        self.field_height = self.field_image.get_height()
+        self.loading_bg = load_img('loading_screen.png')
+        self.lobby_bg = load_img('lobby.png')
+        self.game_icon = load_img('game_icon.png')
+        self.ball_image = self.create_image(load_img('ball.png'), 0.07)
 
-        self.car_images = [
-            self.create_image(pygame.image.load(str(path)).convert_alpha(), 0.05)
-            for path in image_paths
-        ]
+        car_colors = ['blue.png', 'orange.png'] * 2
+        self.car_images = [self.create_image(load_img(color, 'cars'), 0.05) for color in car_colors]
+
         # muss auf server passieren !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
         self.start_positions = [
-            (self.screen_width // 4, self.screen_height // 4),
-            (3 * self.screen_width // 4, self.screen_height // 4),
-            (self.screen_width // 4, 3 * self.screen_height // 4),
-            (3 * self.screen_width // 4, 3 * self.screen_height // 4),
+            (int(self.screen_width * x_factor), int(self.screen_height * y_factor))
+            for y_factor in [0.25, 0.75]
+            for x_factor in [0.25, 0.75]
         ]
 
-        self.start_angles_cars = [
-            0.0,
-            math.pi,
-            0.0,
-            math.pi,
-        ]
+        mid_x, mid_y = self.screen_width // 2, self.screen_height // 2
 
-        self.ball_start_position = [(self.screen_width // 2, self.screen_height // 2)]
-
-        # initialize walls
+        self.ball_start_position = (mid_x, mid_y)
+        self.start_angles_cars = [0.0, math.pi] * 2
+        self.timer = (0, 0)
+        self.score = {'left': 0, 'right': 0}
 
         self.walls = lg.create_screen_walls(self.screen_width, self.screen_height)
-
-        # initalize goals
-
         self.goals = lg.create_goals(self.screen_width, self.screen_height)
+        self.ball = lg.BallSprite(x=mid_x, y=mid_y, image=self.ball_image)
 
-        # initialize ball
-
-        self.ball = lg.BallSprite(
-            x=self.screen_width // 2, y=self.screen_height // 2, image=self.ball_image
-        )
-
-        # initialize cars
-
-        self.cars = []
-
+        self.car_group: pygame.sprite.Group[lg.CarSprite] = pygame.sprite.Group()
         for img, (x, y), heading in zip(
             self.car_images, self.start_positions, self.start_angles_cars, strict=True
         ):
             car = lg.CarSprite(x, y, img)
-
             car.heading = heading
-
             car.update_from_pos()
-
-            self.cars.append(car)
-
-        self.car_group = pygame.sprite.Group(self.cars)
-
-        self.timer = (0, 0)
-        self.font = pygame.font.SysFont(None, 48)
-        # goal counter
-        self.score = {
-            'left': 0,
-            'right': 0,
-        }
+            self.car_group.add(car)
 
     def create_image(self, image: pygame.Surface, size: float) -> pygame.Surface:
         """Resizes a pygame image proportionally based on screen width.
@@ -153,24 +116,24 @@ class PlayingGame:
         """
         self.field_height = self.field_image.get_height()
 
-        y_pos = (self.screen_height - self.field_height) // 2
-
         self.screen.fill('gray')
 
-        self.screen.blit(self.field_image, (0, y_pos))
+        self.screen.blit(self.field_image, (0, self.y_middle))
         self.screen.blit(self.ball_image, self.ball.rect)
         self.car_group.draw(self.screen)
         minutes, seconds = self.timer
         timer_text = f'{minutes:02d}:{seconds:02d}'
         antialias = True
-        text_surface = self.font.render(timer_text, antialias, (255, 255, 255))
-        self.screen.blit(text_surface, (10, 10))
 
-        # Draw score temporary, make better later
         font = pygame.font.Font(None, 48)
         score_text = f'{self.score["left"]} : {self.score["right"]}'
         text_surface = font.render(score_text, 1, (255, 255, 255))
         self.screen.blit(text_surface, (self.screen_width // 2 - text_surface.get_width() // 2, 20))
+
+        text_surface = font.render(timer_text, antialias, (255, 255, 255))
+        self.screen.blit(text_surface, (10, 10))
+
+        # Draw score temporary, make better later
 
     def draw_rectangles(self) -> None:
         """Draw rectangles of sprite entities and walls.
