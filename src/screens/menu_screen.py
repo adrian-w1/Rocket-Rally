@@ -42,8 +42,8 @@ class MenuScreen(BaseScreen):
         self.button_spacing = 20
 
         # Create button rectangles
-        center_x = 400
-        start_y = 280
+        center_x = 600  # Center for 1200px width
+        start_y = 320
 
         self.join_button = pygame.Rect(
             center_x - self.button_width // 2, start_y, self.button_width, self.button_height
@@ -87,7 +87,7 @@ class MenuScreen(BaseScreen):
 
         # Draw title
         title = self.font_title.render('ROCKET RALLY', True, self.title_color)  # noqa: FBT003
-        screen.blit(title, (400 - title.get_width() // 2, 120))
+        screen.blit(title, (600 - title.get_width() // 2, 150))
 
         # Get mouse position for hover effect
         mouse_pos = pygame.mouse.get_pos()

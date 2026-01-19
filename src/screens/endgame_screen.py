@@ -45,8 +45,8 @@ class EndgameScreen(BaseScreen):
         self.button_spacing = 20
 
         # Create button rectangles
-        center_x = 400
-        start_y = 420
+        center_x = 600  # Center for 1200px width
+        start_y = 500
 
         self.menu_button = pygame.Rect(
             center_x - self.button_width // 2, start_y, self.button_width, self.button_height
@@ -80,7 +80,7 @@ class EndgameScreen(BaseScreen):
 
         # Draw title
         title = self.font_title.render('GAME OVER', True, self.title_color)  # noqa: FBT003
-        screen.blit(title, (400 - title.get_width() // 2, 80))
+        screen.blit(title, (600 - title.get_width() // 2, 100))
 
         # Draw final score
         score_left = self.game_logic.gamestate.score.left
@@ -90,7 +90,7 @@ class EndgameScreen(BaseScreen):
             True,  # noqa: FBT003
             self.score_color,
         )
-        screen.blit(score_text, (400 - score_text.get_width() // 2, 200))
+        screen.blit(score_text, (600 - score_text.get_width() // 2, 250))
 
         # Draw winner text
         if score_left > score_right:
@@ -101,7 +101,7 @@ class EndgameScreen(BaseScreen):
             winner_text = "It's a Tie!"
 
         winner = self.font_button.render(winner_text, True, self.winner_color)  # noqa: FBT003
-        screen.blit(winner, (400 - winner.get_width() // 2, 310))
+        screen.blit(winner, (600 - winner.get_width() // 2, 380))
 
         # Get mouse position for hover effect
         mouse_pos = pygame.mouse.get_pos()
@@ -121,6 +121,3 @@ class EndgameScreen(BaseScreen):
             text_rect = text_surf.get_rect(center=button.center)
             screen.blit(text_surf, text_rect)
 
-        # Draw hint text
-        hint = self.font_hint.render('Press ENTER to continue', True, self.hint_color)  # noqa: FBT003
-        screen.blit(hint, (400 - hint.get_width() // 2, 550))

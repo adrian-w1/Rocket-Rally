@@ -380,7 +380,7 @@ class GameLogic:
         """
         pygame.init()
         pygame.display.set_icon(self.game_playing.game_icon)
-        screen = pygame.display.set_mode((800, 600))
+        screen = pygame.display.set_mode((1200, 800))
         pygame.display.set_caption('Rocket Rally Client')
         clock = pygame.time.Clock()
 

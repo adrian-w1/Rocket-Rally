@@ -63,7 +63,7 @@ def test_quit_button_click(endgame_screen: EndgameScreen, mock_game_logic: Magic
 
 def test_draw_endgame_screen(endgame_screen: EndgameScreen) -> None:
     """Test drawing the endgame screen."""
-    screen = pygame.display.set_mode((800, 600))
+    screen = pygame.display.set_mode((1200, 800))
 
     # Should not raise any exceptions
     endgame_screen.draw(screen)
@@ -74,7 +74,7 @@ def test_draw_with_team_a_winning(
 ) -> None:
     """Test drawing when Team A wins."""
     mock_game_logic.gamestate.score = Score(left=5, right=2)
-    screen = pygame.display.set_mode((800, 600))
+    screen = pygame.display.set_mode((1200, 800))
 
     # Should not raise any exceptions
     endgame_screen.draw(screen)
@@ -85,7 +85,7 @@ def test_draw_with_team_b_winning(
 ) -> None:
     """Test drawing when Team B wins."""
     mock_game_logic.gamestate.score = Score(left=1, right=4)
-    screen = pygame.display.set_mode((800, 600))
+    screen = pygame.display.set_mode((1200, 800))
 
     # Should not raise any exceptions
     endgame_screen.draw(screen)
@@ -94,7 +94,7 @@ def test_draw_with_team_b_winning(
 def test_draw_with_tie(endgame_screen: EndgameScreen, mock_game_logic: MagicMock) -> None:
     """Test drawing when game ends in a tie."""
     mock_game_logic.gamestate.score = Score(left=3, right=3)
-    screen = pygame.display.set_mode((800, 600))
+    screen = pygame.display.set_mode((1200, 800))
 
     # Should not raise any exceptions
     endgame_screen.draw(screen)

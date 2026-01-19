@@ -61,8 +61,8 @@ class LobbyScreen(BaseScreen):
         self.button_height = 60
 
         # Create button rectangles
-        self.ready_button = pygame.Rect(150, 530, self.button_width, self.button_height)
-        self.exit_button = pygame.Rect(450, 530, self.button_width, self.button_height)
+        self.ready_button = pygame.Rect(350, 700, self.button_width, self.button_height)
+        self.exit_button = pygame.Rect(650, 700, self.button_width, self.button_height)
 
         # Player ready states (track which players are ready)
         self.ready_states: dict[str, bool] = {}
@@ -96,7 +96,7 @@ class LobbyScreen(BaseScreen):
         elif self.game_logic.state == ClientState.TEAM_SELECTION:
             # Draw title for lobby
             title = self.font_title.render('LOBBY', True, self.text_color)  # noqa: FBT003 TODO
-            screen.blit(title, (400 - title.get_width() // 2, 50))
+            screen.blit(title, (600 - title.get_width() // 2, 50))
             self._draw_lobby_content(screen)
 
     def _draw_connecting(self, screen: pygame.Surface) -> None:
@@ -106,7 +106,7 @@ class LobbyScreen(BaseScreen):
             screen: The pygame surface to draw on.
         """
         text = self.font_label.render('Connecting...', True, self.text_color)  # noqa: FBT003 TODO
-        screen.blit(text, (400 - text.get_width() // 2, 280))
+        screen.blit(text, (600 - text.get_width() // 2, 380))
 
     def _draw_waiting(self, screen: pygame.Surface) -> None:
         """Draw the waiting for players message.
@@ -120,7 +120,7 @@ class LobbyScreen(BaseScreen):
             True,  # noqa: FBT003 TODO
             self.text_color,
         )
-        screen.blit(text, (400 - text.get_width() // 2, 280))
+        screen.blit(text, (600 - text.get_width() // 2, 380))
 
     def _draw_lobby_content(self, screen: pygame.Surface) -> None:
         """Draw the lobby with teams and players.
@@ -139,10 +139,10 @@ class LobbyScreen(BaseScreen):
             screen: The pygame surface to draw on.
         """
         team_a_label = self.font_label.render('Team A', True, self.text_color)  # noqa: FBT003 TODO
-        screen.blit(team_a_label, (120, 120))
+        screen.blit(team_a_label, (220, 120))
 
         team_b_label = self.font_label.render('Team B', True, self.text_color)  # noqa: FBT003 TODO
-        screen.blit(team_b_label, (600, 120))
+        screen.blit(team_b_label, (800, 120))
 
     def _draw_players(self, screen: pygame.Surface) -> None:
         """Draw all players in their respective teams.
@@ -199,18 +199,18 @@ class LobbyScreen(BaseScreen):
         """
         if team == 'left':
             return (
-                100,
+                200,
                 start_y + counts.left * (box_height + spacing),
                 PlayerCounts(counts.left + 1, counts.right, counts.unassigned),
             )
         if team == 'right':
             return (
-                500,
+                700,
                 start_y + counts.right * (box_height + spacing),
                 PlayerCounts(counts.left, counts.right + 1, counts.unassigned),
             )
         return (
-            300,
+            450,
             start_y + counts.unassigned * (box_height + spacing),
             PlayerCounts(counts.left, counts.right, counts.unassigned + 1),
         )

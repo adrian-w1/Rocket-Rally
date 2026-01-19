@@ -542,7 +542,7 @@ class ServerGameLogic:
         session.gamestate.score.left = session.physics.score['left']
         session.gamestate.score.right = session.physics.score['right']
 
-        if session.gamestate.tick >= 600:  # 10 seconds at 60 ticks/sec
+        if session.gamestate.tick >= 18000:  # 5 minutes at 60 ticks/sec
             self._end_session(session, 'time_ended')
 
     async def run_logic_loop(self) -> None:
