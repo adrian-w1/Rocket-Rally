@@ -64,7 +64,7 @@ class PlayingGame:
             0.06,
         )
 
-        car_images = [
+        self.car_images = [
             self.create_image(pygame.image.load(str(path)).convert_alpha(), 0.03)
             for path in image_paths
         ]
