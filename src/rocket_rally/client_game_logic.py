@@ -74,6 +74,7 @@ class GameLogic:
         self.menu_screen = MenuScreen(self)
         self.lobby_screen = LobbyScreen(self)
         self.game_screen = GameScreen(self)
+        self._endgame_font: pygame.font.Font | None = None
 
     def process_messages(self) -> None:
         """Process all pending messages from the server.
@@ -103,6 +104,7 @@ class GameLogic:
         # NOTE: we can change this later to only reset the disconnected player
         # NOTE: this is only for the MVP
         if msg_type == 'disconnected':
+            print('Received disconnected message')
             self.reset_to_menu()
             return
         # Otherwise do different things depending on state
@@ -118,6 +120,9 @@ class GameLogic:
                 self._handle_team_selection_state(msg_type, msg)
             case ClientState.PLAYING:
                 self._handle_playing_state(msg_type, msg)
+            case ClientState.GAME_OVER:
+                # Ignore messages in GAME_OVER state, waiting for user input
+                pass
 
     def reset_to_menu(self) -> None:
         """Reset client state to menu.
@@ -125,6 +130,7 @@ class GameLogic:
         Clears the player count and game state, returning the client to the
         initial menu state.
         """
+        print(f'Resetting to menu from state: {self.state}')
         self.state = ClientState.MENU
         self.player_count = 0
         # NOTE: it is important that we reset this here, we have seen otherwise weird behavior
@@ -225,7 +231,13 @@ class GameLogic:
                     (self.gamestate.tick // self.gamestate.tick_rate) % 60,
                 )
             case 'game_over':
-                self.reset_to_menu()
+                reason = msg.get('reason')
+                print(f'Received game_over with reason: {reason}')
+                if reason == 'time_ended':
+                    self.state = ClientState.GAME_OVER
+                else:
+                    # server_shutdown, player_left, etc. -> return to menu
+                    self.reset_to_menu()
                 self.client.signal_disconnect()
             case _:
                 # Fail-safe: ignore unexpected messages
@@ -255,8 +267,8 @@ class GameLogic:
                 | ClientState.TEAM_SELECTION
             ):
                 self._process_lobby_input(events)
-            case _:
-                pass
+            case ClientState.GAME_OVER:
+                self._process_endgame_input(events)
 
     def _process_menu_input(self, events: list[pygame.event.Event]) -> None:
         """Process menu input.
@@ -325,6 +337,29 @@ class GameLogic:
         if dx != 0 or dy != 0:
             self.client.put_to_send_queue({'type': 'input', 'dx': dx, 'dy': dy})
 
+    def _process_endgame_input(self, events: list[pygame.event.Event]) -> None:
+        """Process endgame screen input."""
+        for event in events:
+            if event.type == pygame.KEYDOWN and event.key == pygame.K_RETURN:
+                self.reset_to_menu()
+
+    def _draw_endgame(self, screen: pygame.Surface) -> None:
+        """Draw simple endgame screen with final score."""
+        screen.fill((30, 30, 50))
+        if self._endgame_font is None:
+            self._endgame_font = pygame.font.Font(None, 64)
+        font = self._endgame_font
+        title = font.render('Game Over', True, (255, 255, 255))
+        score_text = font.render(
+            f'{self.gamestate.score.left} - {self.gamestate.score.right}',
+            True,
+            (255, 255, 0),
+        )
+        hint = font.render('Press ENTER', True, (180, 180, 180))
+        screen.blit(title, (400 - title.get_width() // 2, 200))
+        screen.blit(score_text, (400 - score_text.get_width() // 2, 300))
+        screen.blit(hint, (400 - hint.get_width() // 2, 400))
+
     def draw(self, screen: pygame.Surface) -> None:
         """Draw based on current state.
 
@@ -345,6 +380,8 @@ class GameLogic:
                 self.lobby_screen.draw(screen)
             case ClientState.PLAYING:
                 self.game_screen.draw(screen)
+            case ClientState.GAME_OVER:
+                self._draw_endgame(screen)
         pygame.display.flip()
 
     def run_game_loop(self) -> None:

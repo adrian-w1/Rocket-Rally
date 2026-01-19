@@ -172,6 +172,7 @@ class GameClient:
             # Attempt connection
             try:
                 reader, writer = await asyncio.open_connection(self.server_ip, self.port)
+                print('Connected to server')
             except (ConnectionRefusedError, OSError):
                 print('Could not connect to server.')
                 # Send disconnected message to game logic
@@ -186,6 +187,7 @@ class GameClient:
             # Send join message to server to request joining a session
             join_msg: JoinMessage = {'type': 'join'}
             self.put_to_send_queue(join_msg)
+            print('Join message queued')
 
             # Wait for disconnect_event or stop_event (interrupt-based)
             await self._async_disconnect_event.wait()
@@ -199,13 +201,7 @@ class GameClient:
             with contextlib.suppress(Exception):
                 await writer.wait_closed()
 
-            # Clear queues for fresh state
-            # inspired by: https://stackoverflow.com/questions/6517953/clear-all-items-from-the-queue
-            while True:
-                try:
-                    self.receive_queue.get_nowait()
-                except queue.Empty:
-                    break
+            # Clear send queue only - receive queue is processed by game logic
             while True:
                 try:
                     self.send_queue.get_nowait()
@@ -220,6 +216,7 @@ class GameClient:
         # this was suggested by AI
         if self.asyncio_loop and self._async_connect_event:
             self.asyncio_loop.call_soon_threadsafe(self._async_connect_event.set)
+            print('Connect signal sent')
 
     def signal_disconnect(self) -> None:
         """Signal the network thread to disconnect. Thread-safe."""

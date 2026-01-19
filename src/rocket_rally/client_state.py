@@ -25,3 +25,4 @@ class ClientState(Enum):
     WAITING_FOR_PLAYERS = auto()
     TEAM_SELECTION = auto()
     PLAYING = auto()
+    GAME_OVER = auto()
