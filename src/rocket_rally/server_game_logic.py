@@ -22,7 +22,7 @@ from rocket_rally.gamestate import (
 )
 from rocket_rally.gui import PlayingGame
 from rocket_rally.logic import handle_all_car_collisions, reset_game
-from rocket_rally.server_state import SessionState
+from rocket_rally.server_state import SessionState as SessionState  # noqa: PLC0414
 
 if TYPE_CHECKING:
     from rocket_rally.message_format import (
@@ -440,7 +440,7 @@ class ServerGameLogic:
             if msg['dx'] == 1:
                 cars[PlayerID[player_id].value].turn(4.0)
 
-    def process_updates(self) -> None:
+    def process_updates(self) -> None:  # noqa: C901
         """Process game updates.
 
         Called at the end of each game loop iteration. Drains the receive queue
@@ -542,7 +542,7 @@ class ServerGameLogic:
         session.gamestate.score.left = session.physics.score['left']
         session.gamestate.score.right = session.physics.score['right']
 
-        if session.gamestate.tick >= 600:  # TODO: change back to 18000 (5 min)
+        if session.gamestate.tick >= 18000:
             self._end_session(session, 'time_ended')
 
     async def run_logic_loop(self) -> None:
