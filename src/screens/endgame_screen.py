@@ -86,7 +86,9 @@ class EndgameScreen(BaseScreen):
         score_left = self.game_logic.gamestate.score.left
         score_right = self.game_logic.gamestate.score.right
         score_text = self.font_score.render(
-            f'{score_left} - {score_right}', True, self.score_color  # noqa: FBT003
+            f'{score_left} - {score_right}',
+            True, # noqa: FBT003
+            self.score_color,
         )
         screen.blit(score_text, (400 - score_text.get_width() // 2, 200))
 
