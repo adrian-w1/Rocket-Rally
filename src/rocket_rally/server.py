@@ -93,6 +93,9 @@ class Server:
                 try:
                     # decode message
                     msg = json.loads(data.decode())
+                    msg_type = msg.get('type')
+                    if msg_type != 'input':
+                        print(f'Server received: {msg_type} from {client_id}')
                     # push data to receive queue for game logic
                     self.receive_queue.put_nowait((client_id, msg))
                 except json.JSONDecodeError:
@@ -136,14 +139,29 @@ class Server:
         except asyncio.CancelledError:
             pass
 
-    def _handle_signal(self, _signum: int, _frame: object) -> None:
+    async def _flush_send_queue(self) -> None:
+        """Flush all pending messages in the send queue to clients."""
+        while not self.send_queue.empty():
+            try:
+                client_ids, msg = self.send_queue.get_nowait()
+                for client_id in client_ids:
+                    writer = self.client_id_to_writer.get(client_id)
+                    if writer is None:
+                        print(f'No writer for client {client_id}')
+                        continue
+                    try:
+                        writer.write(msg)
+                        await writer.drain()
+                        print(f'Flushed message to {client_id}')
+                    except OSError as e:
+                        print(f'Failed to flush to {client_id}: {e}')
+            except asyncio.QueueEmpty:
+                break
+
+    def _handle_signal(self) -> None:
         """Handle shutdown signals.
 
         Sets the stop event to trigger graceful shutdown.
-
-        Args:
-            _signum: The signal number (unused).
-            _frame: The current stack frame (unused).
         """
         print('\nReceived signal. Shutting down...')
         self.stop_event.set()
@@ -154,9 +172,10 @@ class Server:
         Starts the TCP server, game logic loop, and broadcast sender.
         Handles graceful shutdown when stop_event is set.
         """
-        # Sigint == Ctrl+C and Sigterm == kill terminal, https://docs.python.org/3/library/signal.html
+        # Use asyncio-safe signal handling
+        loop = asyncio.get_running_loop()
         for sig in (signal.SIGINT, signal.SIGTERM):
-            signal.signal(sig, self._handle_signal)
+            loop.add_signal_handler(sig, self._handle_signal)
 
         server = await asyncio.start_server(self.handle_client, SERVER_IP, PORT)
         print(f'Server running on {SERVER_IP}:{PORT} (Ctrl+C to quit)')
@@ -173,6 +192,10 @@ class Server:
             # changed order of the shutdown process to be more graceful, AI-assisted troubleshooting
             print('Stopping server...')
             self.stop_event.set()
+            # End all active sessions before canceling tasks
+            self.game_logic.shutdown()
+            # Flush remaining messages to clients before shutting down
+            await self._flush_send_queue()
             # Cancel internal tasks first
             logic_task.cancel()
             broadcast_task.cancel()
@@ -182,6 +205,9 @@ class Server:
                 task.cancel()
             # Wait for tasks to finish
             await asyncio.gather(*tasks, return_exceptions=True)
+            # Remove signal handlers
+            for sig in (signal.SIGINT, signal.SIGTERM):
+                loop.remove_signal_handler(sig)
             # Close server
             server.close()
             await server.wait_closed()

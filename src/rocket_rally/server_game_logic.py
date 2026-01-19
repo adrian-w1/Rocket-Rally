@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from enum import Enum, auto
+from enum import Enum
 from typing import TYPE_CHECKING, cast
 
 from rocket_rally.gamestate import (
@@ -22,6 +22,7 @@ from rocket_rally.gamestate import (
 )
 from rocket_rally.gui import PlayingGame
 from rocket_rally.logic import handle_all_car_collisions, reset_game
+from rocket_rally.server_state import SessionState
 
 if TYPE_CHECKING:
     from rocket_rally.message_format import (
@@ -53,27 +54,6 @@ class PlayerID(Enum):
     p2 = 1
     p3 = 2
     p4 = 3
-
-
-class SessionState(Enum):
-    """Session state machine states.
-
-    Defines the possible states for a single game session.
-
-    Note:
-        This is only for the single Game Session and not the server state machine.
-
-    Attributes:
-        WAITING_FOR_PLAYERS: Session is waiting for 4 players to join.
-        TEAM_SELECTION: Players are selecting their teams.
-        PLAYING: Game is in progress.
-        GAME_OVER: Game has ended.
-    """
-
-    WAITING_FOR_PLAYERS = auto()
-    TEAM_SELECTION = auto()
-    PLAYING = auto()
-    GAME_OVER = auto()
 
 
 class GameSession:
@@ -314,20 +294,8 @@ class ServerGameLogic:
 
         match session.state:
             case SessionState.PLAYING:
-                # Game was in progress - end it for everyone
-                session.state = SessionState.GAME_OVER
                 session.remove_player(client_id)
-
-                # Notify remaining players
-                game_over_msg: GameOverMessage = {'type': 'game_over', 'reason': 'player_left'}
-                self._send_to_session(session, game_over_msg)
-
-                # Clean up remaining players from tracking
-                session.remove_all_players()
-
-                # Remove session, using discard according to this: https://discuss.python.org/t/sets-discard-vs-remove/12269
-                self.sessions.discard(session)
-                print(f'Session {session.session_id} ended (player left)')
+                self._end_session(session, 'player_left')
 
             case SessionState.WAITING_FOR_PLAYERS:
                 # Still waiting - just remove the player
@@ -346,14 +314,8 @@ class ServerGameLogic:
                     self._send_to_session(session, waiting_msg)
 
             case SessionState.TEAM_SELECTION:
-                # Player left during team selection - end session
-                session.state = SessionState.GAME_OVER
                 session.remove_player(client_id)
-                end_msg: GameOverMessage = {'type': 'game_over', 'reason': 'player_left'}
-                self._send_to_session(session, end_msg)
-                session.remove_all_players()
-                self.sessions.discard(session)
-                print(f'Session {session.session_id} ended (player left during team selection)')
+                self._end_session(session, 'player_left')
 
     def _broadcast_team_selection_state(self, session: GameSession) -> None:
         """Broadcast team selection state to all clients in session."""
@@ -420,6 +382,24 @@ class ServerGameLogic:
             return False
         return True
 
+    def _end_session(self, session: GameSession, reason: str) -> None:
+        """End a session and notify all clients."""
+        session.state = SessionState.GAME_OVER
+        game_over_msg: GameOverMessage = {'type': 'game_over', 'reason': reason}
+        client_ids = list(session.client_to_player.keys())
+        print(f'Sending game_over to clients: {client_ids}')
+        self._send_to_session(session, game_over_msg)
+        for client_id in client_ids:
+            self.client_to_session.pop(client_id, None)
+        session.remove_all_players()
+        self.sessions.discard(session)
+        print(f'Session {session.session_id} ended ({reason})')
+
+    def shutdown(self) -> None:
+        """End all active sessions gracefully."""
+        for session in list(self.sessions):
+            self._end_session(session, 'server_shutdown')
+
     def _start_game(self, session: GameSession) -> None:
         """Store final team assignments and start game."""
         # first store the final team assignments
@@ -479,6 +459,7 @@ class ServerGameLogic:
                 msg_type = cast('str', msg.get('type'))
                 match msg_type:
                     case 'join':
+                        print(f'Processing join for {client_id}')
                         self._handle_join(client_id)
                     case 'leave':
                         self._handle_leave(client_id)
@@ -494,10 +475,13 @@ class ServerGameLogic:
         except asyncio.QueueEmpty:
             pass
 
-        # Broadcast state to all playing sessions
-        for session in self.sessions:
+        # Broadcast state to all playing sessions (copy to avoid modification during iteration)
+        for session in list(self.sessions):
             if session.state == SessionState.PLAYING:
                 self.update_session(session)
+                # Check if session was ended during update
+                if session.state != SessionState.PLAYING:
+                    continue
                 # using our helper function to convert the game state to a json string
                 state_msg = gamestate_to_json(session.gamestate)
                 # we can put one item as tuple in the send queue at once
@@ -559,11 +543,11 @@ class ServerGameLogic:
         session.gamestate.ball.vel.x = session.physics.ball.vel.x
         session.gamestate.ball.vel.y = session.physics.ball.vel.y
         session.gamestate.tick += 1
-        if session.gamestate.tick == 18000:
-            session.state = SessionState.GAME_OVER
-
         session.gamestate.score.left = session.physics.score['left']
         session.gamestate.score.right = session.physics.score['right']
+
+        if session.gamestate.tick >= 600:  # TODO: change back to 18000 (5 min)
+            self._end_session(session, 'time_ended')
 
     async def run_logic_loop(self) -> None:
         """Run the game logic loop at a fixed tick rate.
