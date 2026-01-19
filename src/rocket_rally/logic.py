@@ -159,6 +159,49 @@ def create_goals(
     return goal_left, goal_right
 
 
+class BoostSprite(pygame.sprite.Sprite):
+    """A goal sprite."""
+
+    def __init__(
+        self, x: int, y: int, width: int, height: int, color: tuple[int, int, int] = (80, 80, 80)
+    ) -> None:
+        """Initialize a goal sprite.
+
+        Args:
+            x: float (x starting position)
+            y: float (y starting position)
+            width: int (of wall)
+            height: int (of wall)
+            color: tuple[int, int, int]
+        """
+        pygame.sprite.Sprite.__init__(self)
+
+        self.image = pygame.Surface((width, height))
+        self.image.fill(color)
+        self.rect = self.image.get_rect(topleft=(x, y))
+        self.mask = pygame.mask.from_surface(self.image)
+
+
+def create_boosts(boost_width: int = 20) -> Group[BoostSprite]:
+    """Create two goals on the left and right side of the screen.
+
+    Args:
+        screen_width: int
+        screen_height: int
+        boost_width: int
+    """
+    boosts: Group[BoostSprite] = pygame.sprite.Group()
+    # top left
+    boosts.add(BoostSprite(165, 120, boost_width, boost_width))
+    # top right
+    boosts.add(BoostSprite(1058, 120, boost_width, boost_width))
+    # bottom left
+    boosts.add(BoostSprite(165, 717, boost_width, boost_width))
+    # bottom right
+    boosts.add(BoostSprite(1058, 717, boost_width, boost_width))
+    return boosts
+
+
 class BallSprite(pygame.sprite.Sprite):
     """A ball with friction, bouncing, and collisions."""
 
