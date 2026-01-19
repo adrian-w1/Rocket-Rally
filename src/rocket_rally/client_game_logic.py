@@ -342,18 +342,18 @@ class GameLogic:
 
     def _draw_endgame(self, screen: pygame.Surface) -> None:
         """Draw simple endgame screen with final score."""
-        # @Doruk pls implement this here :) 
+        # @Doruk pls implement this here :)
         screen.fill((30, 30, 50))
         if self._endgame_font is None:
             self._endgame_font = pygame.font.Font(None, 64)
         font = self._endgame_font
-        title = font.render('Game Over', True, (255, 255, 255))
+        title = font.render('Game Over', True, (255, 255, 255))  # noqa: FBT003
         score_text = font.render(
             f'{self.gamestate.score.left} - {self.gamestate.score.right}',
-            True,
+            True,  # noqa: FBT003
             (255, 255, 0),
         )
-        hint = font.render('Press ENTER', True, (180, 180, 180))
+        hint = font.render('Press ENTER', True, (180, 180, 180))  # noqa: FBT003
         screen.blit(title, (400 - title.get_width() // 2, 200))
         screen.blit(score_text, (400 - score_text.get_width() // 2, 300))
         screen.blit(hint, (400 - hint.get_width() // 2, 400))

@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import signal
 from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
@@ -146,7 +145,7 @@ class TestServerBasics:
 
     def test_signal_handler(self, async_server: Server) -> None:
         """Verify signal handling correctly sets the stop event."""
-        async_server._handle_signal(signal.SIGINT, None)  # noqa: SLF001
+        async_server._handle_signal()  # noqa: SLF001
         assert async_server.stop_event.is_set()
 
 
