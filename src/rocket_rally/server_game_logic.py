@@ -386,14 +386,11 @@ class ServerGameLogic:
         """End a session and notify all clients."""
         session.state = SessionState.GAME_OVER
         game_over_msg: GameOverMessage = {'type': 'game_over', 'reason': reason}
-        client_ids = list(session.client_to_player.keys())
-        print(f'Sending game_over to clients: {client_ids}')
         self._send_to_session(session, game_over_msg)
-        for client_id in client_ids:
+        for client_id in list(session.client_to_player.keys()):
             self.client_to_session.pop(client_id, None)
         session.remove_all_players()
         self.sessions.discard(session)
-        print(f'Session {session.session_id} ended ({reason})')
 
     def shutdown(self) -> None:
         """End all active sessions gracefully."""
@@ -459,7 +456,6 @@ class ServerGameLogic:
                 msg_type = cast('str', msg.get('type'))
                 match msg_type:
                     case 'join':
-                        print(f'Processing join for {client_id}')
                         self._handle_join(client_id)
                     case 'leave':
                         self._handle_leave(client_id)

@@ -93,9 +93,6 @@ class Server:
                 try:
                     # decode message
                     msg = json.loads(data.decode())
-                    msg_type = msg.get('type')
-                    if msg_type != 'input':
-                        print(f'Server received: {msg_type} from {client_id}')
                     # push data to receive queue for game logic
                     self.receive_queue.put_nowait((client_id, msg))
                 except json.JSONDecodeError:
@@ -147,14 +144,12 @@ class Server:
                 for client_id in client_ids:
                     writer = self.client_id_to_writer.get(client_id)
                     if writer is None:
-                        print(f'No writer for client {client_id}')
                         continue
                     try:
                         writer.write(msg)
                         await writer.drain()
-                        print(f'Flushed message to {client_id}')
-                    except OSError as e:
-                        print(f'Failed to flush to {client_id}: {e}')
+                    except OSError:
+                        pass
             except asyncio.QueueEmpty:
                 break
 

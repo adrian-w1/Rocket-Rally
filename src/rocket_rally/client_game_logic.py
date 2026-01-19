@@ -104,7 +104,6 @@ class GameLogic:
         # NOTE: we can change this later to only reset the disconnected player
         # NOTE: this is only for the MVP
         if msg_type == 'disconnected':
-            print('Received disconnected message')
             self.reset_to_menu()
             return
         # Otherwise do different things depending on state
@@ -130,7 +129,6 @@ class GameLogic:
         Clears the player count and game state, returning the client to the
         initial menu state.
         """
-        print(f'Resetting to menu from state: {self.state}')
         self.state = ClientState.MENU
         self.player_count = 0
         # NOTE: it is important that we reset this here, we have seen otherwise weird behavior
@@ -232,7 +230,6 @@ class GameLogic:
                 )
             case 'game_over':
                 reason = msg.get('reason')
-                print(f'Received game_over with reason: {reason}')
                 if reason == 'time_ended':
                     self.state = ClientState.GAME_OVER
                 else:
@@ -345,6 +342,7 @@ class GameLogic:
 
     def _draw_endgame(self, screen: pygame.Surface) -> None:
         """Draw simple endgame screen with final score."""
+        # @Doruk pls implement this here :) 
         screen.fill((30, 30, 50))
         if self._endgame_font is None:
             self._endgame_font = pygame.font.Font(None, 64)

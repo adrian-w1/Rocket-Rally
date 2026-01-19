@@ -172,7 +172,6 @@ class GameClient:
             # Attempt connection
             try:
                 reader, writer = await asyncio.open_connection(self.server_ip, self.port)
-                print('Connected to server')
             except (ConnectionRefusedError, OSError):
                 print('Could not connect to server.')
                 # Send disconnected message to game logic
@@ -187,7 +186,6 @@ class GameClient:
             # Send join message to server to request joining a session
             join_msg: JoinMessage = {'type': 'join'}
             self.put_to_send_queue(join_msg)
-            print('Join message queued')
 
             # Wait for disconnect_event or stop_event (interrupt-based)
             await self._async_disconnect_event.wait()
@@ -216,7 +214,6 @@ class GameClient:
         # this was suggested by AI
         if self.asyncio_loop and self._async_connect_event:
             self.asyncio_loop.call_soon_threadsafe(self._async_connect_event.set)
-            print('Connect signal sent')
 
     def signal_disconnect(self) -> None:
         """Signal the network thread to disconnect. Thread-safe."""
