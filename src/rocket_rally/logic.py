@@ -300,7 +300,7 @@ class CarSprite(pygame.sprite.Sprite):
 
         # Physics parameters
         self.max_speed: float = 5.5
-        self.max_reverse_speed: float = 4.0
+        self.max_reverse_speed: float = 4.5
         self.heading: float = 0.0  # the direction where the car is looking
         self.speed: float = 0.0  # how fast the car is moving, always positive
 
@@ -475,55 +475,48 @@ class CarSprite(pygame.sprite.Sprite):
 
 # NOT a car method just a function to call
 def handle_all_car_collisions(car_group: pygame.sprite.Group[CarSprite]) -> None:
-    """Handles collisions between all cars in a sprite group.
-
-    Iterates through all unique pairs of cars using a nested loop.
-    Upon collision, cars are pushed apart and their velocities are
-    recalculated based on a reflection and momentum transfer model.
+    """Check for collisions between all car combinations and resolve.
 
     Args:
-        car_group: Pygame sprite group.
+        car_group: Pygame sprite group containing all cars
     """
     cars = list(car_group.sprites())
 
-    for i in range(len(cars)):
-        for j in range(i + 1, len(cars)):
-            car_a = cars[i]
-            car_b = cars[j]
-
-            # Skip mask checks if rects don't touch
+    for i, car_a in enumerate(cars):
+        for car_b in cars[i + 1 :]:
             if not car_a.rect.colliderect(car_b.rect):
                 continue
 
-            # Collision check using masks
             offset = (car_b.rect.left - car_a.rect.left, car_b.rect.top - car_a.rect.top)
-            overlap_point = car_a.mask.overlap(car_b.mask, offset)
+            if not car_a.mask.overlap(car_b.mask, offset):
+                continue
 
-            if overlap_point:
-                # Calculate collision normal
-                collision_vec = car_b.position - car_a.position
+            # Vector from car a to car b
+            collision_vec = car_b.position - car_a.position
+            if collision_vec.length() == 0:
+                collision_vec = pygame.math.Vector2(0.1, 0)
+            normal = collision_vec.normalize()
 
-                # Prevent division by zero if cars are at exact same position (Ai suggestion)
-                if collision_vec.length() == 0:
-                    collision_vec = pygame.math.Vector2(0.1, 0)
+            # separate relative velocity along the normal
+            relative_vel = car_b.velocity - car_a.velocity
+            vel_along_normal = relative_vel.dot(normal)
+            if vel_along_normal > 0:
+                continue
 
-                normal = collision_vec.normalize()
+            impulse_strength = -0.05 * vel_along_normal
+            impulse = normal * impulse_strength * 0.5
 
-                # Separate the cars to prevent them from getting stuck (Anti-Stuck, Ai suggestion)
-                push_dist = 2.0
-                car_a.position -= normal * push_dist
-                car_b.position += normal * push_dist
+            car_a.velocity -= impulse * 0.8
+            car_b.velocity += impulse * 0.1
 
-                # Combine surface reflection with energy exchange
-                temp_vel_a = car_a.velocity * 0.5
-                car_a.velocity = car_a.velocity.reflect(normal) * 0.3 + car_b.velocity * 0.4
-                car_b.velocity = car_b.velocity.reflect(normal) * 0.3 + temp_vel_a
+            push_dist = 2.0
+            car_a.position -= normal * push_dist
+            car_b.position += normal * push_dist
 
-                # Synchronize physical state with sprite properties
-                car_a.update_from_pos()
-                car_b.update_from_pos()
-                car_a.speed = car_a.velocity.length()
-                car_b.speed = car_b.velocity.length()
+            car_a.update_from_pos()
+            car_b.update_from_pos()
+            car_a.speed = car_a.velocity.length()
+            car_b.speed = car_b.velocity.length()
 
 
 def reset_game(
