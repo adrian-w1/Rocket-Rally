@@ -81,6 +81,7 @@ class PlayingGame:
         self.score = {'left': 0, 'right': 0}
 
         self.walls = lg.create_screen_walls(self.screen_width, self.screen_height)
+        self.boosts = lg.create_boosts()
         self.goals = lg.create_goals(self.screen_width, self.screen_height)
         self.ball = lg.BallSprite(x=mid_x, y=mid_y, image=self.ball_image)
 
@@ -131,6 +132,7 @@ class PlayingGame:
         self.screen.blit(self.ball_image, self.ball.rect)
         self.car_group.draw(self.screen)
         self._draw_player_indicator(my_player_id)
+        self.boosts.draw(self.screen)  # for now
         minutes, seconds = self.timer
         timer_text = f'{minutes:02d}:{seconds:02d}'
         antialias = True
