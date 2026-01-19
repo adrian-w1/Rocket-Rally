@@ -70,7 +70,7 @@ def test_initial_car_positions(game_instance: PlayingGame) -> None:
     Compares the full list of actual car rectangle centers against the
     expected start_positions defined in the game instance.
     """
-    actual_positions = [car.rect.center for car in game_instance.cars]
+    actual_positions = [car.rect.center for car in game_instance.car_group]
 
     assert actual_positions == game_instance.start_positions
 
@@ -83,11 +83,11 @@ def test_number_of_entities(game_instance: PlayingGame) -> None:
     goals, and ball.
     """
     assert len(game_instance.walls) == 12
-    assert len(game_instance.cars) == 4
+    assert len(game_instance.car_group) == 4
     assert len(game_instance.goals) == 2
 
     assert len(game_instance.car_group) == 4
-    for car in game_instance.cars:
+    for car in game_instance.car_group:
         assert car in game_instance.car_group
 
     assert isinstance(game_instance.ball, BallSprite)
