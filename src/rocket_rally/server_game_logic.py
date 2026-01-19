@@ -449,18 +449,19 @@ class ServerGameLogic:
         player_id = session.client_to_player.get(client_id)
         if player_id is None or player_id not in session.gamestate.players:
             return
+        cars = list(session.physics.car_group.sprites())
 
         # Apply movement
         if 'dx' in msg and isinstance(msg['dx'], (int, float)):
             if msg['dy'] == -1:
-                session.physics.cars[PlayerID[player_id].value].accelerate(0.1)
+                cars[PlayerID[player_id].value].accelerate(0.1)
             if msg['dy'] == 1:
-                session.physics.cars[PlayerID[player_id].value].accelerate(-0.05)
+                cars[PlayerID[player_id].value].accelerate(-0.05)
         if 'dy' in msg and isinstance(msg['dy'], (int, float)):
             if msg['dx'] == -1:
-                session.physics.cars[PlayerID[player_id].value].turn(-4.0)
+                cars[PlayerID[player_id].value].turn(-4.0)
             if msg['dx'] == 1:
-                session.physics.cars[PlayerID[player_id].value].turn(4.0)
+                cars[PlayerID[player_id].value].turn(4.0)
 
     def process_updates(self) -> None:
         """Process game updates.
@@ -502,7 +503,10 @@ class ServerGameLogic:
                 # we can put one item as tuple in the send queue at once
                 # here for all clients get the same message at once
                 self.server.send_queue.put_nowait(
-                    (list(session.client_to_player.keys()), state_msg.encode())
+                    (
+                        list(session.client_to_player.keys()),
+                        state_msg.encode(),
+                    )
                 )
 
     def update_session(self, session: GameSession) -> None:
@@ -526,7 +530,7 @@ class ServerGameLogic:
                 reset_game(
                     session.physics.ball,
                     session.physics.car_group,
-                    session.physics.ball_start_position,
+                    [session.physics.ball_start_position],
                     session.physics.start_positions,
                     session.physics.start_angles_cars,
                 )
@@ -540,7 +544,7 @@ class ServerGameLogic:
             c.handle_car_ball_collision(session.physics.ball)
             handle_all_car_collisions(session.physics.car_group)
 
-        for i, car in enumerate(session.physics.cars, start=1):
+        for i, car in enumerate(session.physics.car_group, start=1):
             pid = f'p{i}'
             if pid in session.gamestate.players:
                 session.gamestate.players[pid].pos.x = car.position.x

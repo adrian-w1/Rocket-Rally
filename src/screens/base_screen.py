@@ -29,4 +29,3 @@ class BaseScreen:
         Args:
             screen: The pygame surface to draw on.
         """
-        raise NotImplementedError

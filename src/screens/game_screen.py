@@ -88,9 +88,11 @@ class GameScreen(BaseScreen):
         game_playing = self.game_logic.game_playing
         gamestate = self.game_logic.gamestate
 
-        new_state = gamestate_to_lg(gamestate, game_playing.cars, game_playing.ball)
+        new_state = gamestate_to_lg(
+            gamestate, list(game_playing.car_group.sprites()), game_playing.ball
+        )
 
-        for i, sprite in enumerate(game_playing.cars):
+        for i, sprite in enumerate(game_playing.car_group):
             server_car = cast('CarSprite', new_state[i])
 
             sprite.position.x = server_car.position.x

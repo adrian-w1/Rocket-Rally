@@ -42,7 +42,6 @@ class PlayingGame:
         self.screen_width: int = 1200
         self.screen_height: int = 800
         self.screen = pygame.display.set_mode((self.screen_width, self.screen_height))
-        self.y_middle = (self.screen_height - self.field_height) // 2
 
         assets = importlib.resources.files('rocket_rally') / 'assets'
 
@@ -69,6 +68,7 @@ class PlayingGame:
 
         mid_x, mid_y = self.screen_width // 2, self.screen_height // 2
 
+        self.y_middle = (self.screen_height - self.field_height) // 2
         self.ball_start_position = (mid_x, mid_y)
         self.start_angles_cars = [0.0, math.pi] * 2
         self.timer = (0, 0)
