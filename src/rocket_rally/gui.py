@@ -57,7 +57,8 @@ class PlayingGame:
 
         self.field_image = self.create_image(load_img('field.png'), 1.0)
         self.field_height = self.field_image.get_height()
-        self.loading_bg = load_img('loading_screen.png')
+        self.field_width = self.field_image.get_width()
+        self.loading_bg = self.create_image(load_img('loading_screen.png'), 1.0)
         self.lobby_bg = load_img('lobby.png')
         self.game_icon = load_img('game_icon.png')
         self.ball_image = self.create_image(load_img('ball.png'), 0.06)
@@ -75,6 +76,7 @@ class PlayingGame:
 
         mid_x, mid_y = self.screen_width // 2, self.screen_height // 2
 
+        self.x_middle = (self.screen_width - self.field_width) // 2
         self.y_middle = (self.screen_height - self.field_height) // 2
         self.ball_start_position = (mid_x, mid_y)
         self.start_angles_cars = [0.0, math.pi] * 2

@@ -14,20 +14,35 @@ from .base_screen import BaseScreen
 
 if TYPE_CHECKING:
     from rocket_rally.client_game_logic import GameLogic
+    from rocket_rally.gui import PlayingGame
 
 
 class MenuScreen(BaseScreen):
     """Menu screen displaying title and menu buttons."""
 
-    def __init__(self, game_logic: GameLogic) -> None:
+    def __init__(self, game_logic: GameLogic, playing_game: PlayingGame) -> None:
         """Initialize the menu screen.
 
         Args:
             game_logic: Reference to the GameLogic instance.
+            playing_game: Reference to PlayingGame instance for images.
         """
         super().__init__(game_logic)
-        self.font_title = pygame.font.Font(None, 100)
-        self.font_button = pygame.font.Font(None, 48)
+
+        self.playing_game = playing_game
+
+        self.loading_bg = None
+        self.y_middle = 0
+        self.x_middle = 0
+        if playing_game and hasattr(playing_game, 'loading_bg'):
+            self.loading_bg = playing_game.loading_bg
+        if hasattr(playing_game, 'y_middle'):
+            self.y_middle = playing_game.y_middle
+        if hasattr(playing_game, 'x_middle'):
+            self.x_middle = playing_game.x_middle
+
+        self.font_title = pygame.font.Font(None, 120)
+        self.font_button = pygame.font.Font(None, 56)
 
         # Dark color scheme
         self.bg_color = (20, 20, 30)
@@ -37,9 +52,9 @@ class MenuScreen(BaseScreen):
         self.title_color = (240, 240, 250)
 
         # Button dimensions
-        self.button_width = 300
-        self.button_height = 70
-        self.button_spacing = 20
+        self.button_width = 400
+        self.button_height = 80
+        self.button_spacing = 25
 
         # Create button rectangles
         center_x = 600  # Center for 1200px width
@@ -84,6 +99,11 @@ class MenuScreen(BaseScreen):
             screen: The pygame surface to draw on.
         """
         screen.fill(self.bg_color)
+        if self.loading_bg:
+            screen.blit(self.loading_bg, (0, self.y_middle))
+        else:
+            # Fallback
+            pygame.draw.rect(screen, (30, 40, 50), (0, self.y_middle, 1280, 800))
 
         # Draw title
         title = self.font_title.render('ROCKET RALLY', True, self.title_color)  # noqa: FBT003
@@ -101,7 +121,7 @@ class MenuScreen(BaseScreen):
             # Button background with hover effect
             color = self.button_hover_color if button.collidepoint(mouse_pos) else self.button_color
             pygame.draw.rect(screen, color, button)
-            pygame.draw.rect(screen, (50, 50, 60), button, 3)  # Border
+            pygame.draw.rect(screen, (50, 50, 60), button, 4)  # Border
 
             # Button text
             text_surf = self.font_button.render(text, True, self.text_color)  # noqa: FBT003 TODO
