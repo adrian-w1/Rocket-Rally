@@ -54,10 +54,10 @@ class PlayingGame:
         self.loading_bg = load_img('loading_screen.png')
         self.lobby_bg = load_img('lobby.png')
         self.game_icon = load_img('game_icon.png')
-        self.ball_image = self.create_image(load_img('ball.png'), 0.07)
+        self.ball_image = self.create_image(load_img('ball.png'), 0.06)
 
         car_colors = ['blue.png', 'orange.png'] * 2
-        self.car_images = [self.create_image(load_img(color, 'cars'), 0.05) for color in car_colors]
+        self.car_images = [self.create_image(load_img(color, 'cars'), 0.03) for color in car_colors]
 
         # muss auf server passieren !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
         self.start_positions = [
