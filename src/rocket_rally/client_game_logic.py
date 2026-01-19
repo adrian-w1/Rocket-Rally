@@ -21,6 +21,7 @@ from rocket_rally.gamestate import (
     gamestate_from_dict,
 )
 from rocket_rally.gui import PlayingGame
+from screens.endgame_screen import EndgameScreen
 from screens.game_screen import GameScreen
 from screens.lobby_screen import LobbyScreen
 from screens.menu_screen import MenuScreen
@@ -74,7 +75,7 @@ class GameLogic:
         self.menu_screen = MenuScreen(self)
         self.lobby_screen = LobbyScreen(self)
         self.game_screen = GameScreen(self)
-        self._endgame_font: pygame.font.Font | None = None
+        self.endgame_screen = EndgameScreen(self)
 
     def process_messages(self) -> None:
         """Process all pending messages from the server.
@@ -335,28 +336,16 @@ class GameLogic:
             self.client.put_to_send_queue({'type': 'input', 'dx': dx, 'dy': dy})
 
     def _process_endgame_input(self, events: list[pygame.event.Event]) -> None:
-        """Process endgame screen input."""
-        for event in events:
-            if event.type == pygame.KEYDOWN and event.key == pygame.K_RETURN:
-                self.reset_to_menu()
+        """Process endgame screen input.
 
-    def _draw_endgame(self, screen: pygame.Surface) -> None:
-        """Draw simple endgame screen with final score."""
-        # @Doruk pls implement this here :)
-        screen.fill((30, 30, 50))
-        if self._endgame_font is None:
-            self._endgame_font = pygame.font.Font(None, 64)
-        font = self._endgame_font
-        title = font.render('Game Over', True, (255, 255, 255))  # noqa: FBT003
-        score_text = font.render(
-            f'{self.gamestate.score.left} - {self.gamestate.score.right}',
-            True,  # noqa: FBT003
-            (255, 255, 0),
-        )
-        hint = font.render('Press ENTER', True, (180, 180, 180))  # noqa: FBT003
-        screen.blit(title, (400 - title.get_width() // 2, 200))
-        screen.blit(score_text, (400 - score_text.get_width() // 2, 300))
-        screen.blit(hint, (400 - hint.get_width() // 2, 400))
+        Args:
+            events: List of pygame events to process.
+        """
+        for event in events:
+            if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                self.endgame_screen.handle_click(event.pos)
+            elif event.type == pygame.KEYDOWN and event.key == pygame.K_RETURN:
+                self.reset_to_menu()
 
     def draw(self, screen: pygame.Surface) -> None:
         """Draw based on current state.
@@ -379,7 +368,7 @@ class GameLogic:
             case ClientState.PLAYING:
                 self.game_screen.draw(screen)
             case ClientState.GAME_OVER:
-                self._draw_endgame(screen)
+                self.endgame_screen.draw(screen)
         pygame.display.flip()
 
     def run_game_loop(self) -> None:
