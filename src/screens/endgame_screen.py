@@ -120,4 +120,3 @@ class EndgameScreen(BaseScreen):
             text_surf = self.font_button.render(text, True, self.text_color)  # noqa: FBT003
             text_rect = text_surf.get_rect(center=button.center)
             screen.blit(text_surf, text_rect)
-
