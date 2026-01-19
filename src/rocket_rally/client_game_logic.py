@@ -79,8 +79,10 @@ class GameLogic:
         # Final team assignments (player_id -> 'left' or 'right')
         self.player_teams: dict[str, TeamType] = {}
 
+        self.playing_game = PlayingGame()
+
         # Screen instances
-        self.menu_screen = MenuScreen(self)
+        self.menu_screen = MenuScreen(self, self.playing_game)
         self.lobby_screen = LobbyScreen(self)
         self.game_screen = GameScreen(self)
         self.endgame_screen = EndgameScreen(self)
