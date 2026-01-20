@@ -162,43 +162,60 @@ def create_goals(
 class BoostSprite(pygame.sprite.Sprite):
     """A goal sprite."""
 
-    def __init__(
-        self, x: int, y: int, width: int, height: int, color: tuple[int, int, int] = (80, 80, 80)
-    ) -> None:
+    def __init__(self, x: int, y: int, image: pygame.Surface, respawn_time: float = 5.0) -> None:
         """Initialize a goal sprite.
 
         Args:
-            x: float (x starting position)
-            y: float (y starting position)
-            width: int (of wall)
-            height: int (of wall)
-            color: tuple[int, int, int]
+            x: x spawning position
+            y: y spawning position
+            image: png for boosts
+            respawn_time: how long until boost respawns after collision
         """
         pygame.sprite.Sprite.__init__(self)
 
-        self.image = pygame.Surface((width, height))
-        self.image.fill(color)
-        self.rect = self.image.get_rect(topleft=(x, y))
-        self.mask = pygame.mask.from_surface(self.image)
+        self.image = image
+        self.mask: pygame.mask.Mask = pygame.mask.from_surface(self.image)
+        self.rect: pygame.Rect = self.image.get_rect(center=(int(x), int(y)))
+
+        self.respawn_time = respawn_time
+        self.active = True
+        self._respawn_at: float | None = None
+
+    def deactivate(self) -> None:
+        """Temporarily disables the boost."""
+        self.active = False
+        self._respawn_at = pygame.time.get_ticks() + int(self.respawn_time * 1000)
+        self.kill()
+
+    def check_respawn(self) -> bool:
+        """Handles respawning."""
+        return (
+            not self.active
+            and self._respawn_at is not None
+            and pygame.time.get_ticks() >= self._respawn_at
+        )
+
+    def respawn(self) -> None:
+        """Respawnes a boost."""
+        self.active = True
+        self._respawn_at = None
 
 
-def create_boosts(boost_width: int = 20) -> Group[BoostSprite]:
+def create_initial_boosts(image: pygame.Surface) -> Group[BoostSprite]:
     """Create two goals on the left and right side of the screen.
 
     Args:
-        screen_width: int
-        screen_height: int
-        boost_width: int
+        image: png for the boost
     """
     boosts: Group[BoostSprite] = pygame.sprite.Group()
     # top left
-    boosts.add(BoostSprite(165, 120, boost_width, boost_width))
+    boosts.add(BoostSprite(165, 120, image))
     # top right
-    boosts.add(BoostSprite(1058, 120, boost_width, boost_width))
+    boosts.add(BoostSprite(1038, 120, image))
     # bottom left
-    boosts.add(BoostSprite(165, 717, boost_width, boost_width))
+    boosts.add(BoostSprite(165, 697, image))
     # bottom right
-    boosts.add(BoostSprite(1058, 717, boost_width, boost_width))
+    boosts.add(BoostSprite(1038, 697, image))
     return boosts
 
 
@@ -346,6 +363,9 @@ class CarSprite(pygame.sprite.Sprite):
         self.max_reverse_speed: float = 4.5
         self.heading: float = 0.0  # the direction where the car is looking
         self.speed: float = 0.0  # how fast the car is moving, always positive
+        self.boost_multiplier: float = 1.0
+        self.boost_end_time: int | None = None
+        self.effective_speed: float = self.max_speed * self.boost_multiplier
 
         # vector with length speed and points into direction of heading
         self.velocity: pygame.math.Vector2 = pygame.math.Vector2(0.0, 0.0)
@@ -371,7 +391,7 @@ class CarSprite(pygame.sprite.Sprite):
         direction: float = -1.0 if self.speed < 0 else 1.0
 
         min_turn_factor: float = 0.5
-        speed_factor = max(abs(self.speed) / self.max_speed, min_turn_factor)
+        speed_factor = max(abs(self.speed) / self.effective_speed, min_turn_factor)
 
         self.heading += direction * math.radians(angle_degrees) * speed_factor
 
@@ -387,8 +407,8 @@ class CarSprite(pygame.sprite.Sprite):
         """Increase speed forwards or backwards."""
         self.speed += amount
 
-        if self.speed > self.max_speed:
-            self.speed = self.max_speed
+        if self.speed > self.effective_speed:
+            self.speed = self.effective_speed
         elif self.speed < -self.max_reverse_speed:
             self.speed = -self.max_reverse_speed
 
@@ -514,6 +534,38 @@ class CarSprite(pygame.sprite.Sprite):
         else:
             ball.vel = ball.vel.reflect(normal) * 0.6
             ball.vel += normal * (self.speed * 0.2)
+
+    def check_for_boost(
+        self,
+        boosts: Group[BoostSprite],
+        multiplier: float = 1.5,
+        duration: float = 3,
+    ) -> None:
+        """Checks for boost collision and applies boost to car.
+
+        Args: boosts: 4 boost fields in each corner
+        """
+        for boost in boosts:
+            if boost.active and self.rect.colliderect(boost.rect):
+                offset = (
+                    boost.rect.left - self.rect.left,
+                    boost.rect.top - self.rect.top,
+                )
+                if self.mask.overlap(boost.mask, offset):
+                    self.boost_multiplier = multiplier
+                    self.speed += 1
+                    self.boost_end_time = pygame.time.get_ticks() + int(duration * 1000)
+                    boost.deactivate()
+                    return
+
+    def boost_timer(self) -> None:
+        """Checks if boost is active and updates accordingly."""
+        if self.boost_end_time is None:
+            return
+
+        if pygame.time.get_ticks() >= self.boost_end_time:
+            self.boost_multiplier = 1.0
+            self.boost_end_time = None
 
 
 # NOT a car method just a function to call
