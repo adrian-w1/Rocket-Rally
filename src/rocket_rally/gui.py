@@ -37,6 +37,7 @@ class PlayingGame:
         groups for walls and goals.
         """
         pygame.init()
+        pygame.mixer.init()
 
         self.info = pygame.display.Info()
         self.screen_width: int = 1200
@@ -87,6 +88,18 @@ class PlayingGame:
             car.update_from_pos()
             self.car_group.add(car)
 
+        try:
+            # Try to create a tiny test surface
+            _test_surface = pygame.display.set_mode((1, 1), pygame.HIDDEN)
+            pygame.display.quit()  # Close test window
+
+            # If we got here, we're the client
+            music = pygame.mixer.music.load(f'{assets}/sounds/atmosphere.mp3')
+            pygame.mixer.music.play(-1)
+        except pygame.error:
+            # We're the server (headless mode)
+            print("Server mode: skipping music playback")
+
     def create_image(self, image: pygame.Surface, size: float) -> pygame.Surface:
         """Resizes a pygame image proportionally based on screen width.
 
@@ -96,7 +109,7 @@ class PlayingGame:
         Args:
             image: The pygame Surface object that needs to be resized.
             size: A float representing the ratio of the screen width.
-
+ 
         Returns:
             A new pygame.Surface containing the scaled image.
         """

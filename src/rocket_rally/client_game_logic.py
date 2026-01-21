@@ -8,6 +8,7 @@ input processing, and rendering based on the current client state.
 
 from __future__ import annotations
 
+import importlib.resources
 import queue
 from typing import TYPE_CHECKING, cast
 
@@ -355,10 +356,17 @@ class GameLogic:
         current state until the stop event is set.
         """
         pygame.init()
+        pygame.mixer.init()
+
+        assets = importlib.resources.files('rocket_rally') / 'assets'
+        music = pygame.mixer.music.load(f'{assets}/sounds/atmosphere.mp3')
+        pygame.mixer.music.set_volume(0.3)
+
         pygame.display.set_icon(self.game_playing.game_icon)
         screen = pygame.display.set_mode((800, 600))
         pygame.display.set_caption('Rocket Rally Client')
         clock = pygame.time.Clock()
+
 
         try:
             while not self.client.stop_event.is_set():
@@ -370,6 +378,7 @@ class GameLogic:
                     self._previous_state != ClientState.PLAYING
                 ) and self.state == ClientState.PLAYING:
                     self.game_playing.init_window()
+                    pygame.mixer.music.play(-1)
 
                 self._previous_state = self.state
 
