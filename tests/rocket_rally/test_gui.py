@@ -193,7 +193,7 @@ def test_init_triggers_video_loading_method() -> None:
 
 @patch('rocket_rally.gui.importlib.resources.as_file')
 @patch('rocket_rally.gui.importlib.resources.files')
-@patch('moviepy.editor.VideoFileClip')
+@patch('rocket_rally.gui.VideoFileClip')
 def test_init_video_integration(
     mock_video_class: MagicMock, mock_files: MagicMock, mock_as_file: MagicMock
 ) -> None:
