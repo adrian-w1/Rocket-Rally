@@ -31,7 +31,11 @@ class MenuScreen(BaseScreen):
 
         self.playing_game = playing_game
 
+        self.current_frame = 0
+        self.last_update = pygame.time.get_ticks()
+        self.frame_delay = 500
         self.loading_bg = None
+
         self.y_middle = 0
         self.x_middle = 0
         if playing_game and hasattr(playing_game, 'loading_bg'):
@@ -99,11 +103,35 @@ class MenuScreen(BaseScreen):
             screen: The pygame surface to draw on.
         """
         screen.fill(self.bg_color)
-        if self.loading_bg:
-            screen.blit(self.loading_bg, (0, self.y_middle))
-        else:
-            # Fallback
-            pygame.draw.rect(screen, (30, 40, 50), (0, self.y_middle, 1280, 800))
+        video_rendered = False
+
+        if hasattr(self.playing_game, 'menu_video') and self.playing_game.menu_video:
+            try:
+                now = pygame.time.get_ticks() / 1000.0
+                video_time = now % self.playing_game.video_duration
+                frame = self.playing_game.menu_video.get_frame(video_time)
+
+                # Konvertieren in Pygame Surface
+                frame_surf = pygame.surfarray.make_surface(frame.swapaxes(0, 1)).convert()
+
+                # BERECHNUNG DER MITTE:
+                # Bildschirmmitte minus halbe Videobreite/-höhe
+                video_w, video_h = frame_surf.get_size()
+                screen_w, screen_h = screen.get_size()
+
+                x_pos = (screen_w - video_w) // 2
+                y_pos = (screen_h - video_h) // 2
+
+                # Zuerst den Hintergrund füllen (für die Ränder)
+                screen.fill(self.bg_color)
+                # Video in die berechnete Mitte zeichnen
+                screen.blit(frame_surf, (x_pos, y_pos))
+                video_rendered = True
+            except Exception:
+                pass
+
+        if not video_rendered:
+            screen.fill(self.bg_color)
 
         # Draw title
         title = self.font_title.render('ROCKET RALLY', True, self.title_color)  # noqa: FBT003
@@ -127,3 +155,21 @@ class MenuScreen(BaseScreen):
             text_surf = self.font_button.render(text, True, self.text_color)  # noqa: FBT003 TODO
             text_rect = text_surf.get_rect(center=button.center)
             screen.blit(text_surf, text_rect)
+
+    def handle_click(self, pos: tuple[int, int]) -> None:
+        """Behandelt Klicks und schließt das Video bei Spielstart."""
+        if self.join_button.collidepoint(pos):
+            # Video-Ressourcen freigeben
+            if hasattr(self.playing_game, 'menu_video') and self.playing_game.menu_video:
+                try:
+                    self.playing_game.menu_video.close()
+                except Exception:
+                    pass
+
+            self.game_logic.state = ClientState.CONNECTING
+            self.game_logic.client.signal_connect()
+
+        elif self.settings_button.collidepoint(pos):
+            print('Settings button clicked')
+        elif self.quit_button.collidepoint(pos):
+            self.game_logic.client.stop_event.set()

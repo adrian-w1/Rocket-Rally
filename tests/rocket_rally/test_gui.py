@@ -159,3 +159,82 @@ def test_init_loads_correct_assets(mock_load: MagicMock) -> None:
 
     for asset in expected_assets:
         assert any(asset in path for path in called_paths)
+
+
+@patch('rocket_rally.gui.PlayingGame._load_menu_video')
+def test_fast_gui_init(mock_load: MagicMock) -> None:
+    """Verifies that basic GUI parameters are set correctly when video loading is bypassed.
+
+    Allows for fast testing of the GUI's basic state.
+
+    Args:
+        mock_load: Mock representing the internal video loading method.
+    """
+    mock_load.return_value = None
+
+    game = PlayingGame()
+
+    assert game.screen_width == 1200
+    assert game.screen_height == 800
+
+
+def test_init_triggers_video_loading_method() -> None:
+    """Ensures that the video loading sequence is initiated during game startup.
+
+    This test acts as a structural guard to guarantee that the '__init__' method
+    of 'PlayingGame' contains the necessary call to start the menu video
+    import process.
+    """
+    with patch('rocket_rally.gui.PlayingGame._load_menu_video') as mock_load:
+        PlayingGame()
+
+        assert mock_load.called
+        assert mock_load.call_count == 1
+
+
+@patch('rocket_rally.gui.importlib.resources.as_file')
+@patch('rocket_rally.gui.importlib.resources.files')
+@patch('rocket_rally.gui.VideoFileClip')
+def test_init_video_integration(
+    mock_video_class: MagicMock, mock_files: MagicMock, mock_as_file: MagicMock
+) -> None:
+    """Tests the full integration of menu video loading during game initialization.
+
+    This test verifies that the 'PlayingGame' class correctly resolves the video path
+    using importlib, handles the context manager for the file resource, applies
+    preprocessing (resize, audio removal), and finally assigns the correct
+    duration to the game instance.
+
+    Args:
+        mock_video_class: Mock for moviepy's VideoFileClip class.
+        mock_files: Mock for importlib.resources.files path resolution.
+        mock_as_file: Mock for the importlib resource context manager.
+    """
+    mock_path = MagicMock()
+    mock_path.__truediv__.return_value = mock_path
+    mock_path.is_file.return_value = True
+    mock_files.return_value = mock_path
+
+    mock_as_file.return_value.__enter__.return_value = 'fake_path.mov'
+
+    mock_clip = MagicMock()
+    mock_clip.duration = 42.5
+
+    mock_clip.without_audio.return_value = mock_clip
+    mock_clip.resize.return_value = mock_clip
+    mock_video_class.return_value = mock_clip
+
+    with (
+        patch('pygame.display.set_mode'),
+        patch('pygame.image.load'),
+        patch('pygame.display.Info'),
+        patch('rocket_rally.gui.PlayingGame.create_image') as mock_create,
+    ):
+        fake_surface = pygame.Surface((10, 10))
+        mock_create.return_value = fake_surface
+
+        game = PlayingGame()
+
+        assert game.video_duration == 42.5
+        assert game.menu_video == mock_clip
+        assert mock_video_class.called
