@@ -20,27 +20,26 @@ from rocket_rally.logic import BallSprite
 
 @pytest.fixture(scope='session', autouse=True)
 def headless_setup() -> Generator[None, None, None]:
-    """Initializes a headless Pygame environment for the entire test session.
-
-    Sets the SDL video driver to 'dummy' to avoid requiring a physical display
-    and initializes the Pygame modules. This fixture runs once per session.
-    """
+    """Do good."""
     os.environ['SDL_VIDEODRIVER'] = 'dummy'
+    os.environ['SDL_AUDIODRIVER'] = 'dummy'
+
     pygame.init()
 
-    yield
+    pygame.display.set_mode((1, 1))
 
+    yield
     pygame.quit()
 
 
 @pytest.fixture
 def game_instance() -> PlayingGame:
-    """Provides a fresh instance of the PlayingGame for each test.
-
-    This fixture relies on the headless_setup to be active. It creates a new
-    game object to ensure test isolation.
-    """
-    return PlayingGame()
+    """Erstellt eine Spielinstanz ohne Video-Fenster."""
+    with (
+        patch('rocket_rally.gui.PlayingGame._load_menu_video'),
+        patch('pygame.display.set_mode', return_value=pygame.Surface((1200, 800))),
+    ):
+        return PlayingGame()
 
 
 def test_create_image_scaling(game_instance: PlayingGame) -> None:
@@ -194,7 +193,7 @@ def test_init_triggers_video_loading_method() -> None:
 
 @patch('rocket_rally.gui.importlib.resources.as_file')
 @patch('rocket_rally.gui.importlib.resources.files')
-@patch('rocket_rally.gui.VideoFileClip')
+@patch('moviepy.editor.VideoFileClip')
 def test_init_video_integration(
     mock_video_class: MagicMock, mock_files: MagicMock, mock_as_file: MagicMock
 ) -> None:

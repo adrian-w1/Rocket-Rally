@@ -12,34 +12,14 @@ from typing import TYPE_CHECKING
 from importlib.resources.abc import Traversable
 >>>>>>> 9f9678d (Add video background to menu screen and tests for it)
 
-import PIL.Image
 import pygame
 from moviepy.editor import VideoFileClip
+from PIL import Image
 
 from rocket_rally import logic as lg
 
 if TYPE_CHECKING:
     from rocket_rally.message_format import TeamType
-
-
-class VideoNotFoundError(FileNotFoundError):
-    """Exception raised when a specific video file is missing."""
-
-    def __init__(self, resource: object) -> None:
-        """Initialize the error with the missing resource path."""
-        super().__init__(f'Video not found: {resource}')
-
-
-class VideoProcessingError(RuntimeError):
-    """Exception raised for errors during video processing (codecs, resizing)."""
-
-    def __init__(self, resource: object) -> None:
-        """Initialize the error with the problematic resource and a hint."""
-        message = (
-            f'Failed to process video file: {resource}. '
-            'Check your codecs and Pillow version compatibility.'
-        )
-        super().__init__(message)
 
 
 class PlayingGame:
@@ -126,8 +106,8 @@ class PlayingGame:
     @staticmethod
     def _ensure_pillow_compatibility() -> None:
         """Fixes compatibility between MoviePy and newer Pillow versions."""
-        if not hasattr(PIL.Image, 'ANTIALIAS'):
-            PIL.Image.ANTIALIAS = PIL.Image.LANCZOS
+        if not hasattr(Image, 'ANTIALIAS'):
+            Image.ANTIALIAS = Image.Resampling.LANCZOS  # type: ignore[attr-defined]
 
     def _load_menu_video(self, assets: Traversable) -> None:
         """Initializes the menu video and sets its duration.
@@ -147,8 +127,9 @@ class PlayingGame:
 
         video_resource = assets / 'menu.mov'
         if not video_resource.is_file():
-            raise VideoNotFoundError(video_resource)
-
+            self.menu_video = None
+            self.video_duration = 0
+            return
         try:
             with importlib.resources.as_file(video_resource) as local_path:
                 clip = (
@@ -158,10 +139,10 @@ class PlayingGame:
                 )
 
                 self.menu_video = clip
-                self.video_duration = getattr(clip, 'duration', 0.0)
+                self.video_duration = getattr(clip, 'duration', 0)
 
-        except (OSError, AttributeError) as err:
-            raise VideoProcessingError(video_resource) from err
+        except (OSError, AttributeError, RuntimeError) as err:
+            print(f'Could not load menu video ({err}).')
 
     def create_image(self, image: pygame.Surface, size: float) -> pygame.Surface:
         """Resizes a pygame image proportionally based on screen width.
