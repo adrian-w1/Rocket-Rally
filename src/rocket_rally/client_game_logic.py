@@ -87,9 +87,10 @@ class GameLogic:
 
         # Interpolation: buffer states with timestamps for smooth 60 FPS
         # Render slightly behind real-time to always have states to interpolate between
-        self.gamestate_buffer: deque[tuple[Gamestate, float]] = deque(maxlen=5)
+        self.gamestate_buffer: deque[tuple[Gamestate, float]] = deque(maxlen=10)
         self.render_delay: float | None = None  # Calculated based on server tick rate
         self.interpolation_ready = False
+        self.last_render_state: Gamestate | None = None  # Track last rendered state
 
     def _interpolate_player(self, p0: Player, p1: Player, alpha: float) -> Player:
         """Interpolate between two player states.
@@ -190,12 +191,14 @@ class GameLogic:
                 # States have same timestamp (shouldn't happen)
                 return state_1
 
-        # Target time is before our oldest state (catching up from pause/lag)
+        # Fallback: target time is outside our buffer range
+        # This happens during initialization or if packets are delayed
+
+        # Before oldest: use oldest state
         if target_time < self.gamestate_buffer[0][1]:
             return self.gamestate_buffer[0][0]
 
-        # Target time is after our newest state (shouldn't happen with proper delay)
-        # This means packets are arriving slower than expected
+        # After newest: hold at newest state to avoid jumps
         return self.gamestate_buffer[-1][0]
 
     def _interpolate_states(self, g0: Gamestate, g1: Gamestate, alpha: float) -> Gamestate:
