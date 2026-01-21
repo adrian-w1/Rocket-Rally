@@ -405,7 +405,10 @@ class ServerGameLogic:
         # then start game
         session.state = SessionState.PLAYING
         session.physics.init_window()
-        game_start_msg: GameStartMessage = {'type': 'game_start'}
+        game_start_msg: GameStartMessage = {
+            'type': 'game_start',
+            'player_teams': session.player_teams,
+        }
         self._send_to_session(session, game_start_msg)
         print(f'Session {session.session_id} started with teams: {session.player_teams}')
 
@@ -542,7 +545,7 @@ class ServerGameLogic:
         session.gamestate.score.left = session.physics.score['left']
         session.gamestate.score.right = session.physics.score['right']
 
-        if session.gamestate.tick >= 18000:  # 5 minutes at 60 ticks/sec
+        if session.gamestate.tick >= 600:  # 5 minutes at 60 ticks/sec
             self._end_session(session, 'time_ended')
 
     async def run_logic_loop(self) -> None:

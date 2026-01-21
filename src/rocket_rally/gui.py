@@ -153,6 +153,23 @@ class PlayingGame:
         for g in self.goals:
             g.draw(self.screen)
 
+    def update_car_colors(self, player_teams: dict[str, str]) -> None:
+        """Update car images based on team assignments.
+
+        Assigns blue color to left team players and orange to right team players.
+
+        Args:
+            player_teams: Mapping of player_id (p1, p2, etc.) to team ('left' or 'right').
+        """
+        cars = list(self.car_group.sprites())
+        for i, car in enumerate(cars):
+            player_id = f'p{i + 1}'
+            team = player_teams.get(player_id)
+            if team == 'left':
+                car.image = self.car_images[0]  # blue
+            elif team == 'right':
+                car.image = self.car_images[1]  # orange
+
     def init_window(self) -> None:
         """Initializes the display surface and renders the initial background state.
 

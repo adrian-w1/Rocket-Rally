@@ -70,6 +70,7 @@ class GameStartMessage(TypedDict):
     """Server notifies client that the game has started."""
 
     type: Literal['game_start']
+    player_teams: dict[str, TeamType]  # player_id -> 'left' or 'right'
 
 
 class GameOverMessage(TypedDict):

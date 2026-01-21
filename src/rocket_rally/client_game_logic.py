@@ -28,10 +28,12 @@ from screens.menu_screen import MenuScreen
 
 if TYPE_CHECKING:
     from rocket_rally.message_format import (
+        GameStartMessage,
         PlayerTeamSelection,
         ServerToClientMessage,
         StateMessage,
         TeamSelectionStateMessage,
+        TeamType,
         WaitingMessage,
     )
 
@@ -70,6 +72,8 @@ class GameLogic:
         self.team_selections: dict[str, PlayerTeamSelection] = {}
         self.my_team: str | None = None
         self.my_confirmed = False
+        # Final team assignments (player_id -> 'left' or 'right')
+        self.player_teams: dict[str, TeamType] = {}
 
         # Screen instances
         self.menu_screen = MenuScreen(self)
@@ -139,6 +143,7 @@ class GameLogic:
         self.team_selections = {}
         self.my_team = None
         self.my_confirmed = False
+        self.player_teams = {}
 
     def _handle_connecting_state(self, msg_type: object, msg: ServerToClientMessage) -> None:
         """Handle messages in CONNECTING state.
@@ -159,6 +164,7 @@ class GameLogic:
                 self.state = ClientState.TEAM_SELECTION
             case 'game_start':
                 # 4th player joins and game starts immediately
+                self._handle_game_start(msg)
                 self.state = ClientState.PLAYING
             case _:
                 # Fail-safe: ignore unexpected messages
@@ -181,6 +187,7 @@ class GameLogic:
                 self._handle_team_selection_message(msg)
                 self.state = ClientState.TEAM_SELECTION
             case 'game_start':
+                self._handle_game_start(msg)
                 self.state = ClientState.PLAYING
             case 'game_over':
                 self.reset_to_menu()
@@ -199,12 +206,20 @@ class GameLogic:
             self.my_team = my_sel['team']
             self.my_confirmed = my_sel['confirmed']
 
+    def _handle_game_start(self, msg: ServerToClientMessage) -> None:
+        """Handle game_start message and store team assignments."""
+        game_start_msg = cast('GameStartMessage', msg)
+        self.player_teams = game_start_msg['player_teams']
+        # Update car images based on team assignments (left=blue, right=orange)
+        self.game_playing.update_car_colors(self.player_teams)
+
     def _handle_team_selection_state(self, msg_type: object, msg: ServerToClientMessage) -> None:
         """Handle messages in TEAM_SELECTION state."""
         match msg_type:
             case 'team_selection':
                 self._handle_team_selection_message(msg)
             case 'game_start':
+                self._handle_game_start(msg)
                 self.state = ClientState.PLAYING
             case 'game_over':
                 self.reset_to_menu()

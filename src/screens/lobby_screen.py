@@ -138,11 +138,11 @@ class LobbyScreen(BaseScreen):
         Args:
             screen: The pygame surface to draw on.
         """
-        team_a_label = self.font_label.render('Team A', True, self.text_color)  # noqa: FBT003 TODO
-        screen.blit(team_a_label, (220, 120))
+        team_a_label = self.font_label.render('Blue Team', True, self.text_color)  # noqa: FBT003 TODO
+        screen.blit(team_a_label, (200, 120))
 
-        team_b_label = self.font_label.render('Team B', True, self.text_color)  # noqa: FBT003 TODO
-        screen.blit(team_b_label, (800, 120))
+        team_b_label = self.font_label.render('Orange Team', True, self.text_color)  # noqa: FBT003 TODO
+        screen.blit(team_b_label, (760, 120))
 
     def _draw_players(self, screen: pygame.Surface) -> None:
         """Draw all players in their respective teams.

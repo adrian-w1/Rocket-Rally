@@ -92,11 +92,11 @@ class EndgameScreen(BaseScreen):
         )
         screen.blit(score_text, (600 - score_text.get_width() // 2, 250))
 
-        # Draw winner text
+        # Draw winner text (left=blue, right=orange)
         if score_left > score_right:
-            winner_text = 'Team A Wins!'
+            winner_text = 'Blue Team Wins!'
         elif score_right > score_left:
-            winner_text = 'Team B Wins!'
+            winner_text = 'Orange Team Wins!'
         else:
             winner_text = "It's a Tie!"
 
