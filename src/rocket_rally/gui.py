@@ -2,12 +2,18 @@
 # SPDX-License-Identifier: Apache-2.0
 """GUI for Rocket Rally Game."""
 
+from __future__ import annotations
+
 import importlib.resources
 import math
+from typing import TYPE_CHECKING
 
 import pygame
 
 from rocket_rally import logic as lg
+
+if TYPE_CHECKING:
+    from rocket_rally.message_format import TeamType
 
 
 class PlayingGame:
@@ -153,7 +159,7 @@ class PlayingGame:
         for g in self.goals:
             g.draw(self.screen)
 
-    def update_car_colors(self, player_teams: dict[str, str]) -> None:
+    def update_car_colors(self, player_teams: dict[str, TeamType]) -> None:
         """Update car images based on team assignments.
 
         Assigns blue color to left team players and orange to right team players.

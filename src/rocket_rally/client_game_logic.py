@@ -209,9 +209,11 @@ class GameLogic:
     def _handle_game_start(self, msg: ServerToClientMessage) -> None:
         """Handle game_start message and store team assignments."""
         game_start_msg = cast('GameStartMessage', msg)
-        self.player_teams = game_start_msg['player_teams']
-        # Update car images based on team assignments (left=blue, right=orange)
-        self.game_playing.update_car_colors(self.player_teams)
+        player_teams = game_start_msg.get('player_teams')
+        if player_teams:
+            self.player_teams = player_teams
+            # Update car images based on team assignments (left=blue, right=orange)
+            self.game_playing.update_car_colors(self.player_teams)
 
     def _handle_team_selection_state(self, msg_type: object, msg: ServerToClientMessage) -> None:
         """Handle messages in TEAM_SELECTION state."""
