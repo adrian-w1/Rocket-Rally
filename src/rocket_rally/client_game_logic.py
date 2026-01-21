@@ -85,10 +85,9 @@ class GameLogic:
         self.game_screen = GameScreen(self)
         self.endgame_screen = EndgameScreen(self)
 
-        # Interpolation: buffer states with timestamps for smooth rendering
-        # We render ~100ms behind newest state to handle late packets gracefully
-        self.gamestate_buffer: deque[tuple[Gamestate, float]] = deque(maxlen=5)
-        self.render_delay = 0.1  # 100ms buffer for smooth interpolation
+        # Interpolation: buffer states to ensure smooth 60 FPS rendering
+        # Stay ~1 update interval behind to handle late packets gracefully
+        self.gamestate_buffer: deque[tuple[Gamestate, float]] = deque(maxlen=4)
 
     def _interpolate_player(self, p0: Player, p1: Player, alpha: float) -> Player:
         """Interpolate between two player states.
@@ -142,42 +141,50 @@ class GameLogic:
     def _get_render_state(self) -> Gamestate:
         """Get the interpolated state for current render time.
 
-        Uses timestamp-based interpolation with a render delay buffer.
-        This ensures smooth rendering even when packets arrive late.
+        Stays approximately one update interval behind the newest state to ensure
+        smooth 60 FPS rendering even when packets arrive late. This trades minimal
+        input delay for guaranteed smoothness.
 
         Returns:
             Interpolated gamestate for current render time.
         """
         # Not enough states to interpolate
         if len(self.gamestate_buffer) < 2:
-            return self.gamestate_buffer[-1][0] if self.gamestate_buffer else self.gamestate
+            if self.gamestate_buffer:
+                return self.gamestate_buffer[-1][0]
+            return self.gamestate
 
-        # Calculate target render time (current time - buffer delay)
-        render_time = time.perf_counter() - self.render_delay
+        # Get render time: stay one server update interval behind
+        _, latest_time = self.gamestate_buffer[-1]
+        latest_state = self.gamestate_buffer[-1][0]
 
-        # Find the two states to interpolate between
-        # We want: t0 <= render_time <= t1
-        prev_state, prev_time = self.gamestate_buffer[0]
+        # Calculate buffer delay based on server update rate
+        # Server sends at tick_rate FPS (e.g., 10 FPS = 100ms interval)
+        update_interval = 1.0 / latest_state.tick_rate
 
-        for i in range(1, len(self.gamestate_buffer)):
-            curr_state, curr_time = self.gamestate_buffer[i]
+        # Target render time: stay one full interval behind for safety
+        target_render_time = latest_time - update_interval
 
-            # Found the right interval
-            if prev_time <= render_time <= curr_time:
-                # Calculate interpolation factor
-                time_delta = curr_time - prev_time
+        # Find the two states that bracket our target render time
+        for i in range(len(self.gamestate_buffer) - 1):
+            state_0, time_0 = self.gamestate_buffer[i]
+            state_1, time_1 = self.gamestate_buffer[i + 1]
+
+            # Check if target time is in this interval
+            if time_0 <= target_render_time <= time_1:
+                time_delta = time_1 - time_0
                 if time_delta > 0:
-                    alpha = (render_time - prev_time) / time_delta
-                    alpha = max(0.0, min(1.0, alpha))  # Clamp to [0, 1]
+                    alpha = (target_render_time - time_0) / time_delta
+                    alpha = max(0.0, min(1.0, alpha))
                 else:
                     alpha = 1.0
+                return self._interpolate_states(state_0, state_1, alpha)
 
-                return self._interpolate_states(prev_state, curr_state, alpha)
+        # If target is before all states, use oldest
+        if target_render_time < self.gamestate_buffer[0][1]:
+            return self.gamestate_buffer[0][0]
 
-            prev_state, prev_time = curr_state, curr_time
-
-        # Render time is beyond our newest state - use the newest state
-        # This happens when we're catching up or packets are delayed
+        # If target is after all states, use newest (catching up)
         return self.gamestate_buffer[-1][0]
 
     def _interpolate_states(self, g0: Gamestate, g1: Gamestate, alpha: float) -> Gamestate:
