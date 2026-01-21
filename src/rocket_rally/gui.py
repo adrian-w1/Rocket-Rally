@@ -113,12 +113,15 @@ class PlayingGame:
 
         return pygame.transform.scale(image, (image_width, image_height))
 
-    def draw_game(self) -> None:
+    def draw_game(self, my_player_id: str | None = None) -> None:
         """Renders the current game state to the screen.
 
         This method handles the layered drawing process: it clears the screen,
         calculates the vertical centering for the field, and draws all game
         entities in the correct stacking order.
+
+        Args:
+            my_player_id: The player ID of the local player (e.g., 'p1') to draw indicator.
         """
         self.field_height = self.field_image.get_height()
 
@@ -127,6 +130,7 @@ class PlayingGame:
         self.screen.blit(self.field_image, (0, self.y_middle))
         self.screen.blit(self.ball_image, self.ball.rect)
         self.car_group.draw(self.screen)
+        self._draw_player_indicator(my_player_id)
         minutes, seconds = self.timer
         timer_text = f'{minutes:02d}:{seconds:02d}'
         antialias = True
@@ -140,6 +144,27 @@ class PlayingGame:
         self.screen.blit(text_surface, (10, 10))
 
         # Draw score temporary, make better later
+
+    def _draw_player_indicator(self, my_player_id: str | None) -> None:
+        """Draw a small triangle above the player's own car.
+
+        Args:
+            my_player_id: The player ID (e.g., 'p1') or None if not set.
+        """
+        # this function was written by AI
+        if my_player_id is None or not my_player_id.startswith('p'):
+            return
+        idx = int(my_player_id[1]) - 1
+        cars = list(self.car_group.sprites())
+        if not 0 <= idx < len(cars):
+            return
+        car = cars[idx]
+        # Triangle color matches car: blue for left (indices 0,2), orange for right (1,3)
+        color = (0, 120, 255) if car.image == self.car_images[0] else (255, 140, 0)
+        cx, cy = car.rect.centerx, car.rect.top - 12
+        size = 8
+        points = [(cx, cy - size), (cx - size, cy + size // 2), (cx + size, cy + size // 2)]
+        pygame.draw.polygon(self.screen, color, points)
 
     def draw_rectangles(self) -> None:
         """Draw rectangles of sprite entities and walls.

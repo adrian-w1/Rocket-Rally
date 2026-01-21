@@ -113,7 +113,7 @@ class GameScreen(BaseScreen):
         game_playing.score['right'] = gamestate.score.right
 
         # Draw
-        game_playing.draw_game()
+        game_playing.draw_game(self.game_logic.my_player_id)
 
         # Draw pause button
         self._draw_pause_button(screen)
