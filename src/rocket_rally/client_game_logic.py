@@ -9,6 +9,8 @@ input processing, and rendering based on the current client state.
 from __future__ import annotations
 
 import queue
+import time
+from collections import deque
 from typing import TYPE_CHECKING, cast
 
 import pygame
@@ -80,6 +82,9 @@ class GameLogic:
         self.lobby_screen = LobbyScreen(self)
         self.game_screen = GameScreen(self)
         self.endgame_screen = EndgameScreen(self)
+
+        # interpolation
+        self.gamestate_queue: deque[tuple[Gamestate, float]] = deque(maxlen=2)
 
     def process_messages(self) -> None:
         """Process all pending messages from the server.
@@ -241,7 +246,9 @@ class GameLogic:
         """
         match msg_type:
             case 'state':
-                self.gamestate = gamestate_from_dict(cast('StateMessage', msg))
+                new_state = gamestate_from_dict(cast('StateMessage', msg))
+                recv_time = time.perf_counter()
+                self.gamestate_queue.append((new_state, recv_time))
                 self.timer = (
                     (self.gamestate.tick // self.gamestate.tick_rate) // 60,
                     (self.gamestate.tick // self.gamestate.tick_rate) % 60,
