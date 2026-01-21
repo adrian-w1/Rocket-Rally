@@ -161,7 +161,7 @@ class PlayingGame:
         car = cars[idx]
         color = (255, 50, 50)  # Red indicator
         # Fixed radius circle around car center; triangle at top of circle
-        radius, size = 35, 8
+        radius, size = 50, 8
         cx, tip_y = round(car.position.x), round(car.position.y) - radius
         points = [(cx - size, tip_y - size), (cx + size, tip_y - size), (cx, tip_y)]
         pygame.draw.polygon(self.screen, color, points)
