@@ -396,7 +396,11 @@ class GameLogic:
         now = time.perf_counter()
 
         # alpha = 0 -> g0, alpha = 1 -> g1
-        alpha = min(max((now - t0) / (t1 - t0), 0.0), 1.0) if t1 != t0 else 1.0
+        # How much time one server tick represents
+        tick_dt = 1.0 / g1.tick_rate  # seconds per tick
+
+        # Compute alpha = fraction of tick elapsed
+        alpha = min(max((now - t0) / tick_dt, 0.0), 1.0)
 
         # Interpolate players
         interp_players = {}
