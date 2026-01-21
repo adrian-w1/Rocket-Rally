@@ -61,6 +61,7 @@ class PlayingGame:
         self.lobby_bg = load_img('lobby.png')
         self.game_icon = load_img('game_icon.png')
         self.ball_image = self.create_image(load_img('ball.png'), 0.06)
+        self.boost_image = self.create_image(load_img('boost.png'), 0.02)
 
         car_colors = ['blue.png', 'orange.png'] * 2
         self.car_images = [self.create_image(load_img(color, 'cars'), 0.03) for color in car_colors]
@@ -81,7 +82,7 @@ class PlayingGame:
         self.score = {'left': 0, 'right': 0}
 
         self.walls = lg.create_screen_walls(self.screen_width, self.screen_height)
-        self.boosts = lg.create_boosts()
+        self.boosts = lg.create_initial_boosts(self.boost_image)
         self.goals = lg.create_goals(self.screen_width, self.screen_height)
         self.ball = lg.BallSprite(x=mid_x, y=mid_y, image=self.ball_image)
 
@@ -132,7 +133,6 @@ class PlayingGame:
         self.screen.blit(self.ball_image, self.ball.rect)
         self.car_group.draw(self.screen)
         self._draw_player_indicator(my_player_id)
-        self.boosts.draw(self.screen)  # for now
         minutes, seconds = self.timer
         timer_text = f'{minutes:02d}:{seconds:02d}'
         antialias = True
@@ -145,7 +145,9 @@ class PlayingGame:
         text_surface = font.render(timer_text, antialias, (255, 255, 255))
         self.screen.blit(text_surface, (10, 10))
 
-        # Draw score temporary, make better later
+        for b in self.boosts:
+            if b.active:
+                self.screen.blit(self.boost_image, b.rect)
 
     def _draw_player_indicator(self, my_player_id: str | None) -> None:
         """Draw a small triangle above the player's own car.

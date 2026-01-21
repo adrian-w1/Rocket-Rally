@@ -522,11 +522,12 @@ class ServerGameLogic:
 
             session.physics.ball.handle_ball_wall_collisions(session.physics.walls)
 
-            for c in session.physics.car_group:
-                c.update()
-                c.handle_car_wall_collision(session.physics.walls)
-                c.handle_car_ball_collision(session.physics.ball)
-                handle_all_car_collisions(session.physics.car_group)
+        for c in session.physics.car_group:
+            c.update()
+            c.handle_car_wall_collision(session.physics.walls)
+            c.handle_car_ball_collision(session.physics.ball)
+            c.check_for_boost(session.physics.boosts)
+            handle_all_car_collisions(session.physics.car_group)
 
         for i, car in enumerate(session.physics.car_group, start=1):
             pid = f'p{i}'
@@ -535,6 +536,10 @@ class ServerGameLogic:
                 player.pos.x, player.pos.y = car.position.x, car.position.y
                 player.vel.x, player.vel.y = car.velocity.x, car.velocity.y
                 player.hea, player.spe = car.heading, car.speed
+
+        for boost in session.physics.boosts:
+            if boost.check_respawn():
+                boost.respawn()
 
         game_ball = session.physics.ball
         state_ball = session.gamestate.ball
