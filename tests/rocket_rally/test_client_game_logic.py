@@ -121,7 +121,13 @@ def test_state_machine_connecting_to_team_selection(logic: GameLogic) -> None:
 def test_state_machine_connecting_to_playing(logic: GameLogic) -> None:
     """CONNECTING -> PLAYING on 'game_start' message (4th player joins)."""
     logic.state = ClientState.CONNECTING
-    put_message(logic, {'type': 'game_start'})
+    put_message(
+        logic,
+        {
+            'type': 'game_start',
+            'player_teams': {'p1': 'left', 'p2': 'left', 'p3': 'right', 'p4': 'right'},
+        },
+    )
     logic.process_messages()
 
     assert logic.state == ClientState.PLAYING
@@ -165,7 +171,13 @@ def test_state_machine_waiting_to_team_selection(logic: GameLogic) -> None:
 def test_state_machine_team_selection_to_playing(logic: GameLogic) -> None:
     """TEAM_SELECTION -> PLAYING on 'game_start' message."""
     logic.state = ClientState.TEAM_SELECTION
-    put_message(logic, {'type': 'game_start'})
+    put_message(
+        logic,
+        {
+            'type': 'game_start',
+            'player_teams': {'p1': 'left', 'p2': 'left', 'p3': 'right', 'p4': 'right'},
+        },
+    )
     logic.process_messages()
 
     assert logic.state == ClientState.PLAYING
