@@ -161,9 +161,10 @@ class PlayingGame:
         car = cars[idx]
         # Triangle color matches car: blue for left (indices 0,2), orange for right (1,3)
         color = (0, 120, 255) if car.image == self.car_images[0] else (255, 140, 0)
-        cx, cy = car.position.x, car.position.y - 30
+        # Use rect.top for actual visual top of rotated sprite, with fixed margin
+        cx, tip_y = car.rect.centerx, car.rect.top - 8
         size = 8
-        points = [(cx - size, cy - size), (cx + size, cy - size), (cx, cy + size // 2)]
+        points = [(cx - size, tip_y - size), (cx + size, tip_y - size), (cx, tip_y)]
         pygame.draw.polygon(self.screen, color, points)
 
     def draw_rectangles(self) -> None:
