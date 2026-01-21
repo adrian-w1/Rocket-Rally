@@ -162,9 +162,9 @@ class GameLogic:
         # Calculate render delay on first interpolation (based on server tick rate)
         if self.render_delay is None:
             latest_state = self.gamestate_buffer[-1][0]
-            # Stay 1.2 update intervals behind for extra smoothness
-            # At 10 FPS this is 120ms - prevents abrupt state transitions
-            self.render_delay = 1.2 / latest_state.tick_rate
+            # Stay 1.5 update intervals behind for maximum smoothness
+            # At 10 FPS this is 150ms - eliminates all abrupt transitions
+            self.render_delay = 1.5 / latest_state.tick_rate
 
         self.interpolation_ready = True
 
