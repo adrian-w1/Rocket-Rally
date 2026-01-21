@@ -85,20 +85,144 @@ class GameLogic:
         self.game_screen = GameScreen(self)
         self.endgame_screen = EndgameScreen(self)
 
-        # interpolation
-        self.gamestate_queue: deque[tuple[Gamestate, float]] = deque(maxlen=3)
+        # Interpolation: buffer states with timestamps for smooth rendering
+        # We render ~100ms behind newest state to handle late packets gracefully
+        self.gamestate_buffer: deque[tuple[Gamestate, float]] = deque(maxlen=5)
+        self.render_delay = 0.1  # 100ms buffer for smooth interpolation
 
-    def draw_with_state(self, screen: pygame.Surface, state: Gamestate) -> None:
-        """Draw the game using a provided gamestate (for interpolation)."""
-        # Temporarily store gamestate
-        old_state = self.gamestate
-        self.gamestate = state
+    def _interpolate_player(self, p0: Player, p1: Player, alpha: float) -> Player:
+        """Interpolate between two player states.
 
-        # Draw only the PLAYING screen
-        self.game_screen.draw(screen)
+        Args:
+            p0: Earlier player state.
+            p1: Later player state.
+            alpha: Interpolation factor (0.0 to 1.0).
 
-        # Restore the old gamestate
-        self.gamestate = old_state
+        Returns:
+            Interpolated player state.
+        """
+        return Player(
+            id=p1.id,
+            fri=p0.fri + (p1.fri - p0.fri) * alpha,
+            hea=p0.hea + (p1.hea - p0.hea) * alpha,
+            spe=p0.spe + (p1.spe - p0.spe) * alpha,
+            pos=FloatVec(
+                x=p0.pos.x + (p1.pos.x - p0.pos.x) * alpha,
+                y=p0.pos.y + (p1.pos.y - p0.pos.y) * alpha,
+            ),
+            vel=FloatVec(
+                x=p0.vel.x + (p1.vel.x - p0.vel.x) * alpha,
+                y=p0.vel.y + (p1.vel.y - p0.vel.y) * alpha,
+            ),
+        )
+
+    def _interpolate_ball(self, b0: SimpleBall, b1: SimpleBall, alpha: float) -> SimpleBall:
+        """Interpolate between two ball states.
+
+        Args:
+            b0: Earlier ball state.
+            b1: Later ball state.
+            alpha: Interpolation factor (0.0 to 1.0).
+
+        Returns:
+            Interpolated ball state.
+        """
+        return SimpleBall(
+            fri=b0.fri + (b1.fri - b0.fri) * alpha,
+            pos=FloatVec(
+                x=b0.pos.x + (b1.pos.x - b0.pos.x) * alpha,
+                y=b0.pos.y + (b1.pos.y - b0.pos.y) * alpha,
+            ),
+            vel=FloatVec(
+                x=b0.vel.x + (b1.vel.x - b0.vel.x) * alpha,
+                y=b0.vel.y + (b1.vel.y - b0.vel.y) * alpha,
+            ),
+        )
+
+    def _get_render_state(self) -> Gamestate:
+        """Get the interpolated state for current render time.
+
+        Uses timestamp-based interpolation with a render delay buffer.
+        This ensures smooth rendering even when packets arrive late.
+
+        Returns:
+            Interpolated gamestate for current render time.
+        """
+        # Not enough states to interpolate
+        if len(self.gamestate_buffer) < 2:
+            return self.gamestate_buffer[-1][0] if self.gamestate_buffer else self.gamestate
+
+        # Calculate target render time (current time - buffer delay)
+        render_time = time.perf_counter() - self.render_delay
+
+        # Find the two states to interpolate between
+        # We want: t0 <= render_time <= t1
+        prev_state, prev_time = self.gamestate_buffer[0]
+
+        for i in range(1, len(self.gamestate_buffer)):
+            curr_state, curr_time = self.gamestate_buffer[i]
+
+            # Found the right interval
+            if prev_time <= render_time <= curr_time:
+                # Calculate interpolation factor
+                time_delta = curr_time - prev_time
+                if time_delta > 0:
+                    alpha = (render_time - prev_time) / time_delta
+                    alpha = max(0.0, min(1.0, alpha))  # Clamp to [0, 1]
+                else:
+                    alpha = 1.0
+
+                return self._interpolate_states(prev_state, curr_state, alpha)
+
+            prev_state, prev_time = curr_state, curr_time
+
+        # Render time is beyond our newest state - use the newest state
+        # This happens when we're catching up or packets are delayed
+        return self.gamestate_buffer[-1][0]
+
+    def _interpolate_states(self, g0: Gamestate, g1: Gamestate, alpha: float) -> Gamestate:
+        """Interpolate between two game states.
+
+        Args:
+            g0: Earlier game state.
+            g1: Later game state.
+            alpha: Interpolation factor (0.0 to 1.0).
+
+        Returns:
+            Interpolated game state.
+        """
+        # Gather all player IDs from both states
+        all_player_ids = set(g0.players.keys()) | set(g1.players.keys())
+
+        interp_players: dict[str, Player] = {}
+        for pid in all_player_ids:
+            p0 = g0.players.get(pid)
+            p1 = g1.players.get(pid)
+
+            # Handle missing players (disconnects/joins mid-game)
+            if p0 is None:
+                interp_players[pid] = p1  # type: ignore[assignment]
+            elif p1 is None:
+                interp_players[pid] = p0
+            else:
+                interp_players[pid] = self._interpolate_player(p0, p1, alpha)
+
+        # Interpolate ball
+        interp_ball = self._interpolate_ball(g0.ball, g1.ball, alpha)
+
+        # Interpolate score (discrete values, use threshold)
+        interp_score = Score(
+            left=g1.score.left if alpha > 0.5 else g0.score.left,
+            right=g1.score.right if alpha > 0.5 else g0.score.right,
+        )
+
+        return Gamestate(
+            players=interp_players,
+            ball=interp_ball,
+            score=interp_score,
+            tick=int(round(g0.tick + (g1.tick - g0.tick) * alpha)),
+            tick_rate=g1.tick_rate,
+        )
 
     def process_messages(self) -> None:
         """Process all pending messages from the server.
@@ -262,10 +386,12 @@ class GameLogic:
             case 'state':
                 new_state = gamestate_from_dict(cast('StateMessage', msg))
                 recv_time = time.perf_counter()
-                self.gamestate_queue.append((new_state, recv_time))
+                self.gamestate_buffer.append((new_state, recv_time))
+                # Update main gamestate reference and timer from newest state
+                self.gamestate = new_state
                 self.timer = (
-                    (self.gamestate.tick // self.gamestate.tick_rate) // 60,
-                    (self.gamestate.tick // self.gamestate.tick_rate) % 60,
+                    (new_state.tick // new_state.tick_rate) // 60,
+                    (new_state.tick // new_state.tick_rate) % 60,
                 )
             case 'game_over':
                 reason = msg.get('reason')
@@ -385,88 +511,6 @@ class GameLogic:
             elif event.type == pygame.KEYDOWN and event.key == pygame.K_RETURN:
                 self.reset_to_menu()
 
-    def get_interpolated_gamestates(self, steps: int = 10) -> list[Gamestate]:
-        """Generate multiple interpolated gamestates between the last two server updates safely."""
-        if len(self.gamestate_queue) < 2:
-            # fallback: just repeat current state
-            return [self.gamestate] * steps
-
-        (g0, t0), (g1, t1) = self.gamestate_queue[-2], self.gamestate_queue[-1]
-        states: list[Gamestate] = []
-
-        # gather all player IDs that could exist in either state
-        all_pids = set(g0.players.keys()) | set(g1.players.keys())
-
-        for i in range(steps):
-            alpha = (i + 1) / steps  # evenly spaced between 0 and 1
-
-            # interpolate players
-            interp_players: dict[str, Player] = {}
-            for pid in all_pids:
-                p0 = g0.players.get(pid)
-                p1 = g1.players.get(pid)
-
-                if p0 is None and p1 is None:
-                    # should not happen, skip just in case
-                    continue
-                elif p0 is None:
-                    # first state missing: just copy p1
-                    interp_players[pid] = p1  # type: ignore
-                    continue
-                elif p1 is None:
-                    # second state missing: just copy p0
-                    interp_players[pid] = p0
-                    continue
-
-                # safe interpolation
-                interp_players[pid] = Player(
-                    id=p1.id,
-                    fri=p0.fri + (p1.fri - p0.fri) * alpha,
-                    hea=p0.hea + (p1.hea - p0.hea) * alpha,
-                    spe=p0.spe + (p1.spe - p0.spe) * alpha,
-                    pos=FloatVec(
-                        x=p0.pos.x + (p1.pos.x - p0.pos.x) * alpha,
-                        y=p0.pos.y + (p1.pos.y - p0.pos.y) * alpha,
-                    ),
-                    vel=FloatVec(
-                        x=p0.vel.x + (p1.vel.x - p0.vel.x) * alpha,
-                        y=p0.vel.y + (p1.vel.y - p0.vel.y) * alpha,
-                    ),
-                )
-
-            # interpolate ball
-            b0, b1 = g0.ball, g1.ball
-            interp_ball = SimpleBall(
-                fri=b0.fri + (b1.fri - b0.fri) * alpha,
-                pos=FloatVec(
-                    x=b0.pos.x + (b1.pos.x - b0.pos.x) * alpha,
-                    y=b0.pos.y + (b1.pos.y - b0.pos.y) * alpha,
-                ),
-                vel=FloatVec(
-                    x=b0.vel.x + (b1.vel.x - b0.vel.x) * alpha,
-                    y=b0.vel.y + (b1.vel.y - b0.vel.y) * alpha,
-                ),
-            )
-
-            # interpolate score
-            s0, s1 = g0.score, g1.score
-            interp_score = Score(
-                left=int(round(s0.left + (s1.left - s0.left) * alpha)),
-                right=int(round(s0.right + (s1.right - s0.right) * alpha)),
-            )
-
-            # append the interpolated gamestate
-            states.append(
-                Gamestate(
-                    players=interp_players,
-                    ball=interp_ball,
-                    score=interp_score,
-                    tick=int(round(g0.tick + (g1.tick - g0.tick) * alpha)),
-                    tick_rate=g1.tick_rate,
-                )
-            )
-
-        return states
 
     def draw(self, screen: pygame.Surface) -> None:
         """Draw based on current state.
@@ -487,11 +531,12 @@ class GameLogic:
             ):
                 self.lobby_screen.draw(screen)
             case ClientState.PLAYING:
-                interpolated_states = self.get_interpolated_gamestates(steps=10)
-                # Pick the next state for this frame based on frame count
-                # For example, cycle through them sequentially
-                frame_index = int((time.perf_counter() * 60) % len(interpolated_states))
-                self.draw_with_state(screen, interpolated_states[frame_index])
+                render_state = self._get_render_state()
+                # Temporarily swap in the interpolated state for rendering
+                original_state = self.gamestate
+                self.gamestate = render_state
+                self.game_screen.draw(screen)
+                self.gamestate = original_state
             case ClientState.GAME_OVER:
                 self.endgame_screen.draw(screen)
         pygame.display.flip()
