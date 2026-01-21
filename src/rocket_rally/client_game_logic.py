@@ -86,6 +86,18 @@ class GameLogic:
         # interpolation
         self.gamestate_queue: deque[tuple[Gamestate, float]] = deque(maxlen=2)
 
+    def draw_with_state(self, screen: pygame.Surface, state: Gamestate) -> None:
+        """Draw the game using a provided gamestate (for interpolation)."""
+        # Temporarily store gamestate
+        old_state = self.gamestate
+        self.gamestate = state
+
+        # Draw only the PLAYING screen
+        self.game_screen.draw(screen)
+
+        # Restore the old gamestate
+        self.gamestate = old_state
+
     def process_messages(self) -> None:
         """Process all pending messages from the server.
 
@@ -371,6 +383,69 @@ class GameLogic:
             elif event.type == pygame.KEYDOWN and event.key == pygame.K_RETURN:
                 self.reset_to_menu()
 
+    def get_interpolated_gamestate(self) -> Gamestate:
+        """Return interpolated gamestate from the last two states in the queue."""
+        if len(self.gamestate_queue) == 0:
+            return self.gamestate  # fallback if no states
+
+        if len(self.gamestate_queue) == 1:
+            return self.gamestate_queue[-1][0]  # only one state, no interpolation
+
+        # Last two states
+        (g0, t0), (g1, t1) = self.gamestate_queue[-2], self.gamestate_queue[-1]
+        now = time.perf_counter()
+
+        # alpha = 0 -> g0, alpha = 1 -> g1
+        alpha = min(max((now - t0) / (t1 - t0), 0.0), 1.0) if t1 != t0 else 1.0
+
+        # Interpolate players
+        interp_players = {}
+        for pid, p1 in g1.players.items():
+            p0 = g0.players.get(pid, p1)
+            interp_players[pid] = type(p1)(
+                id=p1.id,
+                fri=p0.fri + (p1.fri - p0.fri) * alpha,
+                hea=p0.hea + (p1.hea - p0.hea) * alpha,
+                spe=p0.spe + (p1.spe - p0.spe) * alpha,
+                pos=type(p1.pos)(
+                    x=p0.pos.x + (p1.pos.x - p0.pos.x) * alpha,
+                    y=p0.pos.y + (p1.pos.y - p0.pos.y) * alpha,
+                ),
+                vel=type(p1.vel)(
+                    x=p0.vel.x + (p1.vel.x - p0.vel.x) * alpha,
+                    y=p0.vel.y + (p1.vel.y - p0.vel.y) * alpha,
+                ),
+            )
+
+        # Interpolate ball
+        b0, b1 = g0.ball, g1.ball
+        interp_ball = type(b1)(
+            fri=b0.fri + (b1.fri - b0.fri) * alpha,
+            pos=type(b1.pos)(
+                x=b0.pos.x + (b1.pos.x - b0.pos.x) * alpha,
+                y=b0.pos.y + (b1.pos.y - b0.pos.y) * alpha,
+            ),
+            vel=type(b1.vel)(
+                x=b0.vel.x + (b1.vel.x - b0.vel.x) * alpha,
+                y=b0.vel.y + (b1.vel.y - b0.vel.y) * alpha,
+            ),
+        )
+
+        # Interpolate score
+        s0, s1 = g0.score, g1.score
+        interp_score = type(s1)(
+            left=int(round(s0.left + (s1.left - s0.left) * alpha)),
+            right=int(round(s0.right + (s1.right - s0.right) * alpha)),
+        )
+
+        return Gamestate(
+            players=interp_players,
+            ball=interp_ball,
+            score=interp_score,
+            tick=int(round(g0.tick + (g1.tick - g0.tick) * alpha)),
+            tick_rate=g1.tick_rate,
+        )
+
     def draw(self, screen: pygame.Surface) -> None:
         """Draw based on current state.
 
@@ -390,7 +465,8 @@ class GameLogic:
             ):
                 self.lobby_screen.draw(screen)
             case ClientState.PLAYING:
-                self.game_screen.draw(screen)
+                interp_state = self.get_interpolated_gamestate()
+                self.draw_with_state(screen, interp_state)
             case ClientState.GAME_OVER:
                 self.endgame_screen.draw(screen)
         pygame.display.flip()
