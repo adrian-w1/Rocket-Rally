@@ -6,14 +6,40 @@ from __future__ import annotations
 
 import importlib.resources
 import math
+<<<<<<< HEAD
 from typing import TYPE_CHECKING
+=======
+from importlib.resources.abc import Traversable
+>>>>>>> 9f9678d (Add video background to menu screen and tests for it)
 
+import PIL.Image
 import pygame
+from moviepy.editor import VideoFileClip
 
 from rocket_rally import logic as lg
 
 if TYPE_CHECKING:
     from rocket_rally.message_format import TeamType
+
+
+class VideoNotFoundError(FileNotFoundError):
+    """Exception raised when a specific video file is missing."""
+
+    def __init__(self, resource: object) -> None:
+        """Initialize the error with the missing resource path."""
+        super().__init__(f'Video not found: {resource}')
+
+
+class VideoProcessingError(RuntimeError):
+    """Exception raised for errors during video processing (codecs, resizing)."""
+
+    def __init__(self, resource: object) -> None:
+        """Initialize the error with the problematic resource and a hint."""
+        message = (
+            f'Failed to process video file: {resource}. '
+            'Check your codecs and Pillow version compatibility.'
+        )
+        super().__init__(message)
 
 
 class PlayingGame:
@@ -54,6 +80,8 @@ class PlayingGame:
         def load_img(name: str, folder: str = '') -> pygame.Surface:
             path = assets / folder / name
             return pygame.image.load(str(path)).convert_alpha()
+
+        self._load_menu_video(assets)
 
         self.field_image = self.create_image(load_img('field.png'), 1.0)
         self.field_height = self.field_image.get_height()
@@ -96,6 +124,46 @@ class PlayingGame:
             car.heading = heading
             car.update_from_pos()
             self.car_group.add(car)
+
+    @staticmethod
+    def _ensure_pillow_compatibility() -> None:
+        """Fixes compatibility between MoviePy and newer Pillow versions."""
+        if not hasattr(PIL.Image, 'ANTIALIAS'):
+            PIL.Image.ANTIALIAS = PIL.Image.LANCZOS
+
+    def _load_menu_video(self, assets: Traversable) -> None:
+        """Initializes the menu video and sets its duration.
+
+        This method ensures Pillow compatibility, checks for the existence
+        of the video file, and attempts to load it using MoviePy.
+
+        Args:
+            assets (Traversable): The asset directory containing the video.
+
+        Raises:
+            VideoNotFoundError: If the 'menu.mov' file does not exist.
+            VideoProcessingError: If the video file is corrupted or
+                incompatible with the current codecs/Pillow version.
+        """
+        self._ensure_pillow_compatibility()
+
+        video_resource = assets / 'menu.mov'
+        if not video_resource.is_file():
+            raise VideoNotFoundError(video_resource)
+
+        try:
+            with importlib.resources.as_file(video_resource) as local_path:
+                clip = (
+                    VideoFileClip(str(local_path))
+                    .without_audio()
+                    .resize((self.screen_width, self.screen_height))
+                )
+
+                self.menu_video = clip
+                self.video_duration = getattr(clip, 'duration', 0.0)
+
+        except (OSError, AttributeError) as err:
+            raise VideoProcessingError(video_resource) from err
 
     def create_image(self, image: pygame.Surface, size: float) -> pygame.Surface:
         """Resizes a pygame image proportionally based on screen width.
