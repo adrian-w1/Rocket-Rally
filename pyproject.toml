@@ -116,3 +116,7 @@ convention = "google"
 [tool.setuptools_scm]
 version_scheme = "only-version"
 local_scheme = "no-local-version"
+
+[[tool.mypy.overrides]]
+module = "moviepy.*"
+ignore_missing_imports = true
