@@ -550,11 +550,13 @@ class GameLogic:
                 if self.state == ClientState.PLAYING:
                     self.process_interpolation()
 
-                    # Wait for initial buffer before starting interpolation
-                    if not self.interpolation_started and len(
-                        self.rendered_gamestate_queue
-                    ) >= self.initial_buffer_size:
-                        self.interpolation_started = True
+                    # During initial buffering, peek at the latest frame for display
+                    if not self.interpolation_started:
+                        if len(self.rendered_gamestate_queue) > 0:
+                            # Display the most recent frame without consuming
+                            self.gamestate = self.rendered_gamestate_queue[-1]
+                        if len(self.rendered_gamestate_queue) >= self.initial_buffer_size:
+                            self.interpolation_started = True
 
                     # Once started, always consume next frame if available
                     if self.interpolation_started and len(self.rendered_gamestate_queue) > 0:
