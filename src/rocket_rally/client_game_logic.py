@@ -8,6 +8,7 @@ input processing, and rendering based on the current client state.
 
 from __future__ import annotations
 
+import math
 import queue
 from collections import deque
 from typing import TYPE_CHECKING, cast
@@ -89,7 +90,7 @@ class GameLogic:
         self.rendered_gamestate_queue: deque[Gamestate] = deque(maxlen=30)
         self.previous_server_state: Gamestate | None = None
         self.current_server_state: Gamestate | None = None
-        self.initial_buffer_size = 12
+        self.initial_buffer_size = 8
         self.interpolation_started = False
 
     def process_messages(self) -> None:
@@ -163,6 +164,24 @@ class GameLogic:
         self.interpolation_started = False
 
     @staticmethod
+    def _interpolate_angle(start: float, end: float, alpha: float) -> float:
+        """Interpolate between two angles, taking the shortest path.
+
+        Args:
+            start: Starting angle in radians.
+            end: Ending angle in radians.
+            alpha: Interpolation factor (0.0 = start, 1.0 = end).
+
+        Returns:
+            Interpolated angle in radians.
+        """
+        # Calculate the shortest angular difference
+        diff = end - start
+        # Normalize to [-pi, pi]
+        diff = (diff + math.pi) % (2 * math.pi) - math.pi
+        return start + diff * alpha
+
+    @staticmethod
     def _interpolate_floatvec(start: FloatVec, end: FloatVec, alpha: float) -> FloatVec:
         """Linearly interpolate between two FloatVec values.
 
@@ -194,7 +213,7 @@ class GameLogic:
         return Player(
             id=start.id,
             fri=start.fri + (end.fri - start.fri) * alpha,
-            hea=start.hea + (end.hea - start.hea) * alpha,
+            hea=GameLogic._interpolate_angle(start.hea, end.hea, alpha),
             spe=start.spe + (end.spe - start.spe) * alpha,
             pos=GameLogic._interpolate_floatvec(start.pos, end.pos, alpha),
             vel=GameLogic._interpolate_floatvec(start.vel, end.vel, alpha),
