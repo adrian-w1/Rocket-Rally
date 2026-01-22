@@ -83,7 +83,7 @@ class GameLogic:
 
         # Screen instances
         self.menu_screen = MenuScreen(self, self.playing_game)
-        self.lobby_screen = LobbyScreen(self)
+        self.lobby_screen = LobbyScreen(self, self.playing_game)
         self.game_screen = GameScreen(self)
         self.endgame_screen = EndgameScreen(self)
 

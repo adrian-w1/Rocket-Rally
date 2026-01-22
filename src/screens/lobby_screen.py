@@ -14,6 +14,7 @@ from .base_screen import BaseScreen
 
 if TYPE_CHECKING:
     from rocket_rally.client_game_logic import GameLogic
+    from rocket_rally.gui import PlayingGame
 
 
 class PlayerBoxConfig(NamedTuple):
@@ -36,13 +37,25 @@ class PlayerCounts(NamedTuple):
 class LobbyScreen(BaseScreen):
     """Lobby screen showing team areas and players."""
 
-    def __init__(self, game_logic: GameLogic) -> None:
+    def __init__(self, game_logic: GameLogic, playing_game: PlayingGame) -> None:
         """Initialize the lobby screen.
 
         Args:
             game_logic: Reference to the GameLogic instance.
+            playing_game: Reference to the GUI instance.
         """
         super().__init__(game_logic)
+
+        self.playing_game = playing_game
+        self.x_middle = playing_game.x_middle
+        self.y_middle = playing_game.y_middle
+
+        if playing_game and hasattr(playing_game, 'loading_bg'):
+            self.loading_bg = playing_game.loading_bg
+
+        if playing_game and hasattr(playing_game, 'lobby_bg'):
+            self.lobby_bg = playing_game.lobby_bg
+
         self.font_title = pygame.font.Font(None, 100)
         self.font_label = pygame.font.Font(None, 48)
         self.font_player = pygame.font.Font(None, 36)
@@ -96,7 +109,11 @@ class LobbyScreen(BaseScreen):
         elif self.game_logic.state == ClientState.TEAM_SELECTION:
             # Draw title for lobby
             title = self.font_title.render('LOBBY', True, self.text_color)  # noqa: FBT003 TODO
-            screen.blit(title, (600 - title.get_width() // 2, 50))
+            bg = getattr(self, 'lobby_bg', None)
+            if bg:
+                screen.blit(bg, (0, 0))
+
+            screen.blit(title, (400 - title.get_width() // 2, 50))
             self._draw_lobby_content(screen)
 
     def _draw_connecting(self, screen: pygame.Surface) -> None:
@@ -105,8 +122,13 @@ class LobbyScreen(BaseScreen):
         Args:
             screen: The pygame surface to draw on.
         """
+        bg = getattr(self, 'loading_bg', None)
+        if bg:
+            screen.blit(bg, (self.x_middle, self.y_middle))
+
         text = self.font_label.render('Connecting...', True, self.text_color)  # noqa: FBT003 TODO
-        screen.blit(text, (600 - text.get_width() // 2, 380))
+        text_rect = text.get_rect(center=(600, 400))
+        screen.blit(text, text_rect)
 
     def _draw_waiting(self, screen: pygame.Surface) -> None:
         """Draw the waiting for players message.
@@ -114,13 +136,18 @@ class LobbyScreen(BaseScreen):
         Args:
             screen: The pygame surface to draw on.
         """
+        bg = getattr(self, 'loading_bg', None)
+        if bg:
+            screen.blit(bg, (self.x_middle, self.y_middle))
+
         player_count = self.game_logic.player_count
         text = self.font_label.render(
             f'Waiting for players... ({player_count}/4)',
             True,  # noqa: FBT003 TODO
             self.text_color,
         )
-        screen.blit(text, (600 - text.get_width() // 2, 380))
+        text_rect = text.get_rect(center=(600, 400))
+        screen.blit(text, text_rect)
 
     def _draw_lobby_content(self, screen: pygame.Surface) -> None:
         """Draw the lobby with teams and players.

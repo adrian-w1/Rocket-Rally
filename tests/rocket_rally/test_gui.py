@@ -191,11 +191,15 @@ def test_init_triggers_video_loading_method() -> None:
         assert mock_load.call_count == 1
 
 
+@patch('pygame.mask.from_surface')
 @patch('rocket_rally.gui.importlib.resources.as_file')
 @patch('rocket_rally.gui.importlib.resources.files')
 @patch('rocket_rally.gui.VideoFileClip')
 def test_init_video_integration(
-    mock_video_class: MagicMock, mock_files: MagicMock, mock_as_file: MagicMock
+    mock_video_class: MagicMock,
+    mock_files: MagicMock,
+    mock_as_file: MagicMock,
+    mock_mask_from_surface: MagicMock,
 ) -> None:
     """Tests the full integration of menu video loading during game initialization.
 
@@ -208,7 +212,9 @@ def test_init_video_integration(
         mock_video_class: Mock for moviepy's VideoFileClip class.
         mock_files: Mock for importlib.resources.files path resolution.
         mock_as_file: Mock for the importlib resource context manager.
+        mock_mask_from_surface: Mock for pygame.mask.from_surface to handle mock surfaces.
     """
+    mock_mask_from_surface.return_value = MagicMock(spec=pygame.mask.Mask)
     mock_path = MagicMock()
     mock_path.__truediv__.return_value = mock_path
     mock_path.is_file.return_value = True
@@ -225,11 +231,12 @@ def test_init_video_integration(
 
     with (
         patch('pygame.display.set_mode'),
-        patch('pygame.image.load'),
+        patch('pygame.image.load') as mock_load,
         patch('pygame.display.Info'),
         patch('rocket_rally.gui.PlayingGame.create_image') as mock_create,
     ):
         fake_surface = pygame.Surface((10, 10))
+        mock_load.return_value = fake_surface
         mock_create.return_value = fake_surface
 
         game = PlayingGame()
