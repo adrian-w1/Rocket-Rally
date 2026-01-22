@@ -89,6 +89,8 @@ class GameLogic:
         self.rendered_gamestate_queue: deque[Gamestate] = deque(maxlen=30)
         self.previous_server_state: Gamestate | None = None
         self.current_server_state: Gamestate | None = None
+        self.initial_buffer_size = 6
+        self.interpolation_started = False
 
     def process_messages(self) -> None:
         """Process all pending messages from the server.
@@ -158,6 +160,7 @@ class GameLogic:
         self.rendered_gamestate_queue.clear()
         self.previous_server_state = None
         self.current_server_state = None
+        self.interpolation_started = False
 
     @staticmethod
     def _interpolate_floatvec(start: FloatVec, end: FloatVec, alpha: float) -> FloatVec:
@@ -546,8 +549,18 @@ class GameLogic:
                 # Process interpolation for smooth rendering
                 if self.state == ClientState.PLAYING:
                     self.process_interpolation()
-                    if len(self.rendered_gamestate_queue) > 0:
+
+                    # Wait for initial buffer before starting interpolation
+                    if not self.interpolation_started and len(
+                        self.rendered_gamestate_queue
+                    ) >= self.initial_buffer_size:
+                        self.interpolation_started = True
+
+                    # Once started, always consume next frame if available
+                    if self.interpolation_started and len(self.rendered_gamestate_queue) > 0:
                         self.gamestate = self.rendered_gamestate_queue.popleft()
+                    # Fallback: if queue is empty, keep rendering last known gamestate
+                    # (self.gamestate already contains the last frame)
 
                 # Draw current state
                 self.draw(screen)
