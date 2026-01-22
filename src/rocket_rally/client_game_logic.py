@@ -89,7 +89,7 @@ class GameLogic:
         self.rendered_gamestate_queue: deque[Gamestate] = deque(maxlen=30)
         self.previous_server_state: Gamestate | None = None
         self.current_server_state: Gamestate | None = None
-        self.initial_buffer_size = 6
+        self.initial_buffer_size = 12
         self.interpolation_started = False
 
     def process_messages(self) -> None:
