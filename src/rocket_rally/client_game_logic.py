@@ -9,13 +9,16 @@ input processing, and rendering based on the current client state.
 from __future__ import annotations
 
 import queue
+from collections import deque
 from typing import TYPE_CHECKING, cast
 
 import pygame
 
 from rocket_rally.client_state import ClientState
 from rocket_rally.gamestate import (
+    FloatVec,
     Gamestate,
+    Player,
     Score,
     SimpleBall,
     gamestate_from_dict,
@@ -81,6 +84,12 @@ class GameLogic:
         self.game_screen = GameScreen(self)
         self.endgame_screen = EndgameScreen(self)
 
+        # Interpolation queues and state
+        self.gamestate_from_server: deque[Gamestate] = deque(maxlen=10)
+        self.rendered_gamestate_queue: deque[Gamestate] = deque(maxlen=30)
+        self.previous_server_state: Gamestate | None = None
+        self.current_server_state: Gamestate | None = None
+
     def process_messages(self) -> None:
         """Process all pending messages from the server.
 
@@ -144,6 +153,125 @@ class GameLogic:
         self.my_team = None
         self.my_confirmed = False
         self.player_teams = {}
+        # Reset interpolation queues
+        self.gamestate_from_server.clear()
+        self.rendered_gamestate_queue.clear()
+        self.previous_server_state = None
+        self.current_server_state = None
+
+    @staticmethod
+    def _interpolate_floatvec(start: FloatVec, end: FloatVec, alpha: float) -> FloatVec:
+        """Linearly interpolate between two FloatVec values.
+
+        Args:
+            start: Starting vector.
+            end: Ending vector.
+            alpha: Interpolation factor (0.0 = start, 1.0 = end).
+
+        Returns:
+            Interpolated FloatVec.
+        """
+        return FloatVec(
+            x=start.x + (end.x - start.x) * alpha,
+            y=start.y + (end.y - start.y) * alpha,
+        )
+
+    @staticmethod
+    def _interpolate_player(start: Player, end: Player, alpha: float) -> Player:
+        """Linearly interpolate between two Player states.
+
+        Args:
+            start: Starting player state.
+            end: Ending player state.
+            alpha: Interpolation factor (0.0 = start, 1.0 = end).
+
+        Returns:
+            Interpolated Player.
+        """
+        return Player(
+            id=start.id,
+            fri=start.fri + (end.fri - start.fri) * alpha,
+            hea=start.hea + (end.hea - start.hea) * alpha,
+            spe=start.spe + (end.spe - start.spe) * alpha,
+            pos=GameLogic._interpolate_floatvec(start.pos, end.pos, alpha),
+            vel=GameLogic._interpolate_floatvec(start.vel, end.vel, alpha),
+        )
+
+    @staticmethod
+    def _interpolate_ball(start: SimpleBall, end: SimpleBall, alpha: float) -> SimpleBall:
+        """Linearly interpolate between two SimpleBall states.
+
+        Args:
+            start: Starting ball state.
+            end: Ending ball state.
+            alpha: Interpolation factor (0.0 = start, 1.0 = end).
+
+        Returns:
+            Interpolated SimpleBall.
+        """
+        return SimpleBall(
+            fri=start.fri + (end.fri - start.fri) * alpha,
+            pos=GameLogic._interpolate_floatvec(start.pos, end.pos, alpha),
+            vel=GameLogic._interpolate_floatvec(start.vel, end.vel, alpha),
+        )
+
+    def _interpolate_gamestate(self, start: Gamestate, end: Gamestate, alpha: float) -> Gamestate:
+        """Interpolate between two full game states.
+
+        Args:
+            start: Starting gamestate.
+            end: Ending gamestate.
+            alpha: Interpolation factor (0.0 = start, 1.0 = end).
+
+        Returns:
+            Interpolated Gamestate.
+        """
+        interpolated_players = {
+            player_id: self._interpolate_player(
+                start.players[player_id], end.players[player_id], alpha
+            )
+            for player_id in start.players
+        }
+        interpolated_ball = self._interpolate_ball(start.ball, end.ball, alpha)
+        return Gamestate(
+            players=interpolated_players,
+            ball=interpolated_ball,
+            score=end.score,
+            tick=end.tick,
+            tick_rate=end.tick_rate,
+        )
+
+    def process_interpolation(self) -> None:
+        """Process server gamestates and generate interpolated frames.
+
+        This method takes gamestates from the server queue and generates
+        interpolated frames to fill the rendered_gamestate_queue. The number
+        of interpolated frames depends on the server's tick rate to ensure
+        smooth 60 FPS rendering on the client.
+        """
+        while len(self.gamestate_from_server) > 0:
+            new_state = self.gamestate_from_server.popleft()
+
+            if self.current_server_state is None:
+                self.current_server_state = new_state
+                self.rendered_gamestate_queue.append(new_state)
+                continue
+
+            self.previous_server_state = self.current_server_state
+            self.current_server_state = new_state
+
+            server_fps = new_state.tick_rate
+            client_fps = 60
+            num_interpolated_frames = max(1, client_fps // server_fps)
+
+            for i in range(num_interpolated_frames):
+                alpha = (i + 1) / num_interpolated_frames
+                interpolated_state = self._interpolate_gamestate(
+                    self.previous_server_state,
+                    self.current_server_state,
+                    alpha,
+                )
+                self.rendered_gamestate_queue.append(interpolated_state)
 
     def _handle_connecting_state(self, msg_type: object, msg: ServerToClientMessage) -> None:
         """Handle messages in CONNECTING state.
@@ -241,10 +369,11 @@ class GameLogic:
         """
         match msg_type:
             case 'state':
-                self.gamestate = gamestate_from_dict(cast('StateMessage', msg))
+                new_gamestate = gamestate_from_dict(cast('StateMessage', msg))
+                self.gamestate_from_server.append(new_gamestate)
                 self.timer = (
-                    (self.gamestate.tick // self.gamestate.tick_rate) // 60,
-                    (self.gamestate.tick // self.gamestate.tick_rate) % 60,
+                    (new_gamestate.tick // new_gamestate.tick_rate) // 60,
+                    (new_gamestate.tick // new_gamestate.tick_rate) % 60,
                 )
             case 'game_over':
                 reason = msg.get('reason')
@@ -413,6 +542,12 @@ class GameLogic:
                     self.game_playing.init_window()
 
                 self._previous_state = self.state
+
+                # Process interpolation for smooth rendering
+                if self.state == ClientState.PLAYING:
+                    self.process_interpolation()
+                    if len(self.rendered_gamestate_queue) > 0:
+                        self.gamestate = self.rendered_gamestate_queue.popleft()
 
                 # Draw current state
                 self.draw(screen)
