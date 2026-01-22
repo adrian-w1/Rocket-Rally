@@ -32,14 +32,15 @@ class MenuScreen(BaseScreen):
         self.playing_game = playing_game
         self.x_middle = playing_game.x_middle
         self.y_middle = playing_game.y_middle
+        self.font = playing_game.font
 
         self.screen_width = getattr(playing_game, 'screen_width', 1200)
 
         if playing_game and hasattr(playing_game, 'loading_bg'):
             self.loading_bg = playing_game.loading_bg
 
-        self.font_title = pygame.font.Font(None, 120)
-        self.font_button = pygame.font.Font(None, 56)
+        self.font_title = pygame.font.Font(self.font, 120)
+        self.font_button = pygame.font.Font(self.font, 56)
 
         # Dark color scheme
         self.bg_color = (20, 20, 30)
