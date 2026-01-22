@@ -233,6 +233,12 @@ def test_state_machine_playing_updates_gamestate(logic: GameLogic) -> None:
         },
     )
     logic.process_messages()
+    logic.process_interpolation()
+
+    # After interpolation, gamestate should be in rendered queue
+    assert len(logic.rendered_gamestate_queue) > 0
+    # Pop from rendered queue to update gamestate
+    logic.gamestate = logic.rendered_gamestate_queue.popleft()
 
     assert logic.gamestate.tick == 120
     assert logic.gamestate.score.left == 1
