@@ -21,7 +21,7 @@ from rocket_rally.gamestate import (
     gamestate_to_json,
 )
 from rocket_rally.gui import PlayingGame
-from rocket_rally.logic import handle_all_car_collisions, reset_game
+from rocket_rally.logic import handle_all_car_collisions, handle_boost_in_use, reset_game
 
 if TYPE_CHECKING:
     from rocket_rally.message_format import (
@@ -462,6 +462,8 @@ class ServerGameLogic:
                 cars[PlayerID[player_id].value].turn(-4.0)
             if msg['dx'] == 1:
                 cars[PlayerID[player_id].value].turn(4.0)
+        if 'b' in msg and isinstance(msg['b'], (int, float)) and msg['b'] == 1:
+            cars[PlayerID[player_id].value].boost_in_use = True
 
     def process_updates(self) -> None:
         """Process game updates.
@@ -543,6 +545,7 @@ class ServerGameLogic:
             c.handle_car_wall_collision(session.physics.walls)
             c.handle_car_ball_collision(session.physics.ball)
             c.check_for_boost(session.physics.boosts)
+            handle_boost_in_use(session.physics.car_group, session.gamestate.tick_rate)
             handle_all_car_collisions(session.physics.car_group)
 
         for i, car in enumerate(session.physics.car_group, start=1):
@@ -554,10 +557,12 @@ class ServerGameLogic:
                 session.gamestate.players[pid].vel.y = car.velocity.y
                 session.gamestate.players[pid].hea = car.heading
                 session.gamestate.players[pid].spe = car.speed
+                session.gamestate.players[pid].boo = car.boost_amount
 
-        for boost in session.physics.boosts:
+        for i, boost in enumerate(session.physics.boosts):
             if boost.check_respawn():
                 boost.respawn()
+            session.gamestate.boosts_alive[i] = boost.active
 
         session.gamestate.ball.pos.x = session.physics.ball.pos.x
         session.gamestate.ball.pos.y = session.physics.ball.pos.y

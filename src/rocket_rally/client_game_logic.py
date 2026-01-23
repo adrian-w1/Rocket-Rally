@@ -322,8 +322,9 @@ class GameLogic:
         # in pygame keys[...] returns True/False.
         dx = keys[pygame.K_d] - keys[pygame.K_a]
         dy = keys[pygame.K_s] - keys[pygame.K_w]
-        if dx != 0 or dy != 0:
-            self.client.put_to_send_queue({'type': 'input', 'dx': dx, 'dy': dy})
+        b = keys[pygame.K_SPACE]
+        if dx != 0 or dy != 0 or b != 0:
+            self.client.put_to_send_queue({'type': 'input', 'dx': dx, 'dy': dy, 'b': b})
 
     def draw(self, screen: pygame.Surface) -> None:
         """Draw based on current state.

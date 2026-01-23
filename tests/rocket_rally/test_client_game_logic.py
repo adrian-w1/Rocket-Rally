@@ -212,12 +212,14 @@ def test_state_machine_playing_updates_gamestate(logic: GameLogic) -> None:
                     'spe': 0,
                     'pos': {'x': 100, 'y': 100},
                     'vel': {'x': 0, 'y': 0},
+                    'boo': 0,
                 },
             },
             'ball': {'fri': 0, 'pos': {'x': 400, 'y': 300}, 'vel': {'x': 0, 'y': 0}},
             'score': {'left': 1, 'right': 0},
             'tick': 120,
             'tick_rate': 60,
+            'boosts_alive': [False, False, False, False],
         },
     )
     logic.process_messages()

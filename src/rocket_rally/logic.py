@@ -368,7 +368,7 @@ class CarSprite(pygame.sprite.Sprite):
         self.boost_capacity: float = 5
         self.boost_consumption: float = 1  # per second
         self.boost_acc: float = 0.8
-        self.boost_max_speed: float = 8
+        self.boost_in_use: bool = False
 
         # vector with length speed and points into direction of heading
         self.velocity: pygame.math.Vector2 = pygame.math.Vector2(0.0, 0.0)
@@ -614,6 +614,16 @@ def handle_all_car_collisions(car_group: pygame.sprite.Group[CarSprite]) -> None
             car_b.update_from_pos()
             car_a.speed = car_a.velocity.length()
             car_b.speed = car_b.velocity.length()
+
+
+def handle_boost_in_use(car_group: pygame.sprite.Group[CarSprite], tick_rate: int) -> None:
+    """Apply boosts to cars."""
+    cars = list(car_group.sprites())
+
+    for _, car in enumerate(cars):
+        if car.boost_in_use:
+            car.use_boost(1 / tick_rate)
+            car.boost_in_use = False
 
 
 def reset_game(

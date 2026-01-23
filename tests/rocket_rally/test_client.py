@@ -69,7 +69,7 @@ def test_put_to_send_queue_serializes_json(client: GameClient) -> None:
 
 def test_put_to_send_queue_handles_input_message(client: GameClient) -> None:
     """Input messages with dx/dy are properly serialized."""
-    msg = InputMessage(type='input', dx=1, dy=-1)
+    msg = InputMessage(type='input', dx=1, dy=-1, b=1)
     client.put_to_send_queue(msg)
 
     data = client.send_queue.get_nowait()
@@ -87,7 +87,7 @@ def test_put_to_send_queue_handles_input_message(client: GameClient) -> None:
 def test_put_to_send_queue_multiple_messages(client: GameClient) -> None:
     """Multiple messages can be queued."""
     msg1 = JoinMessage(type='join')
-    msg2 = InputMessage(type='input', dx=0, dy=1)
+    msg2 = InputMessage(type='input', dx=0, dy=1, b=1)
 
     client.put_to_send_queue(msg1)
     client.put_to_send_queue(msg2)
