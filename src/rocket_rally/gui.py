@@ -68,12 +68,16 @@ class PlayingGame:
         self.field_width = self.field_image.get_width()
         self.loading_bg = self.create_image(load_img('loading_screen.png'), 1.0)
         self.font = str(assets / 'Anta-Regular.ttf')
-        # self.lobby_bg = pygame.transform.scale(load_img('lobby.png'), (1200, 800))
         self.lobby_bg = self.create_image(load_img('lobby.png'), 1.0)
         self.game_icon = load_img('game_icon.png')
         self.ball_image = self.create_image(load_img('ball.png'), 0.06)
+<<<<<<< HEAD
         self.boost_image = self.create_image(load_img('boost.png'), 0.02)
 
+=======
+        self.blue_3d_car = self.create_image(load_img('blue_3d.png', 'cars'), 0.1)
+        self.orange_3d_car = self.create_image(load_img('orange_3d.png', 'cars'), 0.1)
+>>>>>>> 0d7d5a6 (Implement lobby screen GUI)
         car_colors = ['blue.png', 'orange.png'] * 2
         self.car_images = [self.create_image(load_img(color, 'cars'), 0.03) for color in car_colors]
 

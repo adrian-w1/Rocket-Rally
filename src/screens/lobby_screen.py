@@ -50,11 +50,10 @@ class LobbyScreen(BaseScreen):
         self.x_middle = playing_game.x_middle
         self.y_middle = playing_game.y_middle
 
-        if playing_game and hasattr(playing_game, 'loading_bg'):
-            self.loading_bg = playing_game.loading_bg
-
-        if playing_game and hasattr(playing_game, 'lobby_bg'):
-            self.lobby_bg = playing_game.lobby_bg
+        self.loading_bg = getattr(playing_game, 'loading_bg', None)
+        self.lobby_bg = getattr(playing_game, 'lobby_bg', None)
+        self.blue_3d_car = getattr(playing_game, 'blue_3d_car', None)
+        self.orange_3d_car = getattr(playing_game, 'orange_3d_car', None)
 
         self.font_title = pygame.font.Font(None, 100)
         self.font_label = pygame.font.Font(None, 48)
@@ -74,8 +73,8 @@ class LobbyScreen(BaseScreen):
         self.button_height = 60
 
         # Create button rectangles
-        self.ready_button = pygame.Rect(350, 700, self.button_width, self.button_height)
-        self.exit_button = pygame.Rect(650, 700, self.button_width, self.button_height)
+        self.ready_button = pygame.Rect(100, 650, self.button_width, self.button_height)
+        self.exit_button = pygame.Rect(900, 650, self.button_width, self.button_height)
 
         # Player ready states (track which players are ready)
         self.ready_states: dict[str, bool] = {}
@@ -114,7 +113,12 @@ class LobbyScreen(BaseScreen):
                 # -310: good heuristic value to align background
                 screen.blit(bg, (0, -310))
 
-            screen.blit(title, (400 - title.get_width() // 2, 50))
+            screen.blit(title, (600 - title.get_width() // 2, 50))
+
+            subtitle_text = 'press left/right arrow to join teams'
+            subtitle = self.font_player.render(subtitle_text, True, (255, 255, 255))  # noqa: FBT003
+            subtitle_x = 600 - subtitle.get_width() // 2
+            screen.blit(subtitle, (subtitle_x, 130))
             self._draw_lobby_content(screen)
 
     def _draw_connecting(self, screen: pygame.Surface) -> None:
@@ -166,44 +170,84 @@ class LobbyScreen(BaseScreen):
         Args:
             screen: The pygame surface to draw on.
         """
-        team_a_label = self.font_label.render('Blue Team', True, self.text_color)  # noqa: FBT003 TODO
-        screen.blit(team_a_label, (200, 120))
+        team_a_label = self.font_label.render('Team A', True, (100, 100, 255))  # noqa: FBT003 TODO
+        screen.blit(team_a_label, (150, 200))
 
-        team_b_label = self.font_label.render('Orange Team', True, self.text_color)  # noqa: FBT003 TODO
-        screen.blit(team_b_label, (760, 120))
+        team_b_label = self.font_label.render('Team B', True, (255, 165, 0))  # noqa: FBT003 TODO
+        screen.blit(team_b_label, (1000, 200))
 
     def _draw_players(self, screen: pygame.Surface) -> None:
-        """Draw all players in their respective teams.
+        """Draw all players in their respective team areas.
+
+        Iterates through all connected players, determines their team
+        assignment, and renders their car sprites and names using the
+        internal blit helper.
 
         Args:
-            screen: The pygame surface to draw on.
+            screen: The pygame surface to draw the players on.
         """
-        player_box_width = 200
-        player_box_height = 50
-        player_spacing = 10
-        start_y = 180
+        blue_x = 130
+        orange_x = 950
+        target_y = 320
 
-        left_count = 0
-        right_count = 0
-        unassigned_count = 0
+        blue_count = 0
+        orange_count = 0
 
         for player_id, selection in self.game_logic.team_selections.items():
             team = selection['team']
-            confirmed = selection['confirmed']
-            is_me = player_id == self.game_logic.my_player_id
+            offset_y = 40
 
-            counts = PlayerCounts(left_count, right_count, unassigned_count)
-            x, y, updated_counts = self._calculate_player_position(
-                team,
-                counts,
-                start_y,
-                player_box_height,
-                player_spacing,
-            )
-            left_count, right_count, unassigned_count = updated_counts
+            if team == 'left':
+                pos = (blue_x, target_y + (blue_count * offset_y))
+                self._blit_car(screen, self.blue_3d_car, player_id, pos)
+                blue_count += 1
 
-            box_config = PlayerBoxConfig(x, y, player_box_width, player_box_height)
-            self._draw_player_box(screen, player_id, is_me, confirmed, box_config)
+            elif team == 'right':
+                pos = (orange_x, target_y + (orange_count * offset_y))
+                self._blit_car(screen, self.orange_3d_car, player_id, pos)
+                orange_count += 1
+
+    def _blit_car(
+        self,
+        screen: pygame.Surface,
+        img: pygame.Surface | None,
+        player_id: str,
+        pos: tuple[int, int],
+    ) -> None:
+        """Render a player's car sprite and name tag.
+
+        Retrieves the player's confirmation status and identity from game logic
+        to adjust sprite transparency and name tag coloring.
+
+        Args:
+            screen: The pygame surface to draw on.
+            img: The car sprite to render. If None, the function returns early.
+            player_id: Unique identifier of the player.
+            pos: The (x, y) coordinates for the top-left corner of the sprite.
+        """
+        if img is None:
+            return
+
+        # type guard :)))
+        if player_id in self.game_logic.team_selections:
+            selection = self.game_logic.team_selections[player_id]
+            confirmed = selection.get('confirmed', False)
+        else:
+            confirmed = False
+
+        is_me = player_id == self.game_logic.my_player_id
+        confirmed = selection.get('confirmed', False)
+        is_me = player_id == self.game_logic.my_player_id
+
+        img.set_alpha(255 if confirmed else 150)
+        screen.blit(img, pos)
+
+        display_name = f'{player_id} (YOU)' if is_me else player_id
+        color = (255, 215, 0) if is_me else self.text_color
+        name_surf = self.font_player.render(display_name, True, color)  # noqa: FBT003
+
+        text_x = pos[0] + (img.get_width() // 2) - (name_surf.get_width() // 2)
+        screen.blit(name_surf, (text_x, pos[1] - 30))
 
     def _calculate_player_position(
         self,

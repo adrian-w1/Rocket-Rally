@@ -135,6 +135,9 @@ def test_all_image_paths() -> None:
         root_path: Path = temp_path
         found_files = {str(f.relative_to(root_path)) for f in root_path.rglob('*.png')}
         assert 'ball.png' in found_files
+        assert 'field.png' in found_files
+        assert 'cars/blue_3d.png' in found_files
+        assert 'cars/orange_3d.png' in found_files
 
 
 def test_draw_game(game_instance: PlayingGame) -> None:
