@@ -112,6 +112,9 @@ class GameScreen(BaseScreen):
         game_playing.score['left'] = gamestate.score.left
         game_playing.score['right'] = gamestate.score.right
 
+        for i, boost in enumerate(game_playing.boosts):
+            boost.active = gamestate.boosts_alive[i]
+
         # Draw
         game_playing.draw_game(self.game_logic.my_player_id)
 

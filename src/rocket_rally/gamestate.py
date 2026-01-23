@@ -38,6 +38,7 @@ class Player:
     fri: float = 0
     hea: float = 0
     spe: float = 0
+    boo: float = 0
     pos: FloatVec = field(default_factory=FloatVec)
     vel: FloatVec = field(default_factory=FloatVec)
 
@@ -49,6 +50,7 @@ class PlayerDict(TypedDict):
     fri: float
     hea: float
     spe: float
+    boo: float
     pos: FloatVecDict
     vel: FloatVecDict
 
@@ -94,6 +96,7 @@ class Gamestate:
     score: Score
     tick: int = 0
     tick_rate: int = 60
+    boosts_alive: list[bool] = field(default_factory=lambda: [True, True, True, True])
 
 
 class GamestateDict(TypedDict):
@@ -104,6 +107,7 @@ class GamestateDict(TypedDict):
     score: ScoreDict
     tick: int
     tick_rate: int
+    boosts_alive: list[bool]
 
 
 def player_to_json(p: Player) -> str:
@@ -135,6 +139,7 @@ def player_from_dict(d: PlayerDict) -> Player:
         id=d['id'],
         hea=d['hea'],
         spe=d['spe'],
+        boo=d['boo'],
         pos=floatvec_from_dict(d['pos']),
         vel=floatvec_from_dict(d['vel']),
     )
@@ -150,7 +155,9 @@ def gamestate_from_dict(d: GamestateDict) -> Gamestate:
         left=d['score']['left'],
         right=d['score']['right'],
     )
-    return Gamestate(players, ball_from_dict(d['ball']), score, d['tick'], d['tick_rate'])
+    return Gamestate(
+        players, ball_from_dict(d['ball']), score, d['tick'], d['tick_rate'], d['boosts_alive']
+    )
 
 
 def player_to_car(p: Player, c: CarSprite) -> CarSprite:
@@ -165,6 +172,8 @@ def player_to_car(p: Player, c: CarSprite) -> CarSprite:
 
     c.heading = p.hea
     c.speed = p.spe
+
+    c.boost_amount = p.boo
 
     c.update_from_pos()
     return c

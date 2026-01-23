@@ -277,7 +277,7 @@ def test_unexpected_messages_in_waiting_state(logic: ServerGameLogic, server: Se
     # team_select/confirm/input ignored in WAITING
     q.put_nowait(('c0', {'type': 'team_select', 'team': 'left'}))
     q.put_nowait(('c0', {'type': 'team_confirm'}))
-    q.put_nowait(('c0', {'type': 'input', 'dx': 1, 'dy': 0}))
+    q.put_nowait(('c0', {'type': 'input', 'dx': 1, 'dy': 0, 'b': 0}))
     logic.process_updates()
     assert session.state == SessionState.WAITING_FOR_PLAYERS
 
@@ -304,7 +304,7 @@ def test_unexpected_messages_in_team_selection_state(
     assert session.state == SessionState.TEAM_SELECTION
 
     # input ignored in TEAM_SELECTION
-    q.put_nowait(('c0', {'type': 'input', 'dx': 1, 'dy': 0}))
+    q.put_nowait(('c0', {'type': 'input', 'dx': 1, 'dy': 0, 'b': 0}))
     logic.process_updates()
     assert session.state == SessionState.TEAM_SELECTION
 

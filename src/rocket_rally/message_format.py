@@ -34,6 +34,7 @@ class InputMessage(TypedDict):
     type: Literal['input']
     dx: int
     dy: int
+    b: int
 
 
 class TeamSelectMessage(TypedDict):
@@ -95,6 +96,7 @@ class StateMessage(TypedDict):
     score: ScoreDict
     tick: int
     tick_rate: int
+    boosts_alive: list[bool]
 
 
 class PlayerTeamSelection(TypedDict):
