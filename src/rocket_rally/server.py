@@ -153,7 +153,7 @@ class Server:
             except asyncio.QueueEmpty:
                 break
 
-    def _handle_signal(self) -> None:
+    def _handle_signal(self, _signum: int, _frame: object) -> None:
         """Handle shutdown signals.
 
         Sets the stop event to trigger graceful shutdown.
@@ -167,10 +167,8 @@ class Server:
         Starts the TCP server, game logic loop, and broadcast sender.
         Handles graceful shutdown when stop_event is set.
         """
-        # Use asyncio-safe signal handling
-        loop = asyncio.get_running_loop()
         for sig in (signal.SIGINT, signal.SIGTERM):
-            loop.add_signal_handler(sig, self._handle_signal)
+            signal.signal(sig, self._handle_signal)
 
         server = await asyncio.start_server(self.handle_client, SERVER_IP, PORT)
         print(f'Server running on {SERVER_IP}:{PORT} (Ctrl+C to quit)')
@@ -200,9 +198,6 @@ class Server:
                 task.cancel()
             # Wait for tasks to finish
             await asyncio.gather(*tasks, return_exceptions=True)
-            # Remove signal handlers
-            for sig in (signal.SIGINT, signal.SIGTERM):
-                loop.remove_signal_handler(sig)
             # Close server
             server.close()
             await server.wait_closed()
