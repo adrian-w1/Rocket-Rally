@@ -20,7 +20,15 @@ from rocket_rally.logic import BallSprite
 
 @pytest.fixture(scope='session', autouse=True)
 def headless_setup() -> Generator[None, None, None]:
-    """Do good."""
+    """Configures Pygame to run without a GUI (headless) for CI/CD environments.
+
+    Sets environment variables to use dummy drivers for video and audio,
+    initializing Pygame and a minimal display surface to allow testing
+    of GUI-related logic on servers without a monitor.
+
+    Yields:
+        None: This fixture does not return a value but sets up the global state.
+    """
     os.environ['SDL_VIDEODRIVER'] = 'dummy'
     os.environ['SDL_AUDIODRIVER'] = 'dummy'
 
@@ -34,7 +42,15 @@ def headless_setup() -> Generator[None, None, None]:
 
 @pytest.fixture
 def game_instance() -> PlayingGame:
-    """Erstellt eine Spielinstanz ohne Video-Fenster."""
+    """Creates a game instance for testing without an actual video window.
+
+    Mocks the menu video loading and the display setup to ensure the
+    PlayingGame instance can be initialized and tested in a headless
+    environment.
+
+    Returns:
+        PlayingGame: A pre-configured instance of the game with mocked GUI components.
+    """
     with (
         patch('rocket_rally.gui.PlayingGame._load_menu_video'),
         patch('pygame.display.set_mode', return_value=pygame.Surface((1200, 800))),
