@@ -111,7 +111,7 @@ class LobbyScreen(BaseScreen):
             title = self.font_title.render('LOBBY', True, self.text_color)  # noqa: FBT003 TODO
             bg = getattr(self, 'lobby_bg', None)
             if bg:
-                screen.blit(bg, (0, 0))
+                screen.blit(bg, (0, -320))
 
             screen.blit(title, (400 - title.get_width() // 2, 50))
             self._draw_lobby_content(screen)
