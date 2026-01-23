@@ -13,7 +13,7 @@ from importlib.resources.abc import Traversable
 >>>>>>> 9f9678d (Add video background to menu screen and tests for it)
 
 import pygame
-from moviepy.editor import VideoFileClip
+from moviepy.editor import VideoFileClip  # type: ignore[import-untyped]
 from PIL import Image
 
 from rocket_rally import logic as lg
@@ -68,8 +68,8 @@ class PlayingGame:
         self.field_width = self.field_image.get_width()
         self.loading_bg = self.create_image(load_img('loading_screen.png'), 1.0)
         self.font = str(assets / 'Anta-Regular.ttf')
-        raw_img = load_img('lobby.png')
-        self.lobby_bg = pygame.transform.scale(raw_img, (1200, 800))
+        # self.lobby_bg = pygame.transform.scale(load_img('lobby.png'), (1200, 800))
+        self.lobby_bg = self.create_image(load_img('lobby.png'), 1.0)
         self.game_icon = load_img('game_icon.png')
         self.ball_image = self.create_image(load_img('ball.png'), 0.06)
 
@@ -119,11 +119,6 @@ class PlayingGame:
 
         Args:
             assets (Traversable): The asset directory containing the video.
-
-        Raises:
-            VideoNotFoundError: If the 'menu.mov' file does not exist.
-            VideoProcessingError: If the video file is corrupted or
-                incompatible with the current codecs/Pillow version.
         """
         self._ensure_pillow_compatibility()
 
