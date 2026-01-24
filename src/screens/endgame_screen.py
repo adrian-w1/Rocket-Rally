@@ -12,22 +12,31 @@ from .base_screen import BaseScreen
 
 if TYPE_CHECKING:
     from rocket_rally.client_game_logic import GameLogic
+    from rocket_rally.gui import PlayingGame
 
 
 class EndgameScreen(BaseScreen):
     """Endgame screen displaying final score and menu options."""
 
-    def __init__(self, game_logic: GameLogic) -> None:
+    def __init__(self, game_logic: GameLogic, playing_game: PlayingGame) -> None:
         """Initialize the endgame screen.
 
         Args:
             game_logic: Reference to the GameLogic instance.
+            playing_game: Reference to the GUI instance.
         """
         super().__init__(game_logic)
-        self.font_title = pygame.font.Font(None, 100)
-        self.font_score = pygame.font.Font(None, 80)
-        self.font_button = pygame.font.Font(None, 48)
-        self.font_hint = pygame.font.Font(None, 36)
+        self.playing_game = playing_game
+        self.y_middle = playing_game.y_middle
+        self.end_blue_won = playing_game.end_blue_won
+        self.end_orange_won = playing_game.end_orange_won
+        self.end_tie = playing_game.end_tie
+        self.font = playing_game.font
+
+        self.font_title = pygame.font.Font(self.font, 100)
+        self.font_score = pygame.font.Font(self.font, 80)
+        self.font_button = pygame.font.Font(self.font, 48)
+        self.font_hint = pygame.font.Font(self.font, 36)
 
         # Dark color scheme
         self.bg_color = (20, 20, 30)
@@ -40,13 +49,13 @@ class EndgameScreen(BaseScreen):
         self.hint_color = (180, 180, 200)
 
         # Button dimensions
-        self.button_width = 300
+        self.button_width = 400
         self.button_height = 70
         self.button_spacing = 20
 
         # Create button rectangles
         center_x = 600  # Center for 1200px width
-        start_y = 500
+        start_y = 580
 
         self.menu_button = pygame.Rect(
             center_x - self.button_width // 2, start_y, self.button_width, self.button_height
@@ -78,10 +87,6 @@ class EndgameScreen(BaseScreen):
         """
         screen.fill(self.bg_color)
 
-        # Draw title
-        title = self.font_title.render('GAME OVER', True, self.title_color)  # noqa: FBT003
-        screen.blit(title, (600 - title.get_width() // 2, 100))
-
         # Draw final score
         score_left = self.game_logic.gamestate.score.left
         score_right = self.game_logic.gamestate.score.right
@@ -90,18 +95,25 @@ class EndgameScreen(BaseScreen):
             True,  # noqa: FBT003
             self.score_color,
         )
-        screen.blit(score_text, (600 - score_text.get_width() // 2, 250))
 
         # Draw winner text (left=blue, right=orange)
         if score_left > score_right:
             winner_text = 'Blue Team Wins!'
+            screen.blit(self.end_blue_won, (0, -320))
         elif score_right > score_left:
             winner_text = 'Orange Team Wins!'
+            screen.blit(self.end_orange_won, (0, -320))
         else:
             winner_text = "It's a Tie!"
+            screen.blit(self.end_tie, (0, -320))
+
+        screen.blit(score_text, (600 - score_text.get_width() // 2, 130))
+        # Draw title
+        title = self.font_title.render('GAME OVER', True, self.title_color)  # noqa: FBT003
+        screen.blit(title, (600 - title.get_width() // 2, 0))
 
         winner = self.font_button.render(winner_text, True, self.winner_color)  # noqa: FBT003
-        screen.blit(winner, (600 - winner.get_width() // 2, 380))
+        # screen.blit(winner, (600 - winner.get_width() // 2, 0))
 
         # Get mouse position for hover effect
         mouse_pos = pygame.mouse.get_pos()

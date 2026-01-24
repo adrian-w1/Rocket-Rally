@@ -85,7 +85,7 @@ class GameLogic:
         self.menu_screen = MenuScreen(self, self.playing_game)
         self.lobby_screen = LobbyScreen(self, self.playing_game)
         self.game_screen = GameScreen(self)
-        self.endgame_screen = EndgameScreen(self)
+        self.endgame_screen = EndgameScreen(self, self.playing_game)
 
         # Interpolation queues and state
         self.gamestate_from_server: deque[Gamestate] = deque(maxlen=10)
@@ -597,3 +597,35 @@ class GameLogic:
         finally:
             pygame.quit()
             self.client.stop_event.set()
+
+
+"""
+    # mock for testing end screen
+
+    def run_game_loop(self) -> None:
+        pygame.init()
+        pygame.display.set_icon(self.game_playing.game_icon)
+        screen = pygame.display.set_mode((1200, 800))
+        pygame.display.set_caption('Rocket Rally Client - TEST MODE')
+        clock = pygame.time.Clock()
+
+        from unittest.mock import MagicMock
+
+        self.state = ClientState.GAME_OVER
+        self.gamestate = MagicMock()
+        self.gamestate.score.left = 3
+        self.gamestate.score.right = 2
+
+        try:
+            while not self.client.stop_event.is_set():
+                self.process_input()
+
+                self.state = ClientState.GAME_OVER
+
+                self.draw(screen)
+
+                clock.tick(60)
+        finally:
+            pygame.quit()
+            self.client.stop_event.set()
+"""
