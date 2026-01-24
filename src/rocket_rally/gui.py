@@ -6,11 +6,8 @@ from __future__ import annotations
 
 import importlib.resources
 import math
-<<<<<<< HEAD
-from typing import TYPE_CHECKING
-=======
 from importlib.resources.abc import Traversable
->>>>>>> 9f9678d (Add video background to menu screen and tests for it)
+from typing import TYPE_CHECKING
 
 import pygame
 from moviepy.editor import VideoFileClip  # type: ignore[import-untyped]

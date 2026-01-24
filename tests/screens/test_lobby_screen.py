@@ -29,7 +29,22 @@ def mock_game_logic() -> MagicMock:
 def lobby_screen(mock_game_logic: MagicMock) -> LobbyScreen:
     """Create a LobbyScreen instance with mocked game logic."""
     pygame.init()
-    return LobbyScreen(mock_game_logic)
+    mock_playing_game = MagicMock()
+    mock_playing_game = MagicMock()
+
+    mock_playing_game.font = None
+    mock_playing_game.x_middle = 400
+    mock_playing_game.y_middle = 300
+
+    fake_img = pygame.Surface((10, 10))
+
+    mock_playing_game.loading_bg = fake_img
+    mock_playing_game.lobby_bg = fake_img
+
+    car_assets = ['blue_3d_car', 'red_3d_car', 'orange_3d_car', 'white_3d_car']
+    for asset in car_assets:
+        setattr(mock_playing_game, asset, fake_img)
+    return LobbyScreen(mock_game_logic, mock_playing_game)
 
 
 def test_lobby_screen_initialization(lobby_screen: LobbyScreen, mock_game_logic: MagicMock) -> None:
