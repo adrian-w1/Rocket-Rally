@@ -367,9 +367,9 @@ class CarSprite(pygame.sprite.Sprite):
 
         # boost parameters
         self.boost_amount: float = 0
-        self.boost_capacity: float = 5
+        self.boost_capacity: float = 3
         self.boost_consumption: float = 1  # per second
-        self.boost_acc: float = 1
+        self.boost_acc: float = 5
         self.boost_in_use: bool = False
 
         # vector with length speed and points into direction of heading
@@ -437,7 +437,7 @@ class CarSprite(pygame.sprite.Sprite):
 
     def current_max_speed(self) -> float:
         """Get current max speed."""
-        if self.is_boosting and self.boost_amount > 0:
+        if self.boost_in_use and self.boost_amount > 0:
             return self.base_max_speed + self.boost_speed_bonus
         return self.base_max_speed
 
@@ -564,16 +564,21 @@ class CarSprite(pygame.sprite.Sprite):
     def use_boost(self, dt: float) -> None:
         """Apply boost to car."""
         if self.boost_amount <= 0:
-            self.is_boosting = False
+            self.boost_in_use = False
             return
 
-        self.is_boosting = True
+        self.boost_in_use = True
 
         self.boost_amount = max(
             0.0,
             self.boost_amount - self.boost_consumption * dt,
         )
-        self.accelerate(self.boost_acc * dt)
+        if self.speed > 0:
+            self.accelerate(self.boost_acc * dt)
+            self.speed += 1.5
+        elif self.speed < 0:
+            self.accelerate(-self.boost_acc * dt)
+            self.speed += -1.5
 
 
 # NOT a car method just a function to call
@@ -629,7 +634,6 @@ def handle_boost_in_use(car_group: pygame.sprite.Group[CarSprite], tick_rate: in
     for _, car in enumerate(cars):
         if car.boost_in_use:
             car.use_boost(1 / tick_rate)
-            car.boost_in_use = False
 
 
 def reset_game(
