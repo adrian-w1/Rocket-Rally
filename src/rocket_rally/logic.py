@@ -358,8 +358,10 @@ class CarSprite(pygame.sprite.Sprite):
         self.rect: pygame.Rect = self.image.get_rect(center=(int(x), int(y)))
 
         # Physics parameters
-        self.max_speed: float = 5.5
+        self.base_max_speed: float = 5.5
+        self.boost_speed_bonus: float = 2
         self.max_reverse_speed: float = 4.5
+        self.boost_speed_bonus_rev: float = 1
         self.heading: float = 0.0  # the direction where the car is looking
         self.speed: float = 0.0  # how fast the car is moving, always positive
 
@@ -367,7 +369,7 @@ class CarSprite(pygame.sprite.Sprite):
         self.boost_amount: float = 0
         self.boost_capacity: float = 5
         self.boost_consumption: float = 1  # per second
-        self.boost_acc: float = 0.8
+        self.boost_acc: float = 1
         self.boost_in_use: bool = False
 
         # vector with length speed and points into direction of heading
@@ -394,7 +396,7 @@ class CarSprite(pygame.sprite.Sprite):
         direction: float = -1.0 if self.speed < 0 else 1.0
 
         min_turn_factor: float = 0.5
-        speed_factor = max(abs(self.speed) / self.max_speed, min_turn_factor)
+        speed_factor = max(abs(self.speed) / self.base_max_speed, min_turn_factor)
 
         self.heading += direction * math.radians(angle_degrees) * speed_factor
 
@@ -410,16 +412,12 @@ class CarSprite(pygame.sprite.Sprite):
         """Increase speed forwards or backwards."""
         self.speed += amount
 
-        if self.speed > self.max_speed:
-            self.speed = self.max_speed
+        max_speed = self.current_max_speed()
+
+        if self.speed > max_speed:
+            self.speed = max_speed
         elif self.speed < -self.max_reverse_speed:
             self.speed = -self.max_reverse_speed
-
-    def brake(self) -> None:
-        """Slow the car down."""
-        self.speed *= 0.5
-        if abs(self.speed) < 0.1:
-            self.speed = 0.0
 
     def update(self) -> None:
         """Update car position and velocity."""
@@ -436,6 +434,12 @@ class CarSprite(pygame.sprite.Sprite):
             self.mask = self.rot_masks[image_index]
 
         self.rect = self.image.get_rect(center=(round(self.position.x), round(self.position.y)))
+
+    def current_max_speed(self) -> float:
+        """Get current max speed."""
+        if self.is_boosting and self.boost_amount > 0:
+            return self.base_max_speed + self.boost_speed_bonus
+        return self.base_max_speed
 
     def handle_car_wall_collision(self, walls: Group[WallSprite]) -> None:
         """Resolves collisions between car's (masks) and wall's(rectangles).
@@ -560,14 +564,16 @@ class CarSprite(pygame.sprite.Sprite):
     def use_boost(self, dt: float) -> None:
         """Apply boost to car."""
         if self.boost_amount <= 0:
+            self.is_boosting = False
             return
 
         self.is_boosting = True
+
         self.boost_amount = max(
             0.0,
             self.boost_amount - self.boost_consumption * dt,
         )
-        self.accelerate(0.2)
+        self.accelerate(self.boost_acc * dt)
 
 
 # NOT a car method just a function to call
