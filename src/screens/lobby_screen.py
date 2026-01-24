@@ -55,10 +55,11 @@ class LobbyScreen(BaseScreen):
         self.lobby_bg = getattr(playing_game, 'lobby_bg', None)
         self.blue_3d_car = getattr(playing_game, 'blue_3d_car', None)
         self.orange_3d_car = getattr(playing_game, 'orange_3d_car', None)
+        self.font = playing_game.font
 
-        self.font_title = pygame.font.Font(None, 100)
-        self.font_label = pygame.font.Font(None, 48)
-        self.font_player = pygame.font.Font(None, 36)
+        self.font_title = pygame.font.Font(self.font, 100)
+        self.font_label = pygame.font.Font(self.font, 48)
+        self.font_player = pygame.font.Font(self.font, 36)
 
         # Dark color scheme
         self.bg_color = (20, 20, 30)
@@ -115,11 +116,12 @@ class LobbyScreen(BaseScreen):
                 screen.blit(bg, (0, -310))
 
             screen.blit(title, (600 - title.get_width() // 2, 50))
-
+            # looks too crowded
+            """
             subtitle_text = 'press left/right arrow to join teams'
             subtitle = self.font_player.render(subtitle_text, self.antialias, (255, 255, 255))
             subtitle_x = 600 - subtitle.get_width() // 2
-            screen.blit(subtitle, (subtitle_x, 130))
+            screen.blit(subtitle, (subtitle_x, 180))"""
             self._draw_lobby_content(screen)
 
     def _draw_connecting(self, screen: pygame.Surface) -> None:
@@ -171,11 +173,11 @@ class LobbyScreen(BaseScreen):
         Args:
             screen: The pygame surface to draw on.
         """
-        team_a_label = self.font_label.render('Team A', self.antialias, (100, 100, 255))
-        screen.blit(team_a_label, (150, 200))
+        team_a_label = self.font_label.render('Team A', self.antialias, (25, 220, 255))
+        screen.blit(team_a_label, (140, 200))
 
-        team_b_label = self.font_label.render('Team B', self.antialias, (255, 165, 0))
-        screen.blit(team_b_label, (1000, 200))
+        team_b_label = self.font_label.render('Team B', self.antialias, (255, 161, 0))
+        screen.blit(team_b_label, (900, 200))
 
     def _draw_players(self, screen: pygame.Surface) -> None:
         """Draw all players in their respective team areas.

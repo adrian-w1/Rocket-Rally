@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import importlib.resources
 import math
-from importlib.resources.abc import Traversable
 from typing import TYPE_CHECKING
 
 import pygame
@@ -16,6 +15,8 @@ from PIL import Image
 from rocket_rally import logic as lg
 
 if TYPE_CHECKING:
+    from importlib.resources.abc import Traversable
+
     from rocket_rally.message_format import TeamType
 
 
@@ -60,12 +61,18 @@ class PlayingGame:
 
         self._load_menu_video(assets)
 
-        self.field_image = self.create_image(load_img('field.png'), 1.0)
+        self.field_image = self.create_image(load_img('field.png', 'backgrounds'), 1.0)
         self.field_height = self.field_image.get_height()
         self.field_width = self.field_image.get_width()
-        self.loading_bg = self.create_image(load_img('loading_screen.png'), 1.0)
+        self.loading_bg = self.create_image(load_img('loading_screen.png', 'backgrounds'), 1.0)
         self.font = str(assets / 'Anta-Regular.ttf')
-        self.lobby_bg = self.create_image(load_img('lobby.png'), 1.0)
+        self.score_font_path = str(assets / 'Jersey25-Regular.ttf')
+        self.score_font = pygame.font.Font(self.score_font_path, 50)
+        self.score_template = self.create_image(load_img('score_template.png'), 0.25)
+        self.end_blue_won = self.create_image(load_img('blue_won.png', 'backgrounds'), 1.0)
+        self.end_orange_won = self.create_image(load_img('orange_won.png', 'backgrounds'), 1.0)
+        self.end_tie = self.create_image(load_img('tie.png', 'backgrounds'), 1.0)
+        self.lobby_bg = self.create_image(load_img('lobby.png', 'backgrounds'), 1.0)
         self.game_icon = load_img('game_icon.png')
         self.ball_image = self.create_image(load_img('ball.png'), 0.06)
         self.blue_3d_car = self.create_image(load_img('blue_3d.png', 'cars'), 0.1)
@@ -119,7 +126,7 @@ class PlayingGame:
         """
         self._ensure_pillow_compatibility()
 
-        video_resource = assets / 'menu.mov'
+        video_resource = assets / 'backgrounds' / 'menu.mov'
         if not video_resource.is_file():
             self.menu_video = None
             self.video_duration = 0
@@ -173,22 +180,33 @@ class PlayingGame:
         self.screen.fill('gray')
 
         self.screen.blit(self.field_image, (0, self.y_middle))
-        self.screen.blit(self.ball_image, self.ball.rect)
-        self.car_group.draw(self.screen)
         self._draw_player_indicator(my_player_id)
         minutes, seconds = self.timer
         timer_text = f'{minutes:02d}:{seconds:02d}'
         antialias = True
 
-        font = pygame.font.Font(None, 48)
-        score_text = f'{self.score["left"]} : {self.score["right"]}'
-        text_surface = font.render(score_text, 1, (255, 255, 255))
-        self.screen.blit(text_surface, (self.screen_width // 2 - text_surface.get_width() // 2, 20))
+        blue_score_text = str(self.score['left'])
+        orange_score_text = str(self.score['right'])
 
-        text_surface = font.render(timer_text, antialias, (255, 255, 255))
-        self.screen.blit(text_surface, (10, 10))
+        template_x = 600 - self.score_template.get_width() // 2
+        self.screen.blit(self.score_template, (template_x, 0))
 
-        # Draw score temporary, make better later
+        blue_surf = self.score_font.render(blue_score_text, antialias, (25, 220, 255))
+        orange_surf = self.score_font.render(orange_score_text, antialias, (255, 161, 0))
+        time_surf = self.score_font.render(timer_text, antialias, (255, 255, 255))
+
+        center_x = self.screen_width // 2
+
+        time_x = center_x - time_surf.get_width() // 2
+        blue_x = center_x - 110 - blue_surf.get_width() // 2
+        orange_x = center_x + 110 - orange_surf.get_width() // 2
+
+        self.screen.blit(time_surf, (time_x, 10))
+        self.screen.blit(blue_surf, (blue_x, 10))
+        self.screen.blit(orange_surf, (orange_x, 10))
+
+        self.screen.blit(self.ball_image, self.ball.rect)
+        self.car_group.draw(self.screen)
 
     def _draw_player_indicator(self, my_player_id: str | None) -> None:
         """Draw a small triangle above the player's own car.
