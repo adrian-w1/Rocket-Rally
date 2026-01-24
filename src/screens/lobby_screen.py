@@ -49,6 +49,7 @@ class LobbyScreen(BaseScreen):
         self.playing_game = playing_game
         self.x_middle = playing_game.x_middle
         self.y_middle = playing_game.y_middle
+        self.antialias = True
 
         self.loading_bg = getattr(playing_game, 'loading_bg', None)
         self.lobby_bg = getattr(playing_game, 'lobby_bg', None)
@@ -107,7 +108,7 @@ class LobbyScreen(BaseScreen):
             self._draw_waiting(screen)
         elif self.game_logic.state == ClientState.TEAM_SELECTION:
             # Draw title for lobby
-            title = self.font_title.render('LOBBY', True, self.text_color)  # noqa: FBT003 TODO
+            title = self.font_title.render('LOBBY', self.antialias, self.text_color)
             bg = getattr(self, 'lobby_bg', None)
             if bg:
                 # -310: good heuristic value to align background
@@ -116,7 +117,7 @@ class LobbyScreen(BaseScreen):
             screen.blit(title, (600 - title.get_width() // 2, 50))
 
             subtitle_text = 'press left/right arrow to join teams'
-            subtitle = self.font_player.render(subtitle_text, True, (255, 255, 255))  # noqa: FBT003
+            subtitle = self.font_player.render(subtitle_text, self.antialias, (255, 255, 255))
             subtitle_x = 600 - subtitle.get_width() // 2
             screen.blit(subtitle, (subtitle_x, 130))
             self._draw_lobby_content(screen)
@@ -131,7 +132,7 @@ class LobbyScreen(BaseScreen):
         if bg:
             screen.blit(bg, (self.x_middle, self.y_middle))
 
-        text = self.font_label.render('Connecting...', True, self.text_color)  # noqa: FBT003 TODO
+        text = self.font_label.render('Connecting...', self.antialias, self.text_color)
         text_rect = text.get_rect(center=(600, 400))
         screen.blit(text, text_rect)
 
@@ -148,7 +149,7 @@ class LobbyScreen(BaseScreen):
         player_count = self.game_logic.player_count
         text = self.font_label.render(
             f'Waiting for players... ({player_count}/4)',
-            True,  # noqa: FBT003 TODO
+            self.antialias,
             self.text_color,
         )
         text_rect = text.get_rect(center=(600, 400))
@@ -170,10 +171,10 @@ class LobbyScreen(BaseScreen):
         Args:
             screen: The pygame surface to draw on.
         """
-        team_a_label = self.font_label.render('Team A', True, (100, 100, 255))  # noqa: FBT003 TODO
+        team_a_label = self.font_label.render('Team A', self.antialias, (100, 100, 255))
         screen.blit(team_a_label, (150, 200))
 
-        team_b_label = self.font_label.render('Team B', True, (255, 165, 0))  # noqa: FBT003 TODO
+        team_b_label = self.font_label.render('Team B', self.antialias, (255, 165, 0))
         screen.blit(team_b_label, (1000, 200))
 
     def _draw_players(self, screen: pygame.Surface) -> None:
@@ -244,7 +245,7 @@ class LobbyScreen(BaseScreen):
 
         display_name = f'{player_id} (YOU)' if is_me else player_id
         color = (255, 215, 0) if is_me else self.text_color
-        name_surf = self.font_player.render(display_name, True, color)  # noqa: FBT003
+        name_surf = self.font_player.render(display_name, self.antialias, color)
 
         text_x = pos[0] + (img.get_width() // 2) - (name_surf.get_width() // 2)
         screen.blit(name_surf, (text_x, pos[1] - 30))
@@ -287,6 +288,8 @@ class LobbyScreen(BaseScreen):
             PlayerCounts(counts.left, counts.right, counts.unassigned + 1),
         )
 
+    # _draw_player_box is never being called...
+
     def _draw_player_box(
         self,
         screen: pygame.Surface,
@@ -311,7 +314,7 @@ class LobbyScreen(BaseScreen):
         pygame.draw.rect(screen, box_color, box_rect)
         pygame.draw.rect(screen, self.player_box_border, box_rect, 2)
 
-        player_text = self.font_player.render(player_name, True, (10, 10, 20))  # noqa: FBT003 TODO
+        player_text = self.font_player.render(player_name, self.antialias, (10, 10, 20))
         text_rect = player_text.get_rect(center=box_rect.center)
         screen.blit(player_text, text_rect)
 
@@ -343,9 +346,9 @@ class LobbyScreen(BaseScreen):
         pygame.draw.rect(screen, (50, 50, 60), self.ready_button, 3)
 
         if self.game_logic.my_confirmed:
-            ready_text = self.font_label.render('Ready!', True, (100, 200, 100))  # noqa: FBT003
+            ready_text = self.font_label.render('Ready!', self.antialias, (100, 200, 100))
         else:
-            ready_text = self.font_label.render('Ready', True, self.button_text_color)  # noqa: FBT003
+            ready_text = self.font_label.render('Ready', self.antialias, self.button_text_color)
         ready_text_rect = ready_text.get_rect(center=self.ready_button.center)
         screen.blit(ready_text, ready_text_rect)
 
@@ -360,6 +363,6 @@ class LobbyScreen(BaseScreen):
         exit_color = self.button_hover_color if exit_hover else self.button_color
         pygame.draw.rect(screen, exit_color, self.exit_button)
         pygame.draw.rect(screen, (50, 50, 60), self.exit_button, 3)
-        exit_text = self.font_label.render('Exit', True, self.button_text_color)  # noqa: FBT003
+        exit_text = self.font_label.render('Exit', self.antialias, self.button_text_color)
         exit_text_rect = exit_text.get_rect(center=self.exit_button.center)
         screen.blit(exit_text, exit_text_rect)
