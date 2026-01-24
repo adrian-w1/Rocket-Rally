@@ -24,7 +24,17 @@ def mock_game_logic() -> MagicMock:
 def menu_screen(mock_game_logic: MagicMock) -> MenuScreen:
     """Create a MenuScreen instance with mocked game logic."""
     pygame.init()
-    return MenuScreen(mock_game_logic)
+    mock_playing_game = MagicMock()
+    mock_playing_game.font = None
+
+    mock_playing_game.x_middle = 600
+    mock_playing_game.y_middle = 400
+    mock_playing_game.screen_width = 1200
+
+    fake_surface = pygame.Surface((10, 10))
+    mock_playing_game.loading_bg = fake_surface
+    mock_playing_game.lobby_bg = fake_surface
+    return MenuScreen(mock_game_logic, mock_playing_game)
 
 
 def test_menu_screen_initialization(menu_screen: MenuScreen, mock_game_logic: MagicMock) -> None:
