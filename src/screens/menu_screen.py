@@ -27,7 +27,7 @@ class MenuScreen(BaseScreen):
             game_logic: Reference to the GameLogic instance.
             playing_game: Reference to PlayingGame instance for images.
         """
-        super().__init__(game_logic)
+        super().__init__(game_logic, playing_game)
 
         self.playing_game = playing_game
         self.x_middle = playing_game.x_middle

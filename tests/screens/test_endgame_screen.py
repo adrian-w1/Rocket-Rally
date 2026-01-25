@@ -27,7 +27,18 @@ def mock_game_logic() -> MagicMock:
 def endgame_screen(mock_game_logic: MagicMock) -> EndgameScreen:
     """Create an EndgameScreen instance with mocked game logic."""
     pygame.init()
-    return EndgameScreen(mock_game_logic)
+    mock_playing_game = MagicMock()
+
+    mock_playing_game.font = None
+    mock_playing_game.y_middle = 300
+
+    fake_img = pygame.Surface((1200, 800))
+
+    mock_playing_game.end_blue_won = fake_img
+    mock_playing_game.end_orange_won = fake_img
+    mock_playing_game.end_tie = fake_img
+
+    return EndgameScreen(mock_game_logic, mock_playing_game)
 
 
 def test_endgame_screen_initialization(

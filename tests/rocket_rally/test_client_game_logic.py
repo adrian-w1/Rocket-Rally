@@ -9,7 +9,7 @@ input processing, and edge cases. All networking and pygame are mocked.
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -34,8 +34,20 @@ def client() -> GameClient:
 @pytest.fixture
 def logic(client: GameClient) -> Generator[GameLogic, None, None]:
     """Create a GameLogic instance with mocked pygame and PlayingGame."""
-    with patch('rocket_rally.client_game_logic.PlayingGame'), patch('pygame.font.Font'):
-        yield GameLogic(client)
+    mock_gui = MagicMock()
+    mock_gui.font = None
+    mock_gui.x_middle = 600
+    mock_gui.y_middle = 400
+
+    with (
+        patch('rocket_rally.client_game_logic.PlayingGame', return_value=mock_gui),
+        patch('pygame.font.Font'),
+    ):
+        game_logic = GameLogic(client)
+
+        game_logic.playing_game = mock_gui
+
+        yield game_logic
 
 
 # --- Helpers ---

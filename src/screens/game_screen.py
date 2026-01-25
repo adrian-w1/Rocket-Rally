@@ -14,19 +14,23 @@ from .base_screen import BaseScreen
 
 if TYPE_CHECKING:
     from rocket_rally.client_game_logic import GameLogic
+    from rocket_rally.gui import PlayingGame
     from rocket_rally.logic import CarSprite
 
 
 class GameScreen(BaseScreen):
     """Game screen displaying the actual gameplay."""
 
-    def __init__(self, game_logic: GameLogic) -> None:
+    def __init__(self, game_logic: GameLogic, playing_game: PlayingGame) -> None:
         """Initialize the game screen.
 
         Args:
             game_logic: Reference to the GameLogic instance.
+            playing_game: Reference to the GUI instance.
         """
-        super().__init__(game_logic)
+        super().__init__(game_logic, playing_game)
+
+        self.playing_game = playing_game
 
         # Pause state
         self.paused = False
