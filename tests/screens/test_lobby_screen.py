@@ -30,7 +30,6 @@ def lobby_screen(mock_game_logic: MagicMock) -> LobbyScreen:
     """Create a LobbyScreen instance with mocked game logic."""
     pygame.init()
     mock_playing_game = MagicMock()
-    mock_playing_game = MagicMock()
 
     mock_playing_game.font = None
     mock_playing_game.x_middle = 400

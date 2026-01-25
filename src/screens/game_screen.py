@@ -31,12 +31,17 @@ class GameScreen(BaseScreen):
         super().__init__(game_logic, playing_game)
 
         self.playing_game = playing_game
+        self.time = playing_game.timer
+        self.go_end_time = 1
+        self.antialias = True
 
         # Pause state
         self.paused = False
 
         # Fonts
-        self.font_button = pygame.font.Font(None, 48)
+        self.font_path = playing_game.score_font_path
+        self.font = pygame.font.Font(self.font_path, 400)
+        self.font_button = pygame.font.Font(playing_game.font, 48)
 
         # Dark color scheme
         self.button_color = (80, 80, 90)
@@ -129,12 +134,28 @@ class GameScreen(BaseScreen):
         if self.paused:
             self._draw_pause_menu(screen)
 
-        if gamestate.countdown != 0:
-            self._draw_countdown()
+        if gamestate.countdown > 0 or self.go_timer > 0:
+            self._draw_countdown(screen, gamestate.countdown)
 
-    def _draw_countdown(self) -> None:
-        """Draws Countdown."""
-        # Note: @Adrian regelt
+    def _draw_countdown(self, screen: pygame.Surface, current_countdown: int) -> None:
+        if current_countdown > 0:
+            seconds = (current_countdown - 1) // 60 + 1
+            text = str(seconds)
+
+            self.go_timer = 100
+
+            if current_countdown % 60 < 30:
+                return
+
+        else:
+            text = 'GO!'
+            self.go_timer -= 2
+
+        color = (255, 255, 255)
+        surf = self.font.render(text, self.antialias, color)
+
+        rect = surf.get_rect(center=(screen.get_width() // 2, screen.get_height() // 2))
+        screen.blit(surf, rect)
 
     def _draw_pause_button(self, screen: pygame.Surface) -> None:
         """Draw pause button in top-right corner.
@@ -149,7 +170,7 @@ class GameScreen(BaseScreen):
         pause_color = self.button_hover_color if is_hover else self.button_color
         pygame.draw.rect(screen, pause_color, self.pause_button)
         pygame.draw.rect(screen, (50, 50, 60), self.pause_button, 2)
-        pause_text = pygame.font.Font(None, 36).render('II', True, self.button_text_color)  # noqa: FBT003
+        pause_text = pygame.font.Font(None, 36).render('II', self.antialias, self.button_text_color)
         pause_text_rect = pause_text.get_rect(center=self.pause_button.center)
         screen.blit(pause_text, pause_text_rect)
 
@@ -167,7 +188,7 @@ class GameScreen(BaseScreen):
 
         # Draw PAUSED title
         title_font = pygame.font.Font(None, 80)
-        title = title_font.render('PAUSED', True, self.text_color)  # noqa: FBT003
+        title = title_font.render('PAUSED', self.antialias, self.text_color)
         screen.blit(title, (600 - title.get_width() // 2, 200))
 
         mouse_pos = pygame.mouse.get_pos()
@@ -177,7 +198,7 @@ class GameScreen(BaseScreen):
         resume_color = self.button_hover_color if resume_hover else self.button_color
         pygame.draw.rect(screen, resume_color, self.resume_button)
         pygame.draw.rect(screen, (50, 50, 60), self.resume_button, 3)
-        resume_text = self.font_button.render('RESUME', True, self.button_text_color)  # noqa: FBT003
+        resume_text = self.font_button.render('RESUME', self.antialias, self.button_text_color)
         resume_text_rect = resume_text.get_rect(center=self.resume_button.center)
         screen.blit(resume_text, resume_text_rect)
 
@@ -186,6 +207,6 @@ class GameScreen(BaseScreen):
         quit_color = self.button_hover_color if quit_hover else self.button_color
         pygame.draw.rect(screen, quit_color, self.quit_button)
         pygame.draw.rect(screen, (50, 50, 60), self.quit_button, 3)
-        quit_text = self.font_button.render('QUIT', True, self.button_text_color)  # noqa: FBT003
+        quit_text = self.font_button.render('QUIT', self.antialias, self.button_text_color)
         quit_text_rect = quit_text.get_rect(center=self.quit_button.center)
         screen.blit(quit_text, quit_text_rect)
