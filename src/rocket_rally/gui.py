@@ -268,6 +268,7 @@ class PlayingGame:
         pygame.draw.polygon(self.screen, color, points)
 
     def _draw_player_boost(self, my_player_id: str | None) -> None:
+        """Renders the boost icon for the local player."""
         if my_player_id is None or not my_player_id.startswith('p'):
             return
         idx = int(my_player_id[1]) - 1
@@ -286,7 +287,7 @@ class PlayingGame:
             self.screen.blit(self.boost_image, icon_rect)
 
     def _draw_boost_display(self) -> None:
-
+        """Renders the static boost HUD background and text label."""
         display_rect = self.boost_display.get_rect(center=(600, 760))
         self.screen.blit(self.boost_display, display_rect)
 
