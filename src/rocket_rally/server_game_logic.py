@@ -413,7 +413,7 @@ class ServerGameLogic:
         self._send_to_session(session, game_start_msg)
         print(f'Session {session.session_id} started with teams: {session.player_teams}')
 
-    def _handle_input(self, client_id: str, msg: InputMessage) -> None:
+    def _handle_input(self, client_id: str, msg: InputMessage) -> None:  # noqa: C901
         """Handle player input.
 
         Applies movement input to the player's car. Only processes input if
@@ -499,7 +499,7 @@ class ServerGameLogic:
                     )
                 )
 
-    def update_session(self, session: GameSession) -> None:
+    def update_session(self, session: GameSession) -> None:  # noqa: C901
         """Update physics of a session.
 
         Updates ball and car physics, handles collisions, and syncs the

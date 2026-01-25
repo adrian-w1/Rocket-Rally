@@ -232,6 +232,7 @@ def test_state_machine_playing_updates_gamestate(logic: GameLogic) -> None:
             'tick': 120,
             'tick_rate': 60,
             'boosts_alive': [False, False, False, False],
+            'countdown': 0,
         },
     )
     logic.process_messages()
