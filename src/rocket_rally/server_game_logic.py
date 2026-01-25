@@ -14,6 +14,7 @@ from enum import Enum
 from typing import TYPE_CHECKING, cast
 
 from rocket_rally.gamestate import (
+    FloatVec,
     Gamestate,
     Player,
     Score,
@@ -77,7 +78,7 @@ class GameSession:
         self.session_id = session_id
         self.state = SessionState.WAITING_FOR_PLAYERS
         self.client_to_player: dict[str, str] = {}  # client_id -> player_id (p1, p2, etc.)
-        self.gamestate = Gamestate({}, SimpleBall(), Score(), 0)
+        self.gamestate = Gamestate({}, SimpleBall(0, FloatVec(600, 400)), Score(), 0)
         self.physics = PlayingGame()
         # Team assignments: player_id -> 'left' or 'right'
         self.player_teams: dict[str, TeamType] = {}
@@ -512,7 +513,6 @@ class ServerGameLogic:
         if session.gamestate.countdown > 0:
             session.gamestate.countdown -= 1
 
-        # Only update physics when countdown is complete
         if session.gamestate.countdown == 0:
             for _ in range(int(60 / session.gamestate.tick_rate)):
                 session.physics.ball.update()
@@ -545,26 +545,28 @@ class ServerGameLogic:
                     handle_boost_in_use(session.physics.car_group, session.gamestate.tick_rate)
                     handle_all_car_collisions(session.physics.car_group)
 
-            for i, car in enumerate(session.physics.car_group, start=1):
-                pid = f'p{i}'
-                if pid in session.gamestate.players:
-                    player = session.gamestate.players[pid]
-                    player.pos.x, player.pos.y = car.position.x, car.position.y
-                    player.vel.x, player.vel.y = car.velocity.x, car.velocity.y
-                    player.hea, player.spe = car.heading, car.speed
+        for i, car in enumerate(session.physics.car_group, start=1):
+            pid = f'p{i}'
+            if pid in session.gamestate.players:
+                player = session.gamestate.players[pid]
+                player.pos.x, player.pos.y = car.position.x, car.position.y
+                player.vel.x, player.vel.y = car.velocity.x, car.velocity.y
+                player.hea, player.spe = car.heading, car.speed
 
-                    player.boo = car.boost_amount
+                player.boo = car.boost_amount
 
+        game_ball = session.physics.ball
+        state_ball = session.gamestate.ball
+
+        state_ball.pos.x, state_ball.pos.y = game_ball.pos.x, game_ball.pos.y
+        state_ball.vel.x, state_ball.vel.y = game_ball.vel.x, game_ball.vel.y
+
+        if session.gamestate.countdown == 0:
             for i, boost in enumerate(session.physics.boosts):
                 if boost.check_respawn():
                     boost.respawn()
                 session.gamestate.boosts_alive[i] = boost.active
 
-            game_ball = session.physics.ball
-            state_ball = session.gamestate.ball
-
-            state_ball.pos.x, state_ball.pos.y = game_ball.pos.x, game_ball.pos.y
-            state_ball.vel.x, state_ball.vel.y = game_ball.vel.x, game_ball.vel.y
             session.gamestate.tick += 1
             session.gamestate.score.left = session.physics.score['left']
             session.gamestate.score.right = session.physics.score['right']
