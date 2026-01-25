@@ -40,10 +40,10 @@ if TYPE_CHECKING:
 
 # Starting positions for 4 players
 STARTING_POSITIONS = [
-    (200, 150),
-    (600, 150),
-    (200, 450),
-    (600, 450),
+    (300, 200),
+    (900, 200),
+    (300, 600),
+    (900, 600),
 ]
 
 
@@ -404,6 +404,7 @@ class ServerGameLogic:
             session.player_teams[player_id] = cast('TeamType', selections['team'])
         # then start game
         session.state = SessionState.PLAYING
+        session.gamestate.countdown = 3 * session.gamestate.tick_rate
         session.physics.init_window()
         game_start_msg: GameStartMessage = {
             'type': 'game_start',
@@ -416,7 +417,7 @@ class ServerGameLogic:
         """Handle player input.
 
         Applies movement input to the player's car. Only processes input if
-        the client is in a playing session.
+        the client is in a playing session and the countdown is complete.
 
         Args:
             client_id: The unique identifier of the client sending input.
@@ -424,6 +425,10 @@ class ServerGameLogic:
         """
         session = self.client_to_session.get(client_id)
         if session is None or session.state != SessionState.PLAYING:
+            return
+
+        # Ignore input during countdown
+        if session.gamestate.countdown > 0:
             return
 
         player_id = session.client_to_player.get(client_id)
@@ -503,61 +508,69 @@ class ServerGameLogic:
         Args:
             session: The game session to update.
         """
-        for _ in range(int(60 / session.gamestate.tick_rate)):
-            session.physics.ball.update()
+        # Decrement countdown each tick
+        if session.gamestate.countdown > 0:
+            session.gamestate.countdown -= 1
 
-            (left_goal, right_goal), scoring_side = (
-                session.physics.goals,
-                {0: 'right', 1: 'left'},
-            )
-            for i, goals in enumerate((left_goal, right_goal)):
-                if any(g.check_for_goal(session.physics.ball) for g in goals):
-                    session.physics.score[scoring_side[i]] += 1
-                    reset_game(
-                        session.physics.ball,
-                        session.physics.car_group,
-                        [session.physics.ball_start_position],
-                        session.physics.start_positions,
-                        session.physics.start_angles_cars,
-                    )
-                    break
+        # Only update physics when countdown is complete
+        if session.gamestate.countdown == 0:
+            for _ in range(int(60 / session.gamestate.tick_rate)):
+                session.physics.ball.update()
 
-            session.physics.ball.handle_ball_wall_collisions(session.physics.walls)
+                (left_goal, right_goal), scoring_side = (
+                    session.physics.goals,
+                    {0: 'right', 1: 'left'},
+                )
+                for i, goals in enumerate((left_goal, right_goal)):
+                    if any(g.check_for_goal(session.physics.ball) for g in goals):
+                        session.physics.score[scoring_side[i]] += 1
+                        reset_game(
+                            session.physics.ball,
+                            session.physics.car_group,
+                            [session.physics.ball_start_position],
+                            session.physics.start_positions,
+                            session.physics.start_angles_cars,
+                        )
+                        # Start countdown after goal
+                        session.gamestate.countdown = 3 * session.gamestate.tick_rate
+                        break
 
-            for c in session.physics.car_group:
-                c.update()
-                c.handle_car_wall_collision(session.physics.walls)
-                c.handle_car_ball_collision(session.physics.ball)
-                c.check_for_boost(session.physics.boosts)
-                handle_boost_in_use(session.physics.car_group, session.gamestate.tick_rate)
-                handle_all_car_collisions(session.physics.car_group)
+                session.physics.ball.handle_ball_wall_collisions(session.physics.walls)
 
-        for i, car in enumerate(session.physics.car_group, start=1):
-            pid = f'p{i}'
-            if pid in session.gamestate.players:
-                player = session.gamestate.players[pid]
-                player.pos.x, player.pos.y = car.position.x, car.position.y
-                player.vel.x, player.vel.y = car.velocity.x, car.velocity.y
-                player.hea, player.spe = car.heading, car.speed
+                for c in session.physics.car_group:
+                    c.update()
+                    c.handle_car_wall_collision(session.physics.walls)
+                    c.handle_car_ball_collision(session.physics.ball)
+                    c.check_for_boost(session.physics.boosts)
+                    handle_boost_in_use(session.physics.car_group, session.gamestate.tick_rate)
+                    handle_all_car_collisions(session.physics.car_group)
 
-                player.boo = car.boost_amount
+            for i, car in enumerate(session.physics.car_group, start=1):
+                pid = f'p{i}'
+                if pid in session.gamestate.players:
+                    player = session.gamestate.players[pid]
+                    player.pos.x, player.pos.y = car.position.x, car.position.y
+                    player.vel.x, player.vel.y = car.velocity.x, car.velocity.y
+                    player.hea, player.spe = car.heading, car.speed
 
-        for i, boost in enumerate(session.physics.boosts):
-            if boost.check_respawn():
-                boost.respawn()
-            session.gamestate.boosts_alive[i] = boost.active
+                    player.boo = car.boost_amount
 
-        game_ball = session.physics.ball
-        state_ball = session.gamestate.ball
+            for i, boost in enumerate(session.physics.boosts):
+                if boost.check_respawn():
+                    boost.respawn()
+                session.gamestate.boosts_alive[i] = boost.active
 
-        state_ball.pos.x, state_ball.pos.y = game_ball.pos.x, game_ball.pos.y
-        state_ball.vel.x, state_ball.vel.y = game_ball.vel.x, game_ball.vel.y
-        session.gamestate.tick += 1
-        session.gamestate.score.left = session.physics.score['left']
-        session.gamestate.score.right = session.physics.score['right']
+            game_ball = session.physics.ball
+            state_ball = session.gamestate.ball
 
-        if session.gamestate.tick >= 300 * session.gamestate.tick_rate:
-            self._end_session(session, 'time_ended')
+            state_ball.pos.x, state_ball.pos.y = game_ball.pos.x, game_ball.pos.y
+            state_ball.vel.x, state_ball.vel.y = game_ball.vel.x, game_ball.vel.y
+            session.gamestate.tick += 1
+            session.gamestate.score.left = session.physics.score['left']
+            session.gamestate.score.right = session.physics.score['right']
+
+            if session.gamestate.tick >= 300 * session.gamestate.tick_rate:
+                self._end_session(session, 'time_ended')
 
     async def run_logic_loop(self) -> None:
         """Run the game logic loop at a fixed tick rate.
