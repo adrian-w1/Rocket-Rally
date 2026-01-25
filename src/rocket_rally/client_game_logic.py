@@ -217,6 +217,7 @@ class GameLogic:
             spe=start.spe + (end.spe - start.spe) * alpha,
             pos=GameLogic._interpolate_floatvec(start.pos, end.pos, alpha),
             vel=GameLogic._interpolate_floatvec(start.vel, end.vel, alpha),
+            boo=start.boo
         )
 
     @staticmethod
@@ -261,6 +262,7 @@ class GameLogic:
             score=end.score,
             tick=end.tick,
             tick_rate=end.tick_rate,
+            boosts_alive=end.boosts_alive,
         )
 
     def process_interpolation(self) -> None:
