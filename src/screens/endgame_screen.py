@@ -25,13 +25,15 @@ class EndgameScreen(BaseScreen):
             game_logic: Reference to the GameLogic instance.
             playing_game: Reference to the GUI instance.
         """
-        super().__init__(game_logic)
+        super().__init__(game_logic, playing_game)
         self.playing_game = playing_game
         self.y_middle = playing_game.y_middle
         self.end_blue_won = playing_game.end_blue_won
         self.end_orange_won = playing_game.end_orange_won
         self.end_tie = playing_game.end_tie
         self.font = playing_game.font
+
+        self.antialiasing = True
 
         self.font_title = pygame.font.Font(self.font, 100)
         self.font_score = pygame.font.Font(self.font, 80)
@@ -90,30 +92,29 @@ class EndgameScreen(BaseScreen):
         # Draw final score
         score_left = self.game_logic.gamestate.score.left
         score_right = self.game_logic.gamestate.score.right
-        score_text = self.font_score.render(
-            f'{score_left} - {score_right}',
-            True,  # noqa: FBT003
-            self.score_color,
-        )
 
         # Draw winner text (left=blue, right=orange)
         if score_left > score_right:
-            winner_text = 'Blue Team Wins!'
+            score_display = f'{score_left} - {score_right}'
             screen.blit(self.end_blue_won, (0, -320))
         elif score_right > score_left:
-            winner_text = 'Orange Team Wins!'
+            score_display = f'{score_right} - {score_left}'
             screen.blit(self.end_orange_won, (0, -320))
         else:
-            winner_text = "It's a Tie!"
+            score_display = f'{score_left} - {score_right}'
             screen.blit(self.end_tie, (0, -320))
 
+        score_text = self.font_score.render(score_display, self.antialiasing, self.score_color)
         screen.blit(score_text, (600 - score_text.get_width() // 2, 130))
         # Draw title
-        title = self.font_title.render('GAME OVER', True, self.title_color)  # noqa: FBT003
+        title = self.font_title.render('GAME OVER', self.antialiasing, self.title_color)
         screen.blit(title, (600 - title.get_width() // 2, 0))
 
+        # it seems picture is too crowded
+        """
         winner = self.font_button.render(winner_text, True, self.winner_color)  # noqa: FBT003
-        # screen.blit(winner, (600 - winner.get_width() // 2, 0))
+        screen.blit(winner, (600 - winner.get_width() // 2, 0))
+        """
 
         # Get mouse position for hover effect
         mouse_pos = pygame.mouse.get_pos()
@@ -129,6 +130,6 @@ class EndgameScreen(BaseScreen):
             pygame.draw.rect(screen, (50, 50, 60), button, 3)  # Border
 
             # Button text
-            text_surf = self.font_button.render(text, True, self.text_color)  # noqa: FBT003
+            text_surf = self.font_button.render(text, self.antialiasing, self.text_color)
             text_rect = text_surf.get_rect(center=button.center)
             screen.blit(text_surf, text_rect)

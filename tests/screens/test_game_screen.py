@@ -35,7 +35,12 @@ def mock_game_logic() -> MagicMock:
 def game_screen(mock_game_logic: MagicMock) -> GameScreen:
     """Create a GameScreen instance with mocked game logic."""
     pygame.init()
-    return GameScreen(mock_game_logic)
+    mock_playing_game = MagicMock()
+
+    mock_playing_game.font = None
+    mock_playing_game.score_template = pygame.Surface((100, 50))
+
+    return GameScreen(mock_game_logic, mock_playing_game)
 
 
 def test_game_screen_initialization(game_screen: GameScreen, mock_game_logic: MagicMock) -> None:

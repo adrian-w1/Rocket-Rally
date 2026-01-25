@@ -5,11 +5,8 @@
 import os
 from collections.abc import Generator
 from importlib.resources import as_file, files
-from typing import TYPE_CHECKING
+from pathlib import Path
 from unittest.mock import MagicMock, patch
-
-if TYPE_CHECKING:
-    from pathlib import Path
 
 import pygame
 import pytest
@@ -135,9 +132,12 @@ def test_all_image_paths() -> None:
         root_path: Path = temp_path
         found_files = {str(f.relative_to(root_path)) for f in root_path.rglob('*.png')}
         assert 'ball.png' in found_files
-        assert 'field.png' in found_files
+        assert 'backgrounds/field.png' in found_files
         assert 'cars/blue_3d.png' in found_files
         assert 'cars/orange_3d.png' in found_files
+        assert 'backgrounds/blue_won.png' in found_files
+        assert 'backgrounds/orange_won.png' in found_files
+        assert 'backgrounds/tie.png' in found_files
 
 
 def test_draw_game(game_instance: PlayingGame) -> None:
@@ -236,10 +236,11 @@ def test_init_video_integration(
     mock_mask_from_surface.return_value = MagicMock(spec=pygame.mask.Mask)
     mock_path = MagicMock()
     mock_path.__truediv__.return_value = mock_path
-    mock_path.is_file.return_value = True
-    mock_files.return_value = mock_path
+    mock_path.name = 'fake_path.mov'
 
-    mock_as_file.return_value.__enter__.return_value = 'fake_path.mov'
+    mock_files.return_value.joinpath.return_value = mock_path
+
+    mock_as_file.return_value.__enter__.return_value = Path('fake_path.mov')
 
     mock_clip = MagicMock()
     mock_clip.duration = 42.5
@@ -252,6 +253,7 @@ def test_init_video_integration(
         patch('pygame.display.set_mode'),
         patch('pygame.image.load') as mock_load,
         patch('pygame.display.Info'),
+        patch('pygame.font.Font'),
         patch('rocket_rally.gui.PlayingGame.create_image') as mock_create,
     ):
         fake_surface = pygame.Surface((10, 10))
