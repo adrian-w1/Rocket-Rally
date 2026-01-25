@@ -86,7 +86,8 @@ class PlayingGame:
         self.score_template = self.create_image(load_img('score_template.png'), 0.25)
         self.game_icon = load_img('game_icon.png')
         self.ball_image = self.create_image(load_img('ball.png'), 0.06)
-        self.boost_image = self.create_image(load_img('boost.png'), 0.02)
+        self.boost_image = self.create_image(load_img('boost.png'), 0.05)
+        self.boost_display = self.create_image(load_img('boost_display.png'), 0.18)
 
         # Cars
         self.blue_3d_car = self.create_image(load_img('blue_3d.png', 'cars'), 0.1)
@@ -180,9 +181,11 @@ class PlayingGame:
         self._draw_score()
         self._draw_player_indicator(my_player_id)
 
+        self._draw_boost_display()
+        self._draw_player_boost(my_player_id)
+
         self.screen.blit(self.ball_image, self.ball.rect)
         self.car_group.draw(self.screen)
-        self._draw_player_boost(my_player_id)
 
     def _draw_score(self) -> None:
         """Renders the game HUD including scores and the countdown timer.
@@ -274,7 +277,24 @@ class PlayingGame:
         car = cars[idx]
         if car.boost_amount:
             # Note: placeholder for @Adrian
-            self.screen.blit(self.boost_image, (600, 700))
+            display_rect = self.boost_display.get_rect(center=(600, 760))
+
+            icon_rect = self.boost_image.get_rect(
+                midright=(display_rect.right - 5, display_rect.centery)
+            )
+
+            self.screen.blit(self.boost_image, icon_rect)
+
+    def _draw_boost_display(self) -> None:
+
+        display_rect = self.boost_display.get_rect(center=(600, 760))
+        self.screen.blit(self.boost_display, display_rect)
+
+        antialias = True
+
+        text_surf = self.score_font.render('boost', antialias, (255, 255, 255))
+        text_rect = text_surf.get_rect(midleft=(display_rect.left + 15, display_rect.centery))
+        self.screen.blit(text_surf, text_rect)
 
     def draw_rectangles(self) -> None:
         """Draws debug bounding boxes for all game entities and static obstacles.

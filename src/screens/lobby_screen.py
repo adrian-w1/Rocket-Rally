@@ -167,6 +167,17 @@ class LobbyScreen(BaseScreen):
         self._draw_players(screen)
         self._draw_buttons(screen)
 
+        ready_count = sum(
+            1 for s in self.game_logic.team_selections.values() if s.get('confirmed', False)
+        )
+        ready_text = f'{ready_count} / 4'
+
+        color = (255, 255, 255)
+        ready_surf = self.font_label.render(ready_text, self.antialias, color)
+
+        ready_rect = ready_surf.get_rect(center=(600, 600))
+        screen.blit(ready_surf, ready_rect)
+
     def _draw_team_labels(self, screen: pygame.Surface) -> None:
         """Draw team labels.
 
