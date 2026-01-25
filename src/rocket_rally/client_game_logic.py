@@ -217,7 +217,7 @@ class GameLogic:
             spe=start.spe + (end.spe - start.spe) * alpha,
             pos=GameLogic._interpolate_floatvec(start.pos, end.pos, alpha),
             vel=GameLogic._interpolate_floatvec(start.vel, end.vel, alpha),
-            boo=start.boo
+            boo=start.boo,
         )
 
     @staticmethod

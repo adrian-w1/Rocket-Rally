@@ -181,9 +181,8 @@ class PlayingGame:
             return
         car = cars[idx]
         if car.boost_amount:
-            #Note: placeholder for @Adrian
+            # Note: placeholder for @Adrian
             self.screen.blit(self.boost_image, (600, 700))
-
 
     def draw_rectangles(self) -> None:
         """Draw rectangles of sprite entities and walls.
