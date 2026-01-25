@@ -125,6 +125,13 @@ class GameScreen(BaseScreen):
         if self.paused:
             self._draw_pause_menu(screen)
 
+        if gamestate.countdown != 0:
+            self._draw_countdown()
+
+    def _draw_countdown(self) -> None:
+        """Draws Countdown."""
+        # Note: @Adrian regelt
+
     def _draw_pause_button(self, screen: pygame.Surface) -> None:
         """Draw pause button in top-right corner.
 

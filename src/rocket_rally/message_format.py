@@ -97,6 +97,7 @@ class StateMessage(TypedDict):
     tick: int
     tick_rate: int
     boosts_alive: list[bool]
+    countdown: int
 
 
 class PlayerTeamSelection(TypedDict):

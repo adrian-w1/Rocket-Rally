@@ -263,6 +263,7 @@ class GameLogic:
             tick=end.tick,
             tick_rate=end.tick_rate,
             boosts_alive=end.boosts_alive,
+            countdown=end.countdown,
         )
 
     def process_interpolation(self) -> None:

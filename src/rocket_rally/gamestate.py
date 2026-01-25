@@ -97,6 +97,8 @@ class Gamestate:
     tick: int = 0
     tick_rate: int = 60
     boosts_alive: list[bool] = field(default_factory=lambda: [True, True, True, True])
+    countdown: int = 0
+    countdown: int = 0
 
 
 class GamestateDict(TypedDict):
@@ -108,6 +110,8 @@ class GamestateDict(TypedDict):
     tick: int
     tick_rate: int
     boosts_alive: list[bool]
+    countdown: int
+    countdown: int
 
 
 def player_to_json(p: Player) -> str:
@@ -156,7 +160,7 @@ def gamestate_from_dict(d: GamestateDict) -> Gamestate:
         right=d['score']['right'],
     )
     return Gamestate(
-        players, ball_from_dict(d['ball']), score, d['tick'], d['tick_rate'], d['boosts_alive']
+        players, ball_from_dict(d['ball']), score, d['tick'], d['tick_rate'], d['boosts_alive'], d['countdown']
     )
 
 
