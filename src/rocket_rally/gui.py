@@ -149,6 +149,8 @@ class PlayingGame:
             if b.active:
                 self.screen.blit(self.boost_image, b.rect)
 
+        self._draw_player_boost(my_player_id)
+
     def _draw_player_indicator(self, my_player_id: str | None) -> None:
         """Draw a small triangle above the player's own car.
 
@@ -169,6 +171,19 @@ class PlayingGame:
         cx, tip_y = round(car.position.x), round(car.position.y) - radius
         points = [(cx - size, tip_y - size), (cx + size, tip_y - size), (cx, tip_y)]
         pygame.draw.polygon(self.screen, color, points)
+
+    def _draw_player_boost(self, my_player_id: str | None) -> None:
+        if my_player_id is None or not my_player_id.startswith('p'):
+            return
+        idx = int(my_player_id[1]) - 1
+        cars = list(self.car_group.sprites())
+        if not 0 <= idx < len(cars):
+            return
+        car = cars[idx]
+        if car.boost_amount:
+            #Note: placeholder for @Adrian
+            self.screen.blit(self.boost_image, (600, 700))
+
 
     def draw_rectangles(self) -> None:
         """Draw rectangles of sprite entities and walls.
