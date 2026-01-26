@@ -328,8 +328,10 @@ class PlayingGame:
             team = player_teams.get(player_id)
             if team == 'left':
                 car.image = self.car_images[0]  # blue
+                car.mask = pygame.mask.from_surface(car.image)
             elif team == 'right':
                 car.image = self.car_images[1]  # orange
+                car.mask = pygame.mask.from_surface(car.image)
 
     def init_window(self) -> None:
         """Initializes the Pygame window and renders the static base layer.
