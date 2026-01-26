@@ -359,17 +359,18 @@ class CarSprite(pygame.sprite.Sprite):
 
         # Physics parameters
         self.base_max_speed: float = 5.5
-        self.boost_speed_bonus: float = 2
+        self.boost_speed_bonus: float = 3.5
         self.max_reverse_speed: float = 4.5
-        self.boost_speed_bonus_rev: float = 1
+        self.boost_speed_bonus_rev: float = 1.5
         self.heading: float = 0.0  # the direction where the car is looking
         self.speed: float = 0.0  # how fast the car is moving, always positive
+        self.input_direction: int
 
         # boost parameters
         self.boost_amount: float = 0
         self.boost_capacity: float = 3
         self.boost_consumption: float = 1  # per second
-        self.boost_acc: float = 5
+        self.boost_acc: float = 10
         self.boost_in_use: bool = False
 
         # vector with length speed and points into direction of heading
@@ -573,12 +574,10 @@ class CarSprite(pygame.sprite.Sprite):
             0.0,
             self.boost_amount - self.boost_consumption * dt,
         )
-        if self.speed > 0:
-            self.accelerate(self.boost_acc * dt)
-            self.speed += 1.5
-        elif self.speed < 0:
-            self.accelerate(-self.boost_acc * dt)
-            self.speed += -1.5
+        boost_dir = (
+            1 if abs(self.speed) == 0 and self.input_direction == 0 else self.input_direction
+        )
+        self.accelerate(self.boost_acc * dt * boost_dir)
 
 
 # NOT a car method just a function to call
@@ -665,3 +664,4 @@ def reset_game(
         car.speed = 0.0
         car.heading = heading
         car.update_from_pos()
+        car.boost_amount = 0

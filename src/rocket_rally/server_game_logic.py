@@ -441,8 +441,10 @@ class ServerGameLogic:
         if 'dx' in msg and isinstance(msg['dx'], (int, float)):
             if msg['dy'] == -1:
                 cars[PlayerID[player_id].value].accelerate(0.1)
+                cars[PlayerID[player_id].value].input_direction = 1
             if msg['dy'] == 1:
                 cars[PlayerID[player_id].value].accelerate(-0.05)
+                cars[PlayerID[player_id].value].input_direction = -1
         if 'dy' in msg and isinstance(msg['dy'], (int, float)):
             if msg['dx'] == -1:
                 cars[PlayerID[player_id].value].turn(-4.0)

@@ -186,6 +186,11 @@ class PlayingGame:
 
         self.screen.blit(self.ball_image, self.ball.rect)
         self.car_group.draw(self.screen)
+        self._draw_player_boost(my_player_id)
+
+        for b in self.boosts:
+            if b.active:
+                self.screen.blit(self.boost_image, b.rect)
 
     def _draw_score(self) -> None:
         """Renders the game HUD including scores and the countdown timer.
@@ -202,10 +207,6 @@ class PlayingGame:
 
         current_font, time_color = self._highlight_count_down(minutes, seconds)
         antialias = True
-
-        for b in self.boosts:
-            if b.active:
-                self.screen.blit(self.boost_image, b.rect)
 
         blue_surf = self.score_font.render(blue_score_text, antialias, (25, 220, 255))
         orange_surf = self.score_font.render(orange_score_text, antialias, (255, 161, 0))
