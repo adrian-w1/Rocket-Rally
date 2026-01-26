@@ -25,7 +25,7 @@ from .server_game_logic import ServerGameLogic
 if TYPE_CHECKING:
     from rocket_rally.message_format import ClientToServerMessage, LeaveMessage
 
-SERVER_IP, PORT = '127.0.0.1', 8888
+SERVER_IP, PORT = '0.0.0.0', 8888
 
 
 class Server:

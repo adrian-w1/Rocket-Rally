@@ -547,8 +547,8 @@ class ServerGameLogic:
                     handle_boost_in_use(session.physics.car_group, session.gamestate.tick_rate)
                     handle_all_car_collisions(session.physics.car_group)
 
-        for i, car in enumerate(session.physics.car_group, start=1):
-            pid = f'p{i}'
+        for i, car in enumerate(session.physics.car_group):
+            pid = f'p{i + 1}'
             if pid in session.gamestate.players:
                 player = session.gamestate.players[pid]
                 player.pos.x, player.pos.y = car.position.x, car.position.y
