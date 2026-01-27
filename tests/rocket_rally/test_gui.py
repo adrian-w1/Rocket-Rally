@@ -265,3 +265,56 @@ def test_init_video_integration(
         assert game.video_duration == 42.5
         assert game.menu_video == mock_clip
         assert mock_video_class.called
+
+
+def test_draw_game_logic_integration(game_instance: PlayingGame) -> None:
+    """Verifies HUD rendering logic by integrating timer and score helpers."""
+    game = game_instance
+    mock_screen = MagicMock()
+    game.screen = mock_screen
+    game.timer = (1, 30)
+    game.score = {'left': 2, 'right': 1}
+
+    game.score_font = MagicMock()
+    game.alarm_font = MagicMock()
+    game.score_template = MagicMock()
+    game.score_template.get_width.return_value = 100
+
+    with (
+        patch.object(game, '_draw_player_indicator'),
+        patch.object(game, '_draw_boost_display'),
+        patch.object(game, '_draw_player_boost'),
+    ):
+        game.draw_game(my_player_id='p1')
+
+    expected_time_string = '03:30'
+    antialias = True
+
+    # time inversion works?
+    game.score_font.render.assert_any_call(expected_time_string, antialias, (255, 255, 255))
+
+    # number conversion to string and right color?
+    game.score_font.render.assert_any_call('2', antialias, (25, 220, 255))
+    game.score_font.render.assert_any_call('1', antialias, (255, 161, 0))
+
+
+def test_update_car_colors_logic(game_instance: PlayingGame) -> None:
+    """Verifies team-based car texture assignment."""
+    game = game_instance
+
+    mock_car_1 = MagicMock()
+    mock_car_2 = MagicMock()
+    game.car_group = MagicMock()
+    game.car_group.sprites.return_value = [mock_car_1, mock_car_2]
+
+    blue_image = MagicMock()
+    orange_image = MagicMock()
+    game.car_images = [blue_image, orange_image]
+
+    teams = {'p1': 'left', 'p2': 'right'}
+
+    with patch('pygame.mask.from_surface', return_value=MagicMock()):
+        game.update_car_colors(teams)
+
+    assert mock_car_1.image == blue_image
+    assert mock_car_2.image == orange_image

@@ -311,7 +311,6 @@ class PlayingGame:
             return
         car = cars[idx]
         if car.boost_amount:
-            # Note: placeholder for @Adrian
             display_rect = self.boost_display.get_rect(center=(600, 760))
 
             icon_rect = self.boost_image.get_rect(
