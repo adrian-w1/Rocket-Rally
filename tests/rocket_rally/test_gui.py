@@ -130,14 +130,29 @@ def test_all_image_paths() -> None:
     assets_resource = files('rocket_rally').joinpath('assets')
     with as_file(assets_resource) as temp_path:
         root_path: Path = temp_path
-        found_files = {str(f.relative_to(root_path)) for f in root_path.rglob('*.png')}
-        assert 'ball.png' in found_files
-        assert 'backgrounds/field.png' in found_files
-        assert 'cars/blue_3d.png' in found_files
-        assert 'cars/orange_3d.png' in found_files
-        assert 'backgrounds/blue_won.png' in found_files
-        assert 'backgrounds/orange_won.png' in found_files
-        assert 'backgrounds/tie.png' in found_files
+        found_files = {str(f.relative_to(root_path)) for f in root_path.rglob('*')}
+        mandatory_assets = [
+            'ball.png',
+            'boost.png',
+            'boost_display.png',
+            'score_template.png',
+            'backgrounds/field.png',
+            'backgrounds/blue_won.png',
+            'backgrounds/orange_won.png',
+            'backgrounds/tie.png',
+            'backgrounds/loading_screen.png',
+            'backgrounds/lobby.png',
+            'backgrounds/menu.mov',
+            'cars/blue.png',
+            'cars/orange.png',
+            'cars/blue_3d.png',
+            'cars/orange_3d.png',
+            'Anta-Regular.ttf',
+            'Jersey25-Regular.ttf',
+        ]
+
+        for asset in mandatory_assets:
+            assert asset in found_files, f'Missing mandatory asset: {asset}'
 
 
 def test_draw_game(game_instance: PlayingGame) -> None:
@@ -329,10 +344,8 @@ def test_update_car_colors_logic(game_instance: PlayingGame) -> None:
     orange_image = MagicMock()
     game.car_images = [blue_image, orange_image]
 
-    teams = {'p1': 'left', 'p2': 'right'}
-
     with patch('pygame.mask.from_surface', return_value=MagicMock()):
-        game.update_car_colors(teams)
+        game.update_car_colors({'p1': 'left', 'p2': 'right'})
 
     assert mock_car_1.image == blue_image
     assert mock_car_2.image == orange_image
