@@ -268,7 +268,7 @@ def test_init_video_integration(
 
 
 def test_draw_game_logic_integration(game_instance: PlayingGame) -> None:
-    """Verifies HUD rendering logic by integrating timer and score helpers."""
+    """Verifies HUD rendering logic including timer inversion, scores, and boost."""
     game = game_instance
     mock_screen = MagicMock()
     game.screen = mock_screen
@@ -280,10 +280,22 @@ def test_draw_game_logic_integration(game_instance: PlayingGame) -> None:
     game.score_template = MagicMock()
     game.score_template.get_width.return_value = 100
 
+    mock_car = MagicMock()
+    mock_car.boost_amount = 10
+    game.car_group = MagicMock()
+    game.car_group.sprites.return_value = [mock_car]
+
+    game.boost_display = MagicMock()
+    game.boost_display.get_rect.return_value = pygame.Rect(500, 700, 200, 100)
+    game.boost_image = MagicMock()
+    game.boost_image.get_rect.return_value = pygame.Rect(0, 0, 20, 20)
+
+    game.ball = MagicMock()
+    game.ball.rect = pygame.Rect(0, 0, 10, 10)
+
     with (
         patch.object(game, '_draw_player_indicator'),
         patch.object(game, '_draw_boost_display'),
-        patch.object(game, '_draw_player_boost'),
     ):
         game.draw_game(my_player_id='p1')
 
@@ -296,6 +308,12 @@ def test_draw_game_logic_integration(game_instance: PlayingGame) -> None:
     # number conversion to string and right color?
     game.score_font.render.assert_any_call('2', antialias, (25, 220, 255))
     game.score_font.render.assert_any_call('1', antialias, (255, 161, 0))
+
+    assert game.screen.blit.called, 'Nothing was rendered on the screen.'
+
+    # if boost_image is inside of call_args_list -> True
+    boost_rendered = any(call[0][0] == game.boost_image for call in game.screen.blit.call_args_list)
+    assert boost_rendered, 'Boost icon was not rendered.'
 
 
 def test_update_car_colors_logic(game_instance: PlayingGame) -> None:
