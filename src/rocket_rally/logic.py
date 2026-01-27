@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-License-Identifier: CC-BY-4.0
 # Copyright 2025 Projektpraktikum Python.
-"""Physics logic for game objects: Walls, goals, ball, and car."""
+"""Physics based logic for game objects: Walls, goals, ball, cars and boosts."""
 
 from __future__ import annotations
 
@@ -17,19 +17,27 @@ Vector2 = pygame.math.Vector2
 
 
 class WallSprite(pygame.sprite.Sprite):
-    """A wall to define the play area."""
+    """Pygame sprite for the walls defining the play area.
+
+    Attributes:
+        image: The image of the wall that could be drawn on the screen.
+        rect: Rectangle hitbox of the wall image, used for collision detection.
+        mask: Pixel mask of a wall used for pixel based collision methods.
+    """
 
     def __init__(
         self, x: int, y: int, width: int, height: int, color: tuple[int, int, int] = (80, 80, 80)
     ) -> None:
-        """Initialize a wall sprite.
+        """Initialize a wall sprite based on position, measurements and color.
+
+            Actual image & color of the wall are not used in the final game, just for debugging.
 
         Args:
-            x: float (x starting position)
-            y: float (y starting position)
-            width: int (of wall)
-            height: int (of wall)
-            color: tuple[int, int, int]
+            x: X-position of top left corner of the wall.
+            y: Y-position of top left corner.
+            width: Defines width.
+            height: Defines height.
+            color: RGB color for the wall.
         """
         pygame.sprite.Sprite.__init__(self)
 
@@ -42,20 +50,19 @@ class WallSprite(pygame.sprite.Sprite):
 def create_screen_walls(
     screen_width: int, screen_height: int, wall_width: int = 20, h_factor: float = 0.35
 ) -> Group[WallSprite]:
-    """Creates wall sprites setting the boundaries of the game.
+    """Creates a group of wall sprites setting the boundaries of the game.
 
-    h(eight)_factor: screen_height * h_factor => height of wall above goal and beneath.
-    To create group of walls: walls = create_screen_walls(screen_width, screen_height).
-    Wall positions are eyeballed atm -> find better solution later.
+    There are 12 walls: 2x (top and bottom); 4x (one above each goal and one below);
+    2x (one behind each goal); 4x (one wall block in each corner of the plying area)
 
     Args:
-        screen_width: int
-        screen_height: int
-        wall_width: int
-        h_factor: float
+        screen_width: Of the entire screen.
+        screen_height: Of the entire screen.
+        wall_width: Thickness of each wall -> to thin and car could pass through.
+        h_factor: H(eight)factor: scaling of wall height for walls above the goal and beneath.
 
     Return:
-        Sprite group containing all of the walls
+        Group[WallSprite]: Sprite group containing all of the walls for collision detection.
     """
     walls: Group[WallSprite] = pygame.sprite.Group()
 
@@ -86,8 +93,6 @@ def create_screen_walls(
     walls.add(
         WallSprite(screen_width - 83, round(screen_height * 0.35), 5, round(screen_height * 0.3))
     )
-    # for now the round corners of the playing field are roughly filled with a block,
-    # possibly change to exact pixel mask later
 
     # top left corner
     walls.add(WallSprite(95 + wall_width, 50 + wall_width, wall_width, wall_width))
@@ -105,19 +110,25 @@ def create_screen_walls(
 
 
 class GoalSprite(pygame.sprite.Sprite):
-    """A goal sprite."""
+    """Pygame sprite to use collision detection for the goal checking.
+
+    Attributes:
+        image: The image of the goal that could be drawn on the screen.
+        rect: Rectangle hitbox of the goal image, used for collision detection.
+        mask: Pixel mask of a goal used for pixel based collision methods.
+    """
 
     def __init__(
         self, x: int, y: int, width: int, height: int, color: tuple[int, int, int] = (80, 80, 80)
     ) -> None:
-        """Initialize a goal sprite.
+        """Initialize a goal sprite based on position, measurement and color.
 
         Args:
-            x: float (x starting position)
-            y: float (y starting position)
-            width: int (of wall)
-            height: int (of wall)
-            color: tuple[int, int, int]
+            x: X-position of top left corner of the goal.
+            y: Y-position of top left corner.
+            width: Defines width.
+            height: Defines height.
+            color: RGB color for the goal.
         """
         pygame.sprite.Sprite.__init__(self)
 
@@ -127,7 +138,14 @@ class GoalSprite(pygame.sprite.Sprite):
         self.mask = pygame.mask.from_surface(self.image)
 
     def check_for_goal(self, ball: BallSprite) -> bool:
-        """Checks if a goal has been scored and return bool."""
+        """Checks if a goal has been scored.
+
+        Args:
+            ball: The ball sprite with position attribute.
+
+        Returns:
+            True if the ball collided with the goal pixel mask.
+        """
         return bool(pygame.sprite.collide_mask(self, ball))
 
 
@@ -137,9 +155,12 @@ def create_goals(
     """Create two goals on the left and right side of the screen.
 
     Args:
-        screen_width: int
-        screen_height: int
-        goal_width: int, should be same as wall width
+        screen_width: Of the entire screen.
+        screen_height: Of the entire screen.
+        goal_width: Should be same as wall width.
+
+    Returns:
+        A tuple containing the two goals.
     """
     # left goal
     goal_left: Group[GoalSprite] = pygame.sprite.Group()
@@ -160,22 +181,31 @@ def create_goals(
 
 
 class BoostSprite(pygame.sprite.Sprite):
-    """A goal sprite."""
+    """Pygame sprite for the collectible boosts in each corner of the play area.
+
+    Attributes:
+        image: The image of the boost that could be drawn on the screen.
+        rect: Rectangle hitbox of the boost image, used for collision detection.
+        mask: Pixel mask of a boost used for pixel based collision methods.
+        respawn_time: Time in seconds until boost respawnes.
+        active: Flag if boost is currently active.
+        respawn_at: Stores point in time at which boost should respawn or None if active.
+    """
 
     def __init__(self, x: int, y: int, image: pygame.Surface, respawn_time: float = 5.0) -> None:
-        """Initialize a goal sprite.
+        """Initialize a boost sprite based on position, image and respawn time.
 
         Args:
-            x: x spawning position
-            y: y spawning position
-            image: png for boosts
-            respawn_time: how long until boost respawns after collision
+            x: X-position of top left corner.
+            y: Y-position of top left corner.
+            image: Png for boosts.
+            respawn_time: Input in seconds.
         """
         pygame.sprite.Sprite.__init__(self)
 
         self.image = image
-        self.mask: pygame.mask.Mask = pygame.mask.from_surface(self.image)
         self.rect: pygame.Rect = self.image.get_rect(center=(int(x), int(y)))
+        self.mask: pygame.mask.Mask = pygame.mask.from_surface(self.image)
 
         self.respawn_time = respawn_time
         self.active = True
@@ -187,7 +217,10 @@ class BoostSprite(pygame.sprite.Sprite):
         self._respawn_at = pygame.time.get_ticks() + int(self.respawn_time * 1000)
 
     def check_respawn(self) -> bool:
-        """Handles respawning."""
+        """Checks if a boost is allowed to respawn.
+
+        Return: True if boost fullfills three checks to be able to respawn.
+        """
         return (
             not self.active
             and self._respawn_at is not None
@@ -201,10 +234,12 @@ class BoostSprite(pygame.sprite.Sprite):
 
 
 def create_initial_boosts(image: pygame.Surface) -> Group[BoostSprite]:
-    """Create two goals on the left and right side of the screen.
+    """Create the 4 initial boosts in each corner of the game field.
 
     Args:
-        image: png for the boost
+        image: Png for the boost.
+
+    Returns: Sprite group for collision detection.ss
     """
     boosts: Group[BoostSprite] = pygame.sprite.Group()
     # top left
@@ -219,28 +254,32 @@ def create_initial_boosts(image: pygame.Surface) -> Group[BoostSprite]:
 
 
 class BallSprite(pygame.sprite.Sprite):
-    """A ball with friction, bouncing, and collisions."""
+    """Pygame sprite for the ball.
+
+    Attributes:
+        image: The image of the ball that could be drawn on the screen.
+        rect: Rectangle hitbox of the boost image, used for collision detection.
+        mask: Pixel mask of a boost used for pixel based collision methods.
+        pos: Vector containing position.
+        vel: Vector containing velocity in x and y direction.
+        friction: Applied every tick.
+        bounce: Factor applied to ball velocity when the ball collides with a wall.
+    """
 
     def __init__(self, x: float, y: float, image: pygame.Surface) -> None:
-        """Initialize a ball sprite.
+        """Initialize a ball sprite based on position and png.
 
         Args:
-            x: float (x position)
-            y: float (y position)
-            image: str (import scaled png)
-
-        To use other png adjust the path in the constructor function, source is in assets folder.
-        To create a ball: ball = BallSprite(x position, y position).
+            x: X-position of center.
+            y: Y-position of center.
+            image: Png to draw.
         """
         pygame.sprite.Sprite.__init__(self)
 
-        # Load ball png
         self.image = image
-
-        # Create pixel mask
-        self.mask: pygame.mask.Mask = pygame.mask.from_surface(self.image)
-        # Create rectangle
         self.rect: pygame.Rect = self.image.get_rect(center=(int(x), int(y)))
+        self.mask: pygame.mask.Mask = pygame.mask.from_surface(self.image)
+
         # Physics parameters
         self.pos: Vector2 = Vector2(x, y)
         self.vel: Vector2 = Vector2(0.0, 0.0)
@@ -257,10 +296,11 @@ class BallSprite(pygame.sprite.Sprite):
         self.rect.center = (int(self.pos.x), int(self.pos.y))
 
     def handle_ball_wall_collisions(self, walls: Group[WallSprite]) -> None:
-        """Resolve collisions between the ball and wall sprites using the mask of the ball."""
-        # Check for mask-based collisions using spritecollide
-        # AI helped with brainstorming which parameters have to be calculated
-        # dokill deletes a sprite (here wall) if it collides with another -> Maybe use for goals?
+        """Resolve collision between the ball and a wall sprite using their pixel masks.
+
+        Args:
+            walls: Collisions are checked for all walls in the group.
+        """
         hits = pygame.sprite.spritecollide(
             self, walls, dokill=False, collided=pygame.sprite.collide_mask
         )
@@ -269,7 +309,7 @@ class BallSprite(pygame.sprite.Sprite):
 
         for wall in hits:
             # Calculate distance between ball mask and wall,
-            #  then check for overlap and add first pixel that overlaps to overlap
+            # then check for overlap and add first pixel that overlaps to overlap
             offset = (
                 wall.rect.left - self.rect.left,
                 wall.rect.top - self.rect.top,
@@ -278,13 +318,13 @@ class BallSprite(pygame.sprite.Sprite):
             if overlap is None:
                 continue
 
-            # Calculate collision depth along x axis
+            # collision depth x axis
             depths_x = min(
                 abs(self.rect.right - wall.rect.left),
                 abs(self.rect.left - wall.rect.right),
             )
 
-            # Calculate collision depth along y axis
+            # collision depth y axis
             depths_y = min(
                 abs(self.rect.bottom - wall.rect.top),
                 abs(self.rect.top - wall.rect.bottom),
@@ -313,13 +353,39 @@ class BallSprite(pygame.sprite.Sprite):
 
                 self.vel.y *= -self.bounce
 
-            # Update position of ball (not actually a rectangle since using masks)
             self.rect.center = (int(self.pos.x), int(self.pos.y))
 
 
-# Car sprite is based on this: https://stackoverflow.com/questions/62240557/how-could-i-make-a-basic-car-physics-in-pygame
 class CarSprite(pygame.sprite.Sprite):
-    """Car Sprite with basic acceleration and turning."""
+    """Pygame sprite for the cars.
+
+    Based on this: https://stackoverflow.com/questions/62240557/how-could-i-make-a-basic-car-physics-in-pygame
+
+    Attributes:
+        rot_img: List of all the pre rotated images of the car.
+        min_angles: Lowest angle of the rotated images.
+        image: Png for drawing.
+        rect: Pygame rectangle hitbox.
+        mask: Pixel mask based on the png.
+
+        base_max_speed: Speed gets capped when this value is overshot.
+        boost_speed_bonus: Additional speed limit when the car is boosting.
+        max_reverse_speed: Speed cap when reversing.
+        boost_speed_bonus_rev: Speed bonus reverse.
+        heading: Direction where the car is facing in degrees.
+        speed: Absolute value fast the car is moving.
+        input_direction: Flag forwards or reversing.
+
+        boost_amount: How much boost is left.
+        boost_capacity: Maximum amount of boost a car has when a boost is collected.
+        boost_consumption: How much boost is consumed per time pressed.
+        boost_acc: Acceleration added when boosting.
+        boost_in_use: Flag if the car is boosting.
+
+        velocity: Vector containing position.
+        position: Vector containing velocity.
+        friction: Applied every tick to velocity.
+    """
 
     def __init__(
         self,
@@ -328,14 +394,13 @@ class CarSprite(pygame.sprite.Sprite):
         car_image: pygame.Surface,
         rotations: int = 360,
     ) -> None:
-        """Create a car sprite with pre-rotated images.
+        """Initialize a car based on position and image.
 
         Args:
-            x: float, starting positions
-            y: float
-            car_image: pygame.Surface
-            rotations: int, number of possible car positions in one rotation
-        The base car image must face upwards.
+            x: X-Position
+            y: Y-Position
+            car_image: Png to draw in game.
+            rotations: Number of directions the car can face when turning.
         """
         pygame.sprite.Sprite.__init__(self)
 
@@ -362,9 +427,12 @@ class CarSprite(pygame.sprite.Sprite):
         self.boost_speed_bonus: float = 3.5
         self.max_reverse_speed: float = 4.5
         self.boost_speed_bonus_rev: float = 1.5
-        self.heading: float = 0.0  # the direction where the car is looking
-        self.speed: float = 0.0  # how fast the car is moving, always positive
+        self.heading: float = 0.0
+        self.speed: float = 0.0
         self.input_direction: int
+        self.velocity: pygame.math.Vector2 = pygame.math.Vector2(0.0, 0.0)
+        self.position: pygame.math.Vector2 = pygame.math.Vector2(x, y)
+        self.friction: float = 0.99
 
         # boost parameters
         self.boost_amount: float = 0
@@ -372,11 +440,6 @@ class CarSprite(pygame.sprite.Sprite):
         self.boost_consumption: float = 1  # per second
         self.boost_acc: float = 10
         self.boost_in_use: bool = False
-
-        # vector with length speed and points into direction of heading
-        self.velocity: pygame.math.Vector2 = pygame.math.Vector2(0.0, 0.0)
-        self.position: pygame.math.Vector2 = pygame.math.Vector2(x, y)
-        self.friction: float = 0.99
 
         # create pixel masks for every rotated car image
         self.rot_masks: list[pygame.mask.Mask] = []
@@ -388,12 +451,13 @@ class CarSprite(pygame.sprite.Sprite):
         """Turn the car by given degrees.
 
         Positive angle is anti-clockwise.
-        Steering automatically inverts when moving backwards.
+
+        Args:
+            angle_degrees: How many degrees the car should be turned.
         """
         if abs(self.speed) < 0.05:
-            return  # no turning while stationary
+            return
 
-        # Invert steering when moving backwards
         direction: float = -1.0 if self.speed < 0 else 1.0
 
         min_turn_factor: float = 0.5
@@ -410,7 +474,11 @@ class CarSprite(pygame.sprite.Sprite):
             self.rect = self.image.get_rect(center=center)
 
     def accelerate(self, amount: float) -> None:
-        """Increase speed forwards or backwards."""
+        """Increase speed and clamp if over maximum.
+
+        Args:
+            amount: Increase per tick.
+        """
         self.speed += amount
 
         max_speed = self.current_max_speed()
@@ -421,14 +489,14 @@ class CarSprite(pygame.sprite.Sprite):
             self.speed = -self.max_reverse_speed
 
     def update(self) -> None:
-        """Update car position and velocity."""
+        """Update car position and velocity and apply friction."""
         self.velocity.from_polar((self.speed, math.degrees(self.heading)))
         self.speed *= self.friction
         self.position += self.velocity
         self.rect.center = (round(self.position.x), round(self.position.y))
 
     def update_from_pos(self) -> None:
-        """Update heading etc."""
+        """Update heading direction and choose correct image."""
         image_index: int = int(self.heading / self.min_angle) % len(self.rot_img)
         if self.image is not self.rot_img[image_index]:
             self.image = self.rot_img[image_index]
@@ -437,29 +505,32 @@ class CarSprite(pygame.sprite.Sprite):
         self.rect = self.image.get_rect(center=(round(self.position.x), round(self.position.y)))
 
     def current_max_speed(self) -> float:
-        """Get current max speed."""
+        """Get current max speed.
+
+        Return:
+            Base max speed or increased max speed while boosting.
+        """
         if self.boost_in_use and self.boost_amount > 0:
             return self.base_max_speed + self.boost_speed_bonus
         return self.base_max_speed
 
     def handle_car_wall_collision(self, walls: Group[WallSprite]) -> None:
-        """Resolves collisions between car's (masks) and wall's(rectangles).
+        """Check and resolve collisions between a car and the walls using their pixel masks.
 
-        Performs Axis-Aligned Bounding Box check followed by a pixel mask
-        overlap test. If a collision is detected, the car is pushed out along
-        the axis of shallowest penetration.
+        First axis-aligned bounding box check followed by pixel mask
+        overlap test. If collision is detected, the car is pushed out along
+        the axis of smallest overlap.
 
         Args:
-            walls: A pygame sprite group containing WallSprite objects.
+            walls: Collisions checked with all walls in the group.
         """
         bounce: float = 0.3  # parameter to tweak how far the car bounces back when it hits a wall
 
         for wall in walls:
-            # Skip mask checks if rects don't touch
             if not self.rect.colliderect(wall.rect):
                 continue
 
-            # Ensure the wall has a mask
+            # Check if wall has a mask
             if not hasattr(wall, 'mask'):
                 wall.mask = pygame.mask.Mask(wall.rect.size)
                 wall.mask.fill()
@@ -476,7 +547,6 @@ class CarSprite(pygame.sprite.Sprite):
                 min_dx = min(dx_right, dx_left)
                 min_dy = min(dy_bottom, dy_top)
 
-                # Push car out of wall along smallest collision axis
                 if min_dx < min_dy:
                     # Horizontal collision
                     if dx_right < dx_left:
@@ -497,7 +567,6 @@ class CarSprite(pygame.sprite.Sprite):
                         self.position.y += bounce * dy_top
                     self.velocity.y *= -0.03
 
-                # Sync rectangle & speed
                 self.update_from_pos()
                 self.speed = self.velocity.length()
 
@@ -509,32 +578,29 @@ class CarSprite(pygame.sprite.Sprite):
         apply an impulse based on car's current momentum.
 
         Args:
-            ball: A pygame sprite Ball object.
+            ball: Sprite ball object.
         """
-        # Calculate offset between car and ball for mask overlap check
         offset = (ball.rect.left - self.rect.left, ball.rect.top - self.rect.top)
-        # Exact point of contact
+        # point of contact
         overlap_point = self.mask.overlap(ball.mask, offset)
         if not overlap_point:
-            return  # No collision
+            return
 
-        # Determine coordinates of collision point
         contact_pos = pygame.math.Vector2(
             self.rect.left + overlap_point[0], self.rect.top + overlap_point[1]
         )
 
-        # Calculate collision normal
         normal = ball.pos - contact_pos
         normal = normal.normalize() if normal.length() > 0 else pygame.math.Vector2(0, -1)
 
-        # Push ball out of the car's hitmask to prevent sticking (Anti-Stuck, Ai suggestion)
+        # push ball out of the car's hitmask to prevent sticking (Anti-Stuck, Ai suggestion)
         ball.pos += normal * 5.0
         ball.rect.center = (round(ball.pos.x), round(ball.pos.y))
 
-        # Transfer car's forward momentum to the ball
+        # transfer car's forward momentum to the ball
         car_impact_speed = self.velocity.dot(normal)
 
-        # Transfer component of car velocity along push direction
+        # transfer component of car velocity along push direction
         if car_impact_speed > 0:
             ball.vel += normal * car_impact_speed * 0.4
             kick_strength = car_impact_speed * 1.4
@@ -547,9 +613,10 @@ class CarSprite(pygame.sprite.Sprite):
         self,
         boosts: Group[BoostSprite],
     ) -> None:
-        """Checks for boost collision and applies boost to car.
+        """Check for boost collision and update boost amount.
 
-        Args: boosts: 4 boost fields in each corner
+        Args:
+            boosts: The 4 boost fields in each corner.
         """
         for boost in boosts:
             if boost.active and self.rect.colliderect(boost.rect):
@@ -563,7 +630,11 @@ class CarSprite(pygame.sprite.Sprite):
                     return
 
     def use_boost(self, dt: float) -> None:
-        """Apply boost to car."""
+        """Apply acceleration to car and reduce boost amount accordingly.
+
+        Args:
+            dt: Delta time for frame rate independent boost amount (1/ticks).
+        """
         if self.boost_amount <= 0:
             self.boost_in_use = False
             return
@@ -580,12 +651,11 @@ class CarSprite(pygame.sprite.Sprite):
         self.accelerate(self.boost_acc * dt * boost_dir)
 
 
-# NOT a car method just a function to call
 def handle_all_car_collisions(car_group: pygame.sprite.Group[CarSprite]) -> None:
     """Check for collisions between all car combinations and resolve.
 
     Args:
-        car_group: Pygame sprite group containing all cars
+        car_group: Pygame sprite group containing all cars.
     """
     cars = list(car_group.sprites())
 
@@ -598,7 +668,7 @@ def handle_all_car_collisions(car_group: pygame.sprite.Group[CarSprite]) -> None
             if not car_a.mask.overlap(car_b.mask, offset):
                 continue
 
-            # Vector from car a to car b
+            # vector from car a to car b
             collision_vec = car_b.position - car_a.position
             if collision_vec.length() == 0:
                 collision_vec = pygame.math.Vector2(0.1, 0)
@@ -626,8 +696,13 @@ def handle_all_car_collisions(car_group: pygame.sprite.Group[CarSprite]) -> None
             car_b.speed = car_b.velocity.length()
 
 
-def handle_boost_in_use(car_group: pygame.sprite.Group[CarSprite], tick_rate: int) -> None:
-    """Apply boosts to cars."""
+def apply_boost_to_car(car_group: pygame.sprite.Group[CarSprite], tick_rate: int) -> None:
+    """Apply boosts to the users car when input is given.
+
+    Args:
+        car_group: Checks all cars if they are boosting.
+        tick_rate: Server tick rate.
+    """
     cars = list(car_group.sprites())
 
     for _, car in enumerate(cars):
@@ -642,14 +717,14 @@ def reset_game(
     start_positions: list[tuple[int, int]],
     start_angles: list[float],
 ) -> None:
-    """Resets car and ball positions.
+    """Resets car and ball positions and sets boost amount to zero.
 
     Args:
-        ball: BallSprite
-        car_group: Group[CarSprite]
-        ball_start_position: list[tuple[int, int]]
-        start_positions: list[tuple[int, int]]
-        start_angles: list[float]
+        ball: To center of the field.
+        car_group: To their starting positions.
+        ball_start_position: Center of field.
+        start_positions: In each corner of the field.
+        start_angles: All cars facing the center.
     """
     # Reset ball
     bx, by = ball_start_position[0]
