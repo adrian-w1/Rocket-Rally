@@ -68,7 +68,6 @@ class GameLogic:
         self.gamestate = Gamestate({}, SimpleBall(), Score(), 0)
         self.state = ClientState.MENU
         self.player_count = 0  # Current number of players in lobby, initialized to 0
-        self.game_playing = PlayingGame()
         self._previous_state = self.state
         self.timer = (0, 0)
         # Team selection state
@@ -368,7 +367,7 @@ class GameLogic:
         if player_teams:
             self.player_teams = player_teams
             # Update car images based on team assignments (left=blue, right=orange)
-            self.game_playing.update_car_colors(self.player_teams)
+            self.playing_game.update_car_colors(self.player_teams)
 
     def _handle_team_selection_state(self, msg_type: object, msg: ServerToClientMessage) -> None:
         """Handle messages in TEAM_SELECTION state."""
@@ -553,7 +552,7 @@ class GameLogic:
         current state until the stop event is set.
         """
         pygame.init()
-        pygame.display.set_icon(self.game_playing.game_icon)
+        pygame.display.set_icon(self.playing_game.game_icon)
         screen = pygame.display.set_mode((1200, 800))
         pygame.display.set_caption('Rocket Rally Client')
         clock = pygame.time.Clock()
@@ -567,7 +566,7 @@ class GameLogic:
                 if (
                     self._previous_state != ClientState.PLAYING
                 ) and self.state == ClientState.PLAYING:
-                    self.game_playing.init_window()
+                    self.playing_game.init_window()
 
                 self._previous_state = self.state
 
