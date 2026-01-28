@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 from enum import Enum
 from typing import TYPE_CHECKING, cast
 
@@ -39,13 +40,9 @@ if TYPE_CHECKING:
     )
     from rocket_rally.server import Server
 
-# Starting positions for 4 players
-STARTING_POSITIONS = [
-    (300, 200),
-    (900, 200),
-    (300, 600),
-    (900, 600),
-]
+# Team starting positions
+LEFT_POSITIONS = [(300, 200), (300, 600)]
+RIGHT_POSITIONS = [(900, 200), (900, 600)]
 
 
 class PlayerID(Enum):
@@ -113,12 +110,14 @@ class GameSession:
             raise ValueError(msg)
 
         pid = pid_enum.name
-        idx = pid_enum.value  # 0-based, matches STARTING_POSITIONS
+        idx = pid_enum.value
 
         self.client_to_player[client_id] = pid
 
         self.gamestate.players[pid] = p = Player(pid)
-        p.pos.x, p.pos.y = STARTING_POSITIONS[idx]
+        # Initial position (will be repositioned based on team selection)
+        all_positions = LEFT_POSITIONS + RIGHT_POSITIONS
+        p.pos.x, p.pos.y = all_positions[idx]
 
         return pid
 
@@ -400,10 +399,44 @@ class ServerGameLogic:
 
     def _start_game(self, session: GameSession) -> None:
         """Store final team assignments and start game."""
-        # first store the final team assignments
+        # Store team assignments
         for player_id, selections in session.team_selections.items():
             session.player_teams[player_id] = cast('TeamType', selections['team'])
-        # then start game
+
+        # Build positions and angles based on team assignments
+        cars = list(session.physics.car_group.sprites())
+        positions = [(0, 0)] * 4
+        angles = [0.0] * 4
+
+        left_idx = 0
+        right_idx = 0
+        for pid, team in session.player_teams.items():
+            car_idx = PlayerID[pid].value
+            if team == 'left':
+                positions[car_idx] = LEFT_POSITIONS[left_idx]
+                angles[car_idx] = 0.0
+                left_idx += 1
+            else:
+                positions[car_idx] = RIGHT_POSITIONS[right_idx]
+                angles[car_idx] = math.pi
+                right_idx += 1
+
+        # Update physics start positions for reset_game
+        session.physics.start_positions = positions
+        session.physics.start_angles_cars = angles
+
+        # Apply positions to cars and gamestate
+        for pid in session.player_teams:
+            idx = PlayerID[pid].value
+            cars[idx].position.x, cars[idx].position.y = positions[idx]
+            cars[idx].heading = angles[idx]
+            cars[idx].update_from_pos()
+            player = session.gamestate.players[pid]
+            player.pos.x, player.pos.y = positions[idx]
+
+        # Update car colors based on team assignments
+        session.physics.update_car_colors(session.player_teams)
+
         session.state = SessionState.PLAYING
         session.gamestate.countdown = 3 * session.gamestate.tick_rate
         session.physics.init_window()
@@ -453,6 +486,7 @@ class ServerGameLogic:
         if 'b' in msg and isinstance(msg['b'], (int, float)) and msg['b'] == 1:
             cars[PlayerID[player_id].value].boost_in_use = True
 
+    # No way to make this function simpler -> ignore
     def process_updates(self) -> None:  # noqa: C901
         """Process game updates.
 

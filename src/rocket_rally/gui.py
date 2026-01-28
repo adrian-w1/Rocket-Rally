@@ -92,8 +92,41 @@ class PlayingGame:
         # Cars
         self.blue_3d_car = self.create_image(load_img('blue_3d.png', 'cars'), 0.1)
         self.orange_3d_car = self.create_image(load_img('orange_3d.png', 'cars'), 0.1)
-        car_files = ['blue.png', 'orange.png'] * 2
-        self.car_images = [self.create_image(load_img(c, 'cars'), 0.03) for c in car_files]
+        self.blue_car = self.create_image(load_img('blue.png', 'cars'), 0.03)
+        self.orange_car = self.create_image(load_img('orange.png', 'cars'), 0.03)
+        self.car_images = [self.blue_car, self.blue_car, self.blue_car, self.blue_car]
+
+        # Pre-generate rotated images for both car colors
+        self.blue_car_rotations = self._generate_rotations(self.blue_car)
+        self.orange_car_rotations = self._generate_rotations(self.orange_car)
+
+    def _generate_rotations(
+        self, base_image: pygame.Surface, rotations: int = 360
+    ) -> tuple[list[pygame.Surface], list[pygame.mask.Mask]]:
+        """Generate pre-rotated images and masks for a car.
+
+        Args:
+            base_image: The base car image to rotate.
+            rotations: Number of rotation steps (default 360 for 1-degree precision).
+
+        Returns:
+            Tuple of (rotated_images, rotated_masks).
+        """
+        rot_img = []
+        rot_masks = []
+        min_angle_deg = 360.0 / rotations
+
+        # this was done with AI as I (Flo) do not knowpygame so well
+        for i in range(rotations):
+            rotated_image = pygame.transform.rotozoom(
+                base_image,
+                360.0 - 90.0 - (i * min_angle_deg),
+                1.0,
+            )
+            rot_img.append(rotated_image)
+            rot_masks.append(pygame.mask.from_surface(rotated_image))
+
+        return rot_img, rot_masks
 
     def _init_game_metrics(self) -> None:
         """Sets up initial positions, timers, and score counters."""
@@ -326,10 +359,17 @@ class PlayingGame:
         for i, car in enumerate(cars):
             player_id = f'p{i + 1}'
             team = player_teams.get(player_id)
+
+            # Swap to pre-generated rotation set for the team color
             if team == 'left':
-                car.image = self.car_images[0]  # blue
-            elif team == 'right':
-                car.image = self.car_images[1]  # orange
+                car.rot_img, car.rot_masks = self.blue_car_rotations
+            else:
+                car.rot_img, car.rot_masks = self.orange_car_rotations
+
+            # Update current image and mask based on heading
+            image_index = int(car.heading / car.min_angle) % len(car.rot_img)
+            car.image = car.rot_img[image_index]
+            car.mask = car.rot_masks[image_index]
 
     def init_window(self) -> None:
         """Initializes the Pygame window and renders the static base layer.
