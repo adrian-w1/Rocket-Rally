@@ -97,6 +97,7 @@ def test_number_of_entities(game_instance: PlayingGame) -> None:
     assert len(game_instance.walls) == 12
     assert len(game_instance.car_group) == 4
     assert len(game_instance.goals) == 2
+    assert len(game_instance.boosts) == 4
 
     assert len(game_instance.car_group) == 4
     for car in game_instance.car_group:
