@@ -2,8 +2,10 @@
 # SPDX-License-Identifier: MIT
 """Pytest tests for logic.py."""
 
+from __future__ import annotations
+
 import os
-from collections.abc import Generator
+from typing import TYPE_CHECKING
 from unittest.mock import patch
 
 import pygame
@@ -15,8 +17,13 @@ from rocket_rally.logic import (
     CarSprite,
     GoalSprite,
     WallSprite,
-    create_initial_boosts,
+    create_screen_walls,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
+
+    from pygame.sprite import Group
 
 
 @pytest.fixture(scope='session', autouse=True)
@@ -84,11 +91,6 @@ class TestBoost:
         with patch('pygame.time.get_ticks', return_value=1000):
             yield
 
-    def test_create_initial_boosts_creates_four(self, boost_image: pygame.Surface) -> None:
-        """create_initial_boosts() should create four boost sprites."""
-        boosts = create_initial_boosts(boost_image)
-        assert len(boosts) == 4
-
     def test_boost_defaults(self, boost: BoostSprite) -> None:
         """BoostSprite should start active without a respawn timer."""
         assert boost.active is True
@@ -125,6 +127,35 @@ class TestBoost:
 
         assert car.boost_amount == car.boost_capacity
         assert boost.active is False
+
+
+class TestWalls:
+    """Test wall functionality."""
+
+    @pytest.fixture
+    def walls(self) -> Group[WallSprite]:
+        """Create sprite group for testing."""
+        return create_screen_walls(screen_width=1200, screen_height=800)
+
+    def test_create_screen_walls_all_walls_have_masks_and_rects(
+        self, walls: Group[WallSprite]
+    ) -> None:
+        """Ensure all walls have a rect and mask."""
+        for w in walls.sprites():
+            assert hasattr(w, 'rect')
+            assert hasattr(w, 'mask')
+            assert w.mask.get_size() == w.rect.size
+
+    def test_wall_sprite_correct_position(self, wall: WallSprite) -> None:
+        """Ensure wall is initialized at correct position."""
+        assert wall.rect.topleft == (10, 40)
+        assert wall.rect.size == (20, 100)
+
+    def test_mask_and_image_creation(self, wall: WallSprite) -> None:
+        """Ensure the image and mask are created in the correct size."""
+        assert isinstance(wall.image, pygame.Surface)
+        assert wall.image.get_size() == (20, 100)
+        assert wall.mask.get_size() == (20, 100)
 
 
 def test_ball_friction() -> None:
