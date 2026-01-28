@@ -211,6 +211,11 @@ class BoostSprite(pygame.sprite.Sprite):
         self.active = True
         self._respawn_at: float | None = None
 
+    @property
+    def has_respawn_timer(self) -> bool:
+        """Return True if a respawn time has been set."""
+        return self._respawn_at is not None
+
     def deactivate(self) -> None:
         """Temporarily disables the boost."""
         self.active = False
