@@ -94,7 +94,7 @@ class GameScreen(BaseScreen):
         Args:
             screen: The pygame surface to draw on.
         """
-        game_playing = self.game_logic.game_playing
+        game_playing = self.playing_game
         gamestate = self.game_logic.gamestate
 
         new_state = gamestate_to_lg(
