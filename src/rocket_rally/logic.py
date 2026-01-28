@@ -517,7 +517,7 @@ class CarSprite(pygame.sprite.Sprite):
     def handle_car_wall_collision(self, walls: Group[WallSprite]) -> None:
         """Check and resolve collisions between a car and the walls using their pixel masks.
 
-        First axis-aligned bounding box check followed by pixel mask
+        Axis-aligned bounding box check followed by pixel mask
         overlap test. If collision is detected, the car is pushed out along
         the axis of smallest overlap.
 
@@ -530,45 +530,31 @@ class CarSprite(pygame.sprite.Sprite):
             if not self.rect.colliderect(wall.rect):
                 continue
 
-            # Check if wall has a mask
-            if not hasattr(wall, 'mask'):
-                wall.mask = pygame.mask.Mask(wall.rect.size)
-                wall.mask.fill()
+            offset = (wall.rect.left - self.rect.left, wall.rect.top - self.rect.top)
+            if not self.mask.overlap(wall.mask, offset):
+                continue
 
-            offset = (wall.rect.x - self.rect.x, wall.rect.y - self.rect.y)
+            overlap_x = min(
+                self.rect.right - wall.rect.left,
+                wall.rect.right - self.rect.left,
+            )
+            overlap_y = min(
+                self.rect.bottom - wall.rect.top,
+                wall.rect.bottom - self.rect.top,
+            )
 
-            if self.mask.overlap(wall.mask, offset):
-                # Calculate penetration depths on all four sides
-                dx_right = self.rect.right - wall.rect.left
-                dx_left = wall.rect.right - self.rect.left
-                dy_bottom = self.rect.bottom - wall.rect.top
-                dy_top = wall.rect.bottom - self.rect.top
+            # resolve collision
+            if overlap_x < overlap_y:
+                direction = -1 if self.rect.centerx < wall.rect.centerx else 1
+                self.position.x += direction * overlap_x * bounce
+                self.velocity.x *= -0.03
+            else:
+                direction = -1 if self.rect.centery < wall.rect.centery else 1
+                self.position.y += direction * overlap_y * bounce
+                self.velocity.y *= -0.03
 
-                min_dx = min(dx_right, dx_left)
-                min_dy = min(dy_bottom, dy_top)
-
-                if min_dx < min_dy:
-                    # Horizontal collision
-                    if dx_right < dx_left:
-                        # Hit right wall
-                        self.position.x -= bounce * dx_right
-                    else:
-                        # Hit left wall
-                        self.position.x += bounce * dx_left
-                    self.velocity.x *= -0.03
-
-                elif min_dy <= min_dx:
-                    # Vertical collision
-                    if dy_bottom < dy_top:
-                        # Hit bottom wall
-                        self.position.y -= bounce * dy_bottom
-                    else:
-                        # Hit top wall
-                        self.position.y += bounce * dy_top
-                    self.velocity.y *= -0.03
-
-                self.update_from_pos()
-                self.speed = self.velocity.length()
+            self.update_from_pos()
+            self.speed = self.velocity.length()
 
     def handle_car_ball_collision(self, ball: BallSprite) -> None:
         """Resolves collision between car and ball using surface normals.
