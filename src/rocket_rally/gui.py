@@ -112,9 +112,9 @@ class PlayingGame:
         Returns:
             Tuple of (rotated_images, rotated_masks).
         """
-        rot_img = []
-        rot_masks = []
-        min_angle_deg = 360.0 / rotations
+        rot_img: list[pygame.Surface] = []
+        rot_masks: list[pygame.Mask] = []
+        min_angle_deg: float = 360.0 / rotations
 
         # this was done with AI as I (Flo) do not knowpygame so well
         for i in range(rotations):
@@ -348,8 +348,8 @@ class PlayingGame:
             pygame.draw.rect(self.screen, (255, 0, 0), wall.rect, 2)
 
         self.walls.draw(self.screen)
-        for g in self.goals:
-            g.draw(self.screen)
+        for goal in self.goals:
+            pygame.draw.rect(self.screen, (255, 0, 0), goal.rect, 2)
 
     def update_car_colors(self, player_teams: dict[str, TeamType]) -> None:
         """Assigns car textures based on the current team assignments.
@@ -369,9 +369,7 @@ class PlayingGame:
                 car.rot_img, car.rot_masks = self.orange_car_rotations
 
             # Update current image and mask based on heading
-            image_index = int(car.heading / car.min_angle) % len(car.rot_img)
-            car.image = car.rot_img[image_index]
-            car.mask = car.rot_masks[image_index]
+            car.choose_correct_image()
 
     def init_window(self) -> None:
         """Initializes the Pygame window and renders the static base layer.
