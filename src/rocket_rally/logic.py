@@ -432,18 +432,8 @@ class CarSprite(pygame.sprite.Sprite):
         pygame.sprite.Sprite.__init__(self)
 
         # Calculate pre rotated images for all the possible car rotations
-        self.rot_img: list[pygame.Surface] = []
+        self.rot_img, self.rot_masks = generate_rotations(car_image)
         self.min_angle: float = 360.0 / rotations
-        self.rot_masks: list[pygame.Mask] = []
-
-        for i in range(rotations):
-            rotated_image = pygame.transform.rotozoom(
-                car_image,
-                360.0 - 90.0 - (i * self.min_angle),
-                1.0,
-            )
-            self.rot_img.append(rotated_image)
-            self.rot_masks.append(pygame.mask.from_surface(rotated_image))
         self.mask = self.rot_masks[0]
 
         # Convert to radians for heading math
@@ -454,7 +444,7 @@ class CarSprite(pygame.sprite.Sprite):
 
         # Physics parameters
         self.base_max_speed: float = 5.5
-        self.boost_speed_bonus: float = 3.5
+        self.boost_speed_bonus: float = 3
         self.max_reverse_speed: float = 4.5
         self.boost_speed_bonus_rev: float = 1.5
         self.heading: float = 0.0
@@ -466,7 +456,7 @@ class CarSprite(pygame.sprite.Sprite):
 
         # boost parameters
         self.boost_amount: float = 0
-        self.boost_capacity: float = 3
+        self.boost_capacity: float = 2
         self.boost_consumption: float = 1  # per second
         self.boost_acc: float = 10
         self.boost_in_use: bool = False
@@ -756,3 +746,33 @@ def reset_game(
         car.heading = heading
         car.update_from_pos()
         car.boost_amount = 0
+
+
+def generate_rotations(
+    base_image: pygame.Surface, rotations: int = 360
+) -> tuple[list[pygame.Surface], list[pygame.mask.Mask]]:
+    """Generate pre-rotated images and masks for a car.
+
+    LLM suggested this approach using pre rotated images.
+
+    Args:
+        base_image: The base car image to rotate.
+        rotations: Number of rotation steps (default 360 for 1-degree precision).
+
+    Returns:
+        Tuple of (rotated_images, rotated_masks).
+    """
+    rot_img: list[pygame.Surface] = []
+    rot_masks: list[pygame.Mask] = []
+    min_angle_deg: float = 360.0 / rotations
+
+    for i in range(rotations):
+        rotated_image = pygame.transform.rotozoom(
+            base_image,
+            360.0 - 90.0 - (i * min_angle_deg),
+            1.0,
+        )
+        rot_img.append(rotated_image)
+        rot_masks.append(pygame.mask.from_surface(rotated_image))
+
+    return rot_img, rot_masks
