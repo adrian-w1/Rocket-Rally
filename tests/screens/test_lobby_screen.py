@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Unit tests for LobbyScreen."""
 
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pygame
 import pytest
@@ -193,3 +193,31 @@ def test_player_self_identification(
 
     called_texts = [call[0][0] for call in mock_fonts['player'].render.call_args_list]
     assert any('Me (YOU)' in t for t in called_texts)
+
+
+def test_ready_button_click_fails_without_team(
+    lobby_screen: LobbyScreen, mock_game_logic: MagicMock
+) -> None:
+    """Test."""
+    mock_game_logic.my_team = None
+
+    lobby_screen.handle_click(lobby_screen.ready_button.center)
+
+    mock_game_logic.client.put_to_send_queue.assert_not_called()
+
+
+def test_ready_count_calculation(
+    lobby_screen: LobbyScreen, mock_game_logic: MagicMock, mock_fonts: dict[str, MagicMock]
+) -> None:
+    """Test."""
+    mock_game_logic.state = ClientState.TEAM_SELECTION
+    mock_game_logic.team_selections = {
+        'p1': {'team': 'left', 'confirmed': True},
+        'p2': {'team': 'right', 'confirmed': False},
+        'p3': {'team': 'left', 'confirmed': True},
+    }
+
+    lobby_screen.draw(pygame.Surface((1200, 800)))
+
+    label_calls = [call[0][0] for call in mock_fonts['label'].render.call_args_list]
+    assert '2 / 4' in label_calls
