@@ -26,6 +26,13 @@ if TYPE_CHECKING:
     from pygame.sprite import Group
 
 
+# following these tutorials:
+# https://www.youtube.com/watch?v=EIV_ixKGPmc
+# https://medium.com/infosecmatrix/best-practices-for-writing-unit-tests-in-python-cd1da23d3b79
+
+# AI helped with brainstorming what could be tested
+
+
 @pytest.fixture(scope='session', autouse=True)
 def pygame_init() -> Generator[None, None, None]:
     """Initialize pygame once for the test session.
@@ -158,22 +165,43 @@ class TestWalls:
         assert wall.mask.get_size() == (20, 100)
 
 
-def test_ball_friction() -> None:
-    """Verifies that velocity friction is applied after position updates.
+class TestGoals:
+    """Test goal functionality."""
 
-    This test ensures that the physics engine follows a specific order of
-    operations: first moving the ball by its current velocity, then
-    multiplying the velocity by the friction coefficient for the next frame.
-    """
-    img = pygame.Surface((10, 10))
-    ball = BallSprite(x=100.0, y=100.0, image=img)
+    def test_goal_detects_ball_overlap(self, goal: GoalSprite, ball: BallSprite) -> None:
+        """Ensure overlap between goal and ball is detected."""
+        ball.pos.update(goal.rect.centerx, goal.rect.centery)
+        ball.rect.center = (goal.rect.centerx, goal.rect.centery)
 
-    ball.vel = pygame.Vector2(10.0, 0)
-    initial_friction = ball.friction
+        assert goal.check_for_goal(ball) is True
 
-    ball.update()
+    def test_goal_no_overlap_returns_false(self, goal: GoalSprite, ball: BallSprite) -> None:
+        """No overlap should return False."""
+        ball.pos.update(500, 500)
+        ball.rect.center = (500, 500)
 
-    # appoint for float inaccuracy
-    assert ball.vel.x == pytest.approx(10.0 * initial_friction)
-    assert ball.pos.x == pytest.approx(110.0)
-    assert ball.rect.centerx == 110
+        assert goal.check_for_goal(ball) is False
+
+
+class TestBall:
+    """Test ball functionality."""
+
+    def test_ball_friction(self) -> None:
+        """Verifies that velocity friction is applied after position updates.
+
+        This test ensures that the physics engine follows a specific order of
+        operations: first moving the ball by its current velocity, then
+        multiplying the velocity by the friction coefficient for the next frame.
+        """
+        img = pygame.Surface((10, 10))
+        ball = BallSprite(x=100.0, y=100.0, image=img)
+
+        ball.vel = pygame.Vector2(10.0, 0)
+        initial_friction = ball.friction
+
+        ball.update()
+
+        # appoint for float inaccuracy
+        assert ball.vel.x == pytest.approx(10.0 * initial_friction)
+        assert ball.pos.x == pytest.approx(110.0)
+        assert ball.rect.centerx == 110
