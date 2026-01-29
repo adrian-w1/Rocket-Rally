@@ -229,11 +229,17 @@ class BoostSprite(pygame.sprite.Sprite):
 
     @property
     def has_respawn_timer(self) -> bool:
-        """Return True if a respawn time has been set."""
+        """Return True if a respawn time has been set.
+
+        AI suggested this to better access _respwan_at.
+        """
         return self._respawn_at is not None
 
     def deactivate(self) -> None:
-        """Temporarily disables the boost."""
+        """Temporarily disables the boost.
+
+        AI gave inspiration on how to setup the respawn time.
+        """
         self.active = False
         self._respawn_at = pygame.time.get_ticks() + int(self.respawn_time * 1000)
 
@@ -472,6 +478,8 @@ class CarSprite(pygame.sprite.Sprite):
         """Turn the car by given degrees.
 
         Positive angle is anti-clockwise.
+        AI suggested this approach with the pre rotated images
+        instead of actually turning the pygame object.
 
         Args:
             angle_degrees: How many degrees the car should be turned.
@@ -661,6 +669,8 @@ class CarSprite(pygame.sprite.Sprite):
 def handle_all_car_collisions(car_group: pygame.sprite.Group[CarSprite]) -> None:
     """Check for collisions between all car combinations and resolve.
 
+    AI helped with the implementation of the collision resolver:
+    How to use the collision vector to calculate impulse strength
     Args:
         car_group: Pygame sprite group containing all cars.
     """
