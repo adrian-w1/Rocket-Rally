@@ -77,10 +77,8 @@ class GameSession:
         self.client_to_player: dict[str, str] = {}  # client_id -> player_id (p1, p2, etc.)
         self.gamestate = Gamestate({}, SimpleBall(0, FloatVec(600, 400)), Score(), 0)
         self.physics = PlayingGame()
-        # Team assignments: player_id -> 'left' or 'right'
-        self.player_teams: dict[str, TeamType] = {}
-        # Team selection tracking: player_id -> team selection data
-        self.team_selections: dict[str, PlayerTeamSelection] = {}
+        self.player_teams: dict[str, TeamType] = {}  # Team assignments: player_id -> 'left'/'right'
+        self.team_selections: dict[str, PlayerTeamSelection] = {} # player_id -> team selection data
 
     def add_player(self, client_id: str) -> str:
         """Add a player to the session.
@@ -254,7 +252,11 @@ class ServerGameLogic:
 
         # Find or create a session and store reference to it
         session = self._find_or_create_waiting_session()
-        session.add_player(client_id)
+        try:
+            session.add_player(client_id)
+        except ValueError as e:
+            print(f'Error adding player {client_id}: {e}')
+            return
         self.client_to_session[client_id] = session
 
         count = session.player_count()
@@ -418,23 +420,20 @@ class ServerGameLogic:
                 left_idx += 1
             else:
                 positions[car_idx] = RIGHT_POSITIONS[right_idx]
-                angles[car_idx] = math.pi
+                angles[car_idx] = math.pi # rotate 180 degrees
                 right_idx += 1
 
         # Update physics start positions for reset_game
         session.physics.start_positions = positions
         session.physics.start_angles_cars = angles
 
-        # Apply positions to cars and gamestate
+        # Apply positions to cars and sync to gamestate
         for pid in session.player_teams:
             idx = PlayerID[pid].value
             cars[idx].position.x, cars[idx].position.y = positions[idx]
             cars[idx].heading = angles[idx]
             cars[idx].update_from_pos()
-            player = session.gamestate.players[pid]
-            player.pos.x, player.pos.y = positions[idx]
-
-        # Update car colors based on team assignments
+        self._sync_cars_to_gamestate(session)
         session.physics.update_car_colors(session.player_teams)
 
         session.state = SessionState.PLAYING
@@ -536,51 +535,8 @@ class ServerGameLogic:
                     )
                 )
 
-    def update_session(self, session: GameSession) -> None:  # noqa: C901
-        """Update physics of a session.
-
-        Updates ball and car physics, handles collisions, and syncs the
-        gamestate with the physics simulation.
-
-        Args:
-            session: The game session to update.
-        """
-        # Decrement countdown each tick
-        if session.gamestate.countdown > 0:
-            session.gamestate.countdown -= 1
-
-        if session.gamestate.countdown == 0:
-            for _ in range(int(60 / session.gamestate.tick_rate)):
-                session.physics.ball.update()
-
-                (left_goal, right_goal), scoring_side = (
-                    session.physics.goals,
-                    {0: 'right', 1: 'left'},
-                )
-                for i, goals in enumerate((left_goal, right_goal)):
-                    if any(g.check_for_goal(session.physics.ball) for g in goals):
-                        session.physics.score[scoring_side[i]] += 1
-                        reset_game(
-                            session.physics.ball,
-                            session.physics.car_group,
-                            [session.physics.ball_start_position],
-                            session.physics.start_positions,
-                            session.physics.start_angles_cars,
-                        )
-                        # Start countdown after goal
-                        session.gamestate.countdown = 3 * session.gamestate.tick_rate
-                        break
-
-                session.physics.ball.handle_ball_wall_collisions(session.physics.walls)
-
-                for c in session.physics.car_group:
-                    c.update()
-                    c.handle_car_wall_collision(session.physics.walls)
-                    c.handle_car_ball_collision(session.physics.ball)
-                    c.check_for_boost(session.physics.boosts)
-                    handle_boost_in_use(session.physics.car_group, session.gamestate.tick_rate)
-                    handle_all_car_collisions(session.physics.car_group)
-
+    def _sync_cars_to_gamestate(self, session: GameSession) -> None:
+        """Sync car physics state to gamestate players."""
         for i, car in enumerate(session.physics.car_group, start=1):
             pid = f'p{i}'
             if pid in session.gamestate.players:
@@ -588,27 +544,72 @@ class ServerGameLogic:
                 player.pos.x, player.pos.y = car.position.x, car.position.y
                 player.vel.x, player.vel.y = car.velocity.x, car.velocity.y
                 player.hea, player.spe = car.heading, car.speed
-
                 player.boo = car.boost_amount
 
+    def _sync_ball_to_gamestate(self, session: GameSession) -> None:
+        """Sync ball physics state to gamestate."""
         game_ball = session.physics.ball
         state_ball = session.gamestate.ball
-
         state_ball.pos.x, state_ball.pos.y = game_ball.pos.x, game_ball.pos.y
         state_ball.vel.x, state_ball.vel.y = game_ball.vel.x, game_ball.vel.y
 
+    def _check_goals(self, session: GameSession) -> bool:
+        """Check for goals and reset if scored. Returns True if goal scored."""
+        scoring_side = {0: 'right', 1: 'left'}
+        for i, goals in enumerate(session.physics.goals):
+            if any(g.check_for_goal(session.physics.ball) for g in goals):
+                session.physics.score[scoring_side[i]] += 1
+                reset_game(
+                    session.physics.ball,
+                    session.physics.car_group,
+                    [session.physics.ball_start_position],
+                    session.physics.start_positions,
+                    session.physics.start_angles_cars,
+                )
+                session.gamestate.countdown = 3 * session.gamestate.tick_rate
+                return True
+        return False
+
+    def _update_physics(self, session: GameSession) -> None:
+        """Run one physics tick: ball, cars, collisions."""
+        session.physics.ball.update()
+        if self._check_goals(session):
+            return
+        session.physics.ball.handle_ball_wall_collisions(session.physics.walls)
+        for car in session.physics.car_group:
+            car.update()
+            car.handle_car_wall_collision(session.physics.walls)
+            car.handle_car_ball_collision(session.physics.ball)
+            car.check_for_boost(session.physics.boosts)
+        handle_boost_in_use(session.physics.car_group, session.gamestate.tick_rate)
+        handle_all_car_collisions(session.physics.car_group)
+
+    def _update_boosts_and_score(self, session: GameSession) -> None:
+        """Update boost respawns, score, and check game end."""
+        for i, boost in enumerate(session.physics.boosts):
+            if boost.check_respawn():
+                boost.respawn()
+            session.gamestate.boosts_alive[i] = boost.active
+        session.gamestate.tick += 1
+        session.gamestate.score.left = session.physics.score['left']
+        session.gamestate.score.right = session.physics.score['right']
+        if session.gamestate.tick >= 300 * session.gamestate.tick_rate:
+            self._end_session(session, 'time_ended')
+
+    def update_session(self, session: GameSession) -> None:
+        """Update physics of a session and sync to gamestate."""
+        if session.gamestate.countdown > 0:
+            session.gamestate.countdown -= 1
+
         if session.gamestate.countdown == 0:
-            for i, boost in enumerate(session.physics.boosts):
-                if boost.check_respawn():
-                    boost.respawn()
-                session.gamestate.boosts_alive[i] = boost.active
+            for _ in range(int(60 / session.gamestate.tick_rate)):
+                self._update_physics(session)
 
-            session.gamestate.tick += 1
-            session.gamestate.score.left = session.physics.score['left']
-            session.gamestate.score.right = session.physics.score['right']
+        self._sync_cars_to_gamestate(session)
+        self._sync_ball_to_gamestate(session)
 
-            if session.gamestate.tick >= 300 * session.gamestate.tick_rate:
-                self._end_session(session, 'time_ended')
+        if session.gamestate.countdown == 0:
+            self._update_boosts_and_score(session)
 
     async def run_logic_loop(self) -> None:
         """Run the game logic loop at a fixed tick rate.
