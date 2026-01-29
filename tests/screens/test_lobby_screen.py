@@ -46,6 +46,27 @@ def lobby_screen(mock_game_logic: MagicMock) -> LobbyScreen:
     return LobbyScreen(mock_game_logic, mock_playing_game)
 
 
+@pytest.fixture
+def mock_fonts(lobby_screen: LobbyScreen) -> dict[str, MagicMock]:
+    """Mocks all fonts in the lobby screen to prevent Pygame TypeErrors."""
+    fake_surf = pygame.Surface((1, 1))
+
+    mock_font_player = MagicMock()
+    mock_font_player.render.return_value = fake_surf
+
+    mock_font_label = MagicMock()
+    mock_font_label.render.return_value = fake_surf
+
+    mock_font_title = MagicMock()
+    mock_font_title.render.return_value = fake_surf
+
+    lobby_screen.font_player = mock_font_player
+    lobby_screen.font_label = mock_font_label
+    lobby_screen.font_title = mock_font_title
+
+    return {'player': mock_font_player, 'label': mock_font_label, 'title': mock_font_title}
+
+
 def test_lobby_screen_initialization(lobby_screen: LobbyScreen, mock_game_logic: MagicMock) -> None:
     """Test LobbyScreen initializes correctly."""
     assert lobby_screen.game_logic == mock_game_logic
@@ -147,20 +168,28 @@ def test_draw_with_all_players(lobby_screen: LobbyScreen, mock_game_logic: Magic
     lobby_screen.draw(screen)
 
 
-def test_player_names_rendered(lobby_screen: LobbyScreen, mock_game_logic: MagicMock) -> None:
+def test_player_names_rendered(
+    lobby_screen: LobbyScreen, mock_game_logic: MagicMock, mock_fonts: dict[str, MagicMock]
+) -> None:
     """Test."""
     mock_game_logic.state = ClientState.TEAM_SELECTION
     mock_game_logic.team_selections = {'TestPlayer': {'team': 'left', 'confirmed': True}}
 
-    fake_text_surface = pygame.Surface((10, 10))
+    lobby_screen.draw(pygame.Surface((1200, 800)))
 
-    with MagicMock() as mock_font:
-        mock_font.render.return_value = fake_text_surface
-        lobby_screen.font_player = mock_font
+    calls = [call[0][0] for call in mock_fonts['player'].render.call_args_list]
+    assert any('TestPlayer' in text for text in calls)
 
-        screen = pygame.Surface((1200, 800))
-        lobby_screen.draw(screen)
 
-        # is render() called with 'TestPlayer'
-        calls = [call[0][0] for call in mock_font.render.call_args_list]
-        assert any('TestPlayer' in text for text in calls)
+def test_player_self_identification(
+    lobby_screen: LobbyScreen, mock_game_logic: MagicMock, mock_fonts: dict[str, MagicMock]
+) -> None:
+    """Test."""
+    mock_game_logic.state = ClientState.TEAM_SELECTION
+    mock_game_logic.my_player_id = 'Me'
+    mock_game_logic.team_selections = {'Me': {'team': 'left', 'confirmed': True}}
+
+    lobby_screen.draw(pygame.Surface((1200, 800)))
+
+    called_texts = [call[0][0] for call in mock_fonts['player'].render.call_args_list]
+    assert any('Me (YOU)' in t for t in called_texts)
