@@ -145,3 +145,22 @@ def test_draw_with_all_players(lobby_screen: LobbyScreen, mock_game_logic: Magic
 
     # Should not raise any exceptions
     lobby_screen.draw(screen)
+
+
+def test_player_names_rendered(lobby_screen: LobbyScreen, mock_game_logic: MagicMock) -> None:
+    """Test."""
+    mock_game_logic.state = ClientState.TEAM_SELECTION
+    mock_game_logic.team_selections = {'TestPlayer': {'team': 'left', 'confirmed': True}}
+
+    fake_text_surface = pygame.Surface((10, 10))
+
+    with MagicMock() as mock_font:
+        mock_font.render.return_value = fake_text_surface
+        lobby_screen.font_player = mock_font
+
+        screen = pygame.Surface((1200, 800))
+        lobby_screen.draw(screen)
+
+        # is render() called with 'TestPlayer'
+        calls = [call[0][0] for call in mock_font.render.call_args_list]
+        assert any('TestPlayer' in text for text in calls)

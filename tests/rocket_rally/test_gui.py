@@ -190,6 +190,7 @@ def test_init_loads_correct_assets(mock_load: MagicMock) -> None:
 
     expected_assets = ['ball.png', 'field.png', 'game_icon.png', 'orange.png', 'blue.png']
 
+    # PlayingGame and pygame.image.load conversion works
     for asset in expected_assets:
         assert any(asset in path for path in called_paths)
 
