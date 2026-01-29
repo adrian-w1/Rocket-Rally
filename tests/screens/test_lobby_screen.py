@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Unit tests for LobbyScreen."""
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pygame
 import pytest
