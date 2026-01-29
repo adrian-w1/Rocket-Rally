@@ -78,7 +78,7 @@ class GameSession:
         self.gamestate = Gamestate({}, SimpleBall(0, FloatVec(600, 400)), Score(), 0)
         self.physics = PlayingGame()
         self.player_teams: dict[str, TeamType] = {}  # Team assignments: player_id -> 'left'/'right'
-        self.team_selections: dict[str, PlayerTeamSelection] = {} # player_id -> team selection data
+        self.team_selections: dict[str, PlayerTeamSelection] = {}  # player_id -> team selection
 
     def add_player(self, client_id: str) -> str:
         """Add a player to the session.
@@ -420,7 +420,7 @@ class ServerGameLogic:
                 left_idx += 1
             else:
                 positions[car_idx] = RIGHT_POSITIONS[right_idx]
-                angles[car_idx] = math.pi # rotate 180 degrees
+                angles[car_idx] = math.pi  # rotate 180 degrees
                 right_idx += 1
 
         # Update physics start positions for reset_game
