@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 from typing import TYPE_CHECKING, Literal
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -26,10 +26,22 @@ if TYPE_CHECKING:
     from collections.abc import Generator
 
 
+def _create_mock_cars() -> list[MagicMock]:
+    """Create 4 mock car sprites with required attributes."""
+    cars = []
+    for _ in range(4):
+        car = MagicMock()
+        car.position = MagicMock(x=0, y=0)
+        car.heading = 0.0
+        cars.append(car)
+    return cars
+
+
 @pytest.fixture
 def server() -> Generator[Server, None, None]:
     """Create a fresh Server instance with mocked PlayingGame."""
-    with patch('rocket_rally.server_game_logic.PlayingGame'):
+    with patch('rocket_rally.server_game_logic.PlayingGame') as mock_pg:
+        mock_pg.return_value.car_group.sprites.return_value = _create_mock_cars()
         yield Server()
 
 
@@ -42,7 +54,8 @@ def logic(server: Server) -> ServerGameLogic:
 @pytest.fixture
 def session() -> Generator[GameSession, None, None]:
     """Create a GameSession with mocked PlayingGame."""
-    with patch('rocket_rally.server_game_logic.PlayingGame'):
+    with patch('rocket_rally.server_game_logic.PlayingGame') as mock_pg:
+        mock_pg.return_value.car_group.sprites.return_value = _create_mock_cars()
         yield GameSession(session_id=1)
 
 
