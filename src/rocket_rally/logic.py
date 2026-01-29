@@ -151,7 +151,7 @@ class GoalSprite(pygame.sprite.Sprite):
 
 def create_goals(
     screen_width: int, screen_height: int, goal_width: int = 20
-) -> tuple[Group[GoalSprite], Group[GoalSprite]]:
+) -> tuple[GoalSprite, GoalSprite]:
     """Create two goals on the left and right side of the screen.
 
     Args:
@@ -163,21 +163,37 @@ def create_goals(
         A tuple containing the two goals.
     """
     # left goal
-    goal_left: Group[GoalSprite] = pygame.sprite.Group()
-    goal_left.add(
-        GoalSprite(70, round(screen_height * 0.3), goal_width, round(screen_height * 0.4))
-    )
+    goal_left = GoalSprite(70, round(screen_height * 0.3), goal_width, round(screen_height * 0.4))
     # right goal
-    goal_right: Group[GoalSprite] = pygame.sprite.Group()
-    goal_right.add(
-        GoalSprite(
-            screen_width - 103,
-            round(screen_height * 0.3),
-            goal_width,
-            round(screen_height * 0.4),
-        )
+    goal_right = GoalSprite(
+        screen_width - 103,
+        round(screen_height * 0.3),
+        goal_width,
+        round(screen_height * 0.4),
     )
+
     return goal_left, goal_right
+
+
+def detect_goal_side(ball: BallSprite, left_goal: GoalSprite, right_goal: GoalSprite) -> str | None:
+    """Increase the goal counter if a goal has been scored.
+
+    Goals need to be groups so sprite collisions work.
+
+    Args:
+        ball: Used to check overlap with Goal mask.
+        left_goal: Used for collision detection.
+        right_goal: Used for collision detection.
+
+    Returns:
+        str: Depends which side scored: left or right.
+        None: If no goal has been scored.
+    """
+    if left_goal.check_for_goal(ball):
+        return 'left'
+    if right_goal.check_for_goal(ball):
+        return 'right'
+    return None
 
 
 class BoostSprite(pygame.sprite.Sprite):
@@ -704,7 +720,7 @@ def apply_boost_to_car(car_group: pygame.sprite.Group[CarSprite], tick_rate: int
 def reset_game(
     ball: BallSprite,
     car_group: Group[CarSprite],
-    ball_start_position: list[tuple[int, int]],
+    ball_start_position: tuple[int, int],
     start_positions: list[tuple[int, int]],
     start_angles: list[float],
 ) -> None:
@@ -718,7 +734,7 @@ def reset_game(
         start_angles: All cars facing the center.
     """
     # Reset ball
-    bx, by = ball_start_position[0]
+    bx, by = ball_start_position
     ball.pos.update(bx, by)
     ball.vel.update(0.0, 0.0)
     ball.rect.center = (round(bx), round(by))
