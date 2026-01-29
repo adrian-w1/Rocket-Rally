@@ -3,9 +3,10 @@
 """GUI tests for Rocket Rally Game."""
 
 import os
-from collections.abc import Generator, Iterator
+from collections.abc import Generator
 from importlib.resources import as_file, files
 from pathlib import Path
+from typing import cast
 from unittest.mock import MagicMock, patch
 
 import pygame
@@ -77,68 +78,18 @@ def mock_game_environment() -> Generator[tuple[pygame.Surface, MagicMock], None,
         yield dummy_surface, mock_video
 
 
-def test_create_image_scaling(game_instance: PlayingGame) -> None:
-    """Verifies full menu video pipeline from path resolution to object assignment."""
-    test_surface = pygame.Surface((200, 100))
+@patch('rocket_rally.gui.PlayingGame._load_menu_video')
+def test_gui_default_dimensions_and_video_bypass(mock_load: MagicMock) -> None:
+    """Ensures screen dimensions are correct even if video loading is skipped."""
+    mock_load.return_value = None
 
-    scaling = 0.5
-    scaled_image = game_instance.create_image(test_surface, scaling)
+    game = PlayingGame()
 
-    expected_width = int(game_instance.screen_width * scaling)
+    assert game.screen_width == 1200
+    assert game.screen_height == 800
 
-    expected_height = int(expected_width * (100 / 200))
-
-    assert scaled_image.get_width() == expected_width
-    assert scaled_image.get_height() == expected_height
-
-
-def test_initial_car_positions(game_instance: PlayingGame) -> None:
-    """Verifies that all cars are spawned at their defined start positions."""
-    actual_positions = [car.rect.center for car in game_instance.car_group]
-
-    assert actual_positions == game_instance.start_positions
-
-
-def test_number_of_entities(game_instance: PlayingGame) -> None:
-    """Verifies that all game entities are initialized with the correct counts."""
-    assert len(game_instance.walls) == 12
-    assert len(game_instance.goals) == 2
-    assert isinstance(game_instance.ball, BallSprite)
-
-    cars = game_instance.car_group.sprites()
-    assert len(cars) == 4
-
-    assert len(game_instance.boosts) == 4
-
-    unique_positions = {car.rect.center for car in cars}
-    assert len(unique_positions) == 4
-
-
-def test_car_heading(game_instance: PlayingGame) -> None:
-    """Verifies that all cars are initialized with the correct rotation angles."""
-    cars = game_instance.car_group.sprites()
-
-    actual_headings = [car.heading for car in cars]
-    assert actual_headings == game_instance.start_angles_cars
-
-
-def test_image_type(game_instance: PlayingGame) -> None:
-    """Verifies that all required game assets are loaded as pygame Surfaces."""
-    surfaces = {
-        'field': game_instance.field_image,
-        'ball': game_instance.ball_image,
-        'lobby_bg': game_instance.lobby_bg,
-        'boost': game_instance.boost_image,
-        'score_template': game_instance.score_template,
-    }
-    for name, instance in surfaces.items():  # LLM told me to use .items()
-        assert isinstance(instance, pygame.Surface), f"{name} isn't a pygame surface."
-
-    assert isinstance(game_instance.car_images, list)
-    assert len(game_instance.car_images) == 4
-
-    for img in game_instance.car_images:
-        assert isinstance(img, pygame.Surface)
+    assert game.mid_x == 600
+    assert game.mid_y == 400
 
 
 # LLM's suggestion to avoid hardcoding every file name
@@ -149,29 +100,14 @@ def test_assets_folder_structure() -> None:
     for folder in ['backgrounds', 'cars']:
         assert (assets_path / folder).is_dir()
 
-    all_files = list(assets_path.rglob('*'))
+    with as_file(assets_path) as local_assets_path:
+        all_files = list(Path(local_assets_path).rglob('*'))
+
     extensions = {f.suffix for f in all_files}
 
     assert '.png' in extensions
     assert '.ttf' in extensions
     assert len(all_files) >= 18
-
-
-def test_draw_order_field_before_ball(game_instance: PlayingGame) -> None:
-    """Verifies that draw_game calls blit for the field and ball."""
-    game_instance.screen = MagicMock()
-    game_instance.draw_game()
-
-    # this itme own idea to use call_args_list
-    blit_objects = [call[0][0] for call in game_instance.screen.blit.call_args_list]
-
-    assert game_instance.field_image in blit_objects
-    assert game_instance.ball.image in blit_objects
-
-    field_idx = blit_objects.index(game_instance.field_image)
-    ball_idx = blit_objects.index(game_instance.ball.image)
-
-    assert field_idx < ball_idx
 
 
 @patch('pygame.image.load')
@@ -200,23 +136,28 @@ def test_init_loads_correct_assets(mock_load: MagicMock) -> None:
         assert any(asset in path for path in called_paths)
 
 
-@patch('rocket_rally.gui.PlayingGame._load_menu_video')
-def test_gui_default_dimensions_and_video_bypass(mock_load: MagicMock) -> None:
-    """Ensures screen dimensions are correct even if video loading is skipped."""
-    mock_load.return_value = None
+def test_image_type(game_instance: PlayingGame) -> None:
+    """Verifies that all required game assets are loaded as pygame Surfaces."""
+    surfaces = {
+        'field': game_instance.field_image,
+        'ball': game_instance.ball_image,
+        'lobby_bg': game_instance.lobby_bg,
+        'boost': game_instance.boost_image,
+        'score_template': game_instance.score_template,
+    }
+    for name, instance in surfaces.items():  # LLM told me to use .items()
+        assert isinstance(instance, pygame.Surface), f"{name} isn't a pygame surface."
 
-    game = PlayingGame()
+    assert isinstance(game_instance.car_images, list)
+    assert len(game_instance.car_images) == 4
 
-    assert game.screen_width == 1200
-    assert game.screen_height == 800
-
-    assert game.mid_x == 600
-    assert game.mid_y == 400
+    for img in game_instance.car_images:
+        assert isinstance(img, pygame.Surface)
 
 
 # LLM's suggestion to improve old test
 def test_video_loading_handles_missing_file(
-    mock_game_environment: Generator[tuple[pygame.Surface, MagicMock], None, None],
+    mock_game_environment: tuple[pygame.Surface, MagicMock],
 ) -> None:
     """Verifies that the game remains stable if the video file is missing."""
     _, _ = mock_game_environment
@@ -232,7 +173,7 @@ def test_video_loading_handles_missing_file(
 # the video into the menu but I didnt really understand it. This a cleaner but still LLM generated
 # test that is now much more intuitive.
 def test_init_video_integration(
-    mock_game_environment: Iterator[tuple[pygame.Surface, MagicMock]],
+    mock_game_environment: tuple[pygame.Surface, MagicMock],
 ) -> None:
     """Tests the full video loading path using the environment fixture."""
     _, mock_video_class = mock_game_environment
@@ -259,30 +200,49 @@ def test_init_video_integration(
         mock_clip.resize.assert_called_once()
 
 
-def test_draw_game_hud_logic(hud_mocks: MagicMock) -> None:
-    """Verifies HUD rendering including timer inversion and score formatting."""
-    game = hud_mocks
-    game.screen = MagicMock()
-    game.timer = (1, 30)
-    game.score = {'left': 2, 'right': 1}
+def test_create_image_scaling(game_instance: PlayingGame) -> None:
+    """Verifies full menu video pipeline from path resolution to object assignment."""
+    test_surface = pygame.Surface((200, 100))
 
-    game.ball = MagicMock(rect=pygame.Rect(0, 0, 10, 10))
-    mock_car = MagicMock(boost_amount=10)
-    game.car_group = MagicMock()
-    game.car_group.sprites.return_value = [mock_car]
+    scaling = 0.5
+    scaled_image = game_instance.create_image(test_surface, scaling)
 
-    with (
-        patch.object(game, '_draw_player_indicator'),
-        patch.object(game, '_draw_boost_display'),
-    ):
-        game.draw_game(my_player_id='p1')
+    expected_width = int(game_instance.screen_width * scaling)
 
-    antialias = True
-    game.score_font.render.assert_any_call('03:30', antialias, (255, 255, 255))
-    game.score_font.render.assert_any_call('2', antialias, (25, 220, 255))
+    expected_height = int(expected_width * (100 / 200))
 
-    blit_objects = [call[0][0] for call in game.screen.blit.call_args_list]
-    assert game.boost_image in blit_objects
+    assert scaled_image.get_width() == expected_width
+    assert scaled_image.get_height() == expected_height
+
+
+def test_initial_car_positions(game_instance: PlayingGame) -> None:
+    """Verifies that all cars are spawned at their defined start positions."""
+    actual_positions = [car.rect.center for car in game_instance.car_group]
+
+    assert actual_positions == game_instance.start_positions
+
+
+def test_car_heading(game_instance: PlayingGame) -> None:
+    """Verifies that all cars are initialized with the correct rotation angles."""
+    cars = game_instance.car_group.sprites()
+
+    actual_headings = [car.heading for car in cars]
+    assert actual_headings == game_instance.start_angles_cars
+
+
+def test_number_of_entities(game_instance: PlayingGame) -> None:
+    """Verifies that all game entities are initialized with the correct counts."""
+    assert len(game_instance.walls) == 12
+    assert len(game_instance.goals) == 2
+    assert isinstance(game_instance.ball, BallSprite)
+
+    cars = game_instance.car_group.sprites()
+    assert len(cars) == 4
+
+    assert len(game_instance.boosts) == 4
+
+    unique_positions = {car.rect.center for car in cars}
+    assert len(unique_positions) == 4
 
 
 def test_update_car_colors_logic(game_instance: PlayingGame) -> None:
@@ -303,3 +263,49 @@ def test_update_car_colors_logic(game_instance: PlayingGame) -> None:
 
     assert mock_car_1.image == blue_image
     assert mock_car_2.image == orange_image
+
+
+def test_draw_order_field_before_ball(game_instance: PlayingGame) -> None:
+    """Verifies that draw_game calls blit for the field and ball."""
+    game_instance.screen = MagicMock()
+    game_instance.draw_game()
+
+    # this time own idea to use call_args_list
+    blit_objects = [call[0][0] for call in game_instance.screen.blit.call_args_list]
+
+    assert game_instance.field_image in blit_objects
+    assert game_instance.ball.image in blit_objects
+
+    field_idx = blit_objects.index(game_instance.field_image)
+    ball_idx = blit_objects.index(game_instance.ball.image)
+
+    assert field_idx < ball_idx
+
+
+def test_draw_game_hud_logic(hud_mocks: PlayingGame) -> None:
+    """Verifies HUD rendering including timer inversion and score formatting."""
+    game = hud_mocks
+    game.screen = MagicMock()
+    game.timer = (1, 30)
+    game.score = {'left': 2, 'right': 1}
+
+    game.ball = MagicMock(rect=pygame.Rect(0, 0, 10, 10))
+    mock_car = MagicMock(boost_amount=10)
+    game.car_group = MagicMock()
+    game.car_group.sprites.return_value = [mock_car]
+
+    with (
+        patch.object(game, '_draw_player_indicator'),
+        patch.object(game, '_draw_boost_display'),
+    ):
+        game.draw_game(my_player_id='p1')
+
+    antialias = True
+
+    # LLM suggested to use mock to avoid mypy conflict
+    mock_render = cast('MagicMock', game.score_font.render)
+    mock_render.assert_any_call('03:30', antialias, (255, 255, 255))
+    mock_render.assert_any_call('2', antialias, (25, 220, 255))
+
+    blit_objects = [call[0][0] for call in game.screen.blit.call_args_list]
+    assert game.boost_image in blit_objects
