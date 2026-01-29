@@ -97,36 +97,8 @@ class PlayingGame:
         self.car_images = [self.blue_car, self.blue_car, self.blue_car, self.blue_car]
 
         # Pre-generate rotated images for both car colors
-        self.blue_car_rotations = self._generate_rotations(self.blue_car)
-        self.orange_car_rotations = self._generate_rotations(self.orange_car)
-
-    def _generate_rotations(
-        self, base_image: pygame.Surface, rotations: int = 360
-    ) -> tuple[list[pygame.Surface], list[pygame.mask.Mask]]:
-        """Generate pre-rotated images and masks for a car.
-
-        Args:
-            base_image: The base car image to rotate.
-            rotations: Number of rotation steps (default 360 for 1-degree precision).
-
-        Returns:
-            Tuple of (rotated_images, rotated_masks).
-        """
-        rot_img: list[pygame.Surface] = []
-        rot_masks: list[pygame.Mask] = []
-        min_angle_deg: float = 360.0 / rotations
-
-        # this was done with AI as I (Flo) do not knowpygame so well
-        for i in range(rotations):
-            rotated_image = pygame.transform.rotozoom(
-                base_image,
-                360.0 - 90.0 - (i * min_angle_deg),
-                1.0,
-            )
-            rot_img.append(rotated_image)
-            rot_masks.append(pygame.mask.from_surface(rotated_image))
-
-        return rot_img, rot_masks
+        self.blue_car_rotations = lg.generate_rotations(self.blue_car)
+        self.orange_car_rotations = lg.generate_rotations(self.orange_car)
 
     def _init_game_metrics(self) -> None:
         """Sets up initial positions, timers, and score counters."""
