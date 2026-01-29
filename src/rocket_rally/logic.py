@@ -514,12 +514,8 @@ class CarSprite(pygame.sprite.Sprite):
         self.rect.center = (round(self.position.x), round(self.position.y))
 
     def update_from_pos(self) -> None:
-        """Update heading direction and choose correct image."""
-        image_index: int = int(self.heading / self.min_angle) % len(self.rot_img)
-        if self.image is not self.rot_img[image_index]:
-            self.image = self.rot_img[image_index]
-            self.mask = self.rot_masks[image_index]
-
+        """Resync cars center to current position."""
+        self.choose_correct_image()
         self.rect = self.image.get_rect(center=(round(self.position.x), round(self.position.y)))
 
     def current_max_speed(self) -> float:
