@@ -434,6 +434,7 @@ class CarSprite(pygame.sprite.Sprite):
         # Calculate pre rotated images for all the possible car rotations
         self.rot_img: list[pygame.Surface] = []
         self.min_angle: float = 360.0 / rotations
+        self.rot_masks: list[pygame.Mask] = []
 
         for i in range(rotations):
             rotated_image = pygame.transform.rotozoom(
@@ -442,6 +443,8 @@ class CarSprite(pygame.sprite.Sprite):
                 1.0,
             )
             self.rot_img.append(rotated_image)
+            self.rot_masks.append(pygame.mask.from_surface(rotated_image))
+        self.mask = self.rot_masks[0]
 
         # Convert to radians for heading math
         self.min_angle = math.radians(self.min_angle)
@@ -468,12 +471,6 @@ class CarSprite(pygame.sprite.Sprite):
         self.boost_acc: float = 10
         self.boost_in_use: bool = False
 
-        # create pixel masks for every rotated car image
-        self.rot_masks: list[pygame.mask.Mask] = []
-        for img in self.rot_img:
-            self.rot_masks.append(pygame.mask.from_surface(img))
-        self.mask = self.rot_masks[0]
-
     def turn(self, angle_degrees: float) -> None:
         """Turn the car by given degrees.
 
@@ -496,6 +493,8 @@ class CarSprite(pygame.sprite.Sprite):
 
         self.heading %= 2 * math.pi
 
+    def choose_correct_image(self) -> None:
+        """Choose the correct image according to the heading index."""
         image_index = int(self.heading / self.min_angle) % len(self.rot_img)
         if (new_image := self.rot_img[image_index]) is not self.image:
             center = self.rect.center

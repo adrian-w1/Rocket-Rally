@@ -560,19 +560,20 @@ class ServerGameLogic:
 
     def _check_goals(self, session: GameSession) -> bool:
         """Check for goals and reset if scored. Returns True if goal scored."""
-        scoring_side = {0: 'right', 1: 'left'}
-        for i, goals in enumerate(session.physics.goals):
-            if any(g.check_for_goal(session.physics.ball) for g in goals):
-                session.physics.score[scoring_side[i]] += 1
-                reset_game(
-                    session.physics.ball,
-                    session.physics.car_group,
-                    [session.physics.ball_start_position],
-                    session.physics.start_positions,
-                    session.physics.start_angles_cars,
-                )
-                session.gamestate.countdown = 3 * session.gamestate.tick_rate
-                return True
+        left_goal, right_goal = session.physics.goals
+        side = detect_goal_side(session.physics.ball, left_goal, right_goal)
+        if side is not None:
+            scoring_team = 'right' if side == 'left' else 'left'
+            session.physics.score[scoring_team] += 1
+            reset_game(
+                session.physics.ball,
+                session.physics.car_group,
+                session.physics.ball_start_position,
+                session.physics.start_positions,
+                session.physics.start_angles_cars,
+            )
+            session.gamestate.countdown = 3 * session.gamestate.tick_rate
+            return True
         return False
 
     def _update_physics(self, session: GameSession) -> None:
@@ -583,10 +584,11 @@ class ServerGameLogic:
         session.physics.ball.handle_ball_wall_collisions(session.physics.walls)
         for car in session.physics.car_group:
             car.update()
+            car.choose_correct_image()
             car.handle_car_wall_collision(session.physics.walls)
             car.handle_car_ball_collision(session.physics.ball)
             car.check_for_boost(session.physics.boosts)
-        handle_boost_in_use(session.physics.car_group, session.gamestate.tick_rate)
+        apply_boost_to_car(session.physics.car_group, session.gamestate.tick_rate)
         handle_all_car_collisions(session.physics.car_group)
 
     def _update_boosts_and_score(self, session: GameSession) -> None:
