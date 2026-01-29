@@ -23,7 +23,12 @@ from rocket_rally.gamestate import (
     gamestate_to_json,
 )
 from rocket_rally.gui import PlayingGame
-from rocket_rally.logic import apply_boost_to_car, handle_all_car_collisions, reset_game
+from rocket_rally.logic import (
+    apply_boost_to_car,
+    detect_goal_side,
+    handle_all_car_collisions,
+    reset_game,
+)
 from rocket_rally.server_state import SessionState as SessionState  # noqa: PLC0414
 
 if TYPE_CHECKING:
