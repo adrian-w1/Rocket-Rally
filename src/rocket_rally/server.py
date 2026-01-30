@@ -37,7 +37,8 @@ class Server:
     Attributes:
         clients (dict[asyncio.StreamWriter, str]): Mapping stream writers to client IDs.
         client_id_to_writer (dict[str, asyncio.StreamWriter]): Mapping client IDs to stream writers.
-        receive_queue (asyncio.Queue[tuple[str, ClientToServerMessage]]): Queue for messages received from clients.
+        receive_queue (asyncio.Queue[tuple[str, ClientToServerMessage]]):
+            Queue for messages from clients.
         send_queue (asyncio.Queue[tuple[list[str], bytes]]): Queue for messages to send to clients.
         stop_event (asyncio.Event): Asyncio event for shutdown coordination.
         game_logic (ServerGameLogic): The ServerGameLogic instance.
