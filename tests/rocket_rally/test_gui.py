@@ -49,7 +49,6 @@ def game_instance() -> PlayingGame:
 @pytest.fixture
 def hud_mocks(game_instance: PlayingGame) -> PlayingGame:
     """Pre-configures game instance with Mocks for HUD testing."""
-    game_instance.score_font = MagicMock()
     game_instance.alarm_font = MagicMock()
     game_instance.score_template = MagicMock(spec=pygame.Surface)
     game_instance.score_template.get_width.return_value = 100
@@ -288,6 +287,7 @@ def test_draw_game_hud_logic(hud_mocks: PlayingGame) -> None:
     game.screen = MagicMock()
     game.timer = (1, 30)
     game.score = {'left': 2, 'right': 1}
+    game.score_font = MagicMock()
 
     game.ball = MagicMock(rect=pygame.Rect(0, 0, 10, 10))
     mock_car = MagicMock(boost_amount=10)
