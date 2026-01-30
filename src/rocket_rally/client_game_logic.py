@@ -319,11 +319,11 @@ class GameLogic:
             case ClientState.GAME_OVER:
                 pass
 
-    def _handle_connecting_state(self, msg_type: object, msg: ServerToClientMessage) -> None:
+    def _handle_connecting_state(self, msg_type: str | None, msg: ServerToClientMessage) -> None:
         """Handle messages in CONNECTING state. Expected msg: 'waiting', 'team_selection'.
 
         Args:
-            msg_type (object): The type of the message (e.g., 'waiting', 'team_selection').
+            msg_type (str | None): The type of the message (e.g., 'waiting', 'team_selection').
             msg (ServerToClientMessage): The full server message.
         """
         match msg_type:
@@ -338,12 +338,12 @@ class GameLogic:
                 print(f'Ignoring unexpected message in CONNECTING state: {msg_type}')
 
 
-    def _handle_waiting_state(self, msg_type: object, msg: ServerToClientMessage) -> None:
+    def _handle_waiting_state(self, msg_type: str | None, msg: ServerToClientMessage) -> None:
         """Handle messages in WAITING_FOR_PLAYERS state. Expected msg: 'waiting', 'team_selection'.
 
         Args:
-            msg_type: The type of the message.
-            msg: The full server message.
+            msg_type (str | None): The type of the message.
+            msg (ServerToClientMessage): The full server message.
         """
         match msg_type:
             case 'waiting':
@@ -359,12 +359,14 @@ class GameLogic:
                 print(f'Ignoring unexpected message in WAITING state: {msg_type}')
 
 
-    def _handle_team_selection_state(self, msg_type: object, msg: ServerToClientMessage) -> None:
+    def _handle_team_selection_state(
+        self, msg_type: str | None, msg: ServerToClientMessage
+    ) -> None:
         """Handle messages in TEAM_SELECTION state. Expected msg: 'team_selection', 'game_start'.
 
         Args:
-            msg_type: The type of the message.
-            msg: The full server message.
+            msg_type (str | None): The type of the message.
+            msg (ServerToClientMessage): The full server message.
         """
         match msg_type:
             case 'team_selection':
@@ -380,12 +382,12 @@ class GameLogic:
                 print(f'Ignoring unexpected message in TEAM_SELECTION state: {msg_type}')
 
 
-    def _handle_playing_state(self, msg_type: object, msg: ServerToClientMessage) -> None:
+    def _handle_playing_state(self, msg_type: str | None, msg: ServerToClientMessage) -> None:
         """Handle messages in PLAYING state. Expected msg: 'state', 'game_over'.
 
         Args:
-            msg_type: The type of the message.
-            msg: The full server message.
+            msg_type (str | None): The type of the message.
+            msg (ServerToClientMessage): The full server message.
         """
         match msg_type:
             case 'state':
@@ -410,7 +412,11 @@ class GameLogic:
 
     # ----- SPECIFIC STATE ACTION HANDLERS ----- #
     def _handle_team_selection_message(self, msg: ServerToClientMessage) -> None:
-        """Handle team_selection message and update local state."""
+        """Handle team_selection message and update local state.
+
+        Args:
+            msg (ServerToClientMessage): The full server message.
+        """
         team_msg = cast('TeamSelectionStateMessage', msg)
         self.team_selections = team_msg['teams']
         self.my_player_id = team_msg['your_player_id']
@@ -420,7 +426,11 @@ class GameLogic:
             self.my_confirmed = my_sel['confirmed']
 
     def _handle_game_start(self, msg: ServerToClientMessage) -> None:
-        """Handle game_start message and store team assignments."""
+        """Handle game_start message and store team assignments.
+
+        Args:
+            msg (ServerToClientMessage): The full server message.
+        """
         game_start_msg = cast('GameStartMessage', msg)
         player_teams = game_start_msg.get('player_teams')
         if player_teams:
@@ -435,7 +445,7 @@ class GameLogic:
         """Process menu input.
 
         Args:
-            events: List of pygame events to process.
+            events (list[pygame.event.Event]): List of pygame events to process.
         """
         for event in events:
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
@@ -450,7 +460,7 @@ class GameLogic:
         """Process lobby input (button clicks and team selection keys).
 
         Args:
-            events: List of pygame events to process.
+            events (list[pygame.event.Event]): List of pygame events to process.
         """
         for event in events:
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
@@ -472,7 +482,7 @@ class GameLogic:
         """Process game input (movement and pause).
 
         Args:
-            events: List of pygame events to process.
+            events (list[pygame.event.Event]): List of pygame events to process.
         """
         # Check for mouse clicks (pause menu)
         for event in events:
@@ -503,7 +513,7 @@ class GameLogic:
         """Process endgame screen input.
 
         Args:
-            events: List of pygame events to process.
+            events (list[pygame.event.Event]): List of pygame events to process.
         """
         for event in events:
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
