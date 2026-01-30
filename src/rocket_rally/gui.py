@@ -163,6 +163,7 @@ class PlayingGame:
     @staticmethod
     def _ensure_pillow_compatibility() -> None:
         """Fixes compatibility between MoviePy and newer Pillow versions."""
+        # LLM generated
         if not hasattr(Image, 'ANTIALIAS'):
             Image.ANTIALIAS = Image.Resampling.LANCZOS  # type: ignore[attr-defined]
 
@@ -172,6 +173,7 @@ class PlayingGame:
         Args:
             assets: The resource path containing the video assets.
         """
+        # LLM generated
         self._ensure_pillow_compatibility()
 
         video_resource = assets / 'backgrounds' / 'menu.mov'

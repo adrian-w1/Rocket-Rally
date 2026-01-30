@@ -171,34 +171,34 @@ def test_draw_with_all_players(lobby_screen: LobbyScreen, mock_game_logic: Magic
 def test_player_names_rendered(
     lobby_screen: LobbyScreen, mock_game_logic: MagicMock, mock_fonts: dict[str, MagicMock]
 ) -> None:
-    """Test."""
+    """Verifies that player names from game logic are rendered in the lobby."""
     mock_game_logic.state = ClientState.TEAM_SELECTION
     mock_game_logic.team_selections = {'TestPlayer': {'team': 'left', 'confirmed': True}}
 
     lobby_screen.draw(pygame.Surface((1200, 800)))
 
-    calls = [call[0][0] for call in mock_fonts['player'].render.call_args_list]
+    calls = [call.args[0] for call in mock_fonts['player'].render.call_args_list]
     assert any('TestPlayer' in text for text in calls)
 
 
 def test_player_self_identification(
     lobby_screen: LobbyScreen, mock_game_logic: MagicMock, mock_fonts: dict[str, MagicMock]
 ) -> None:
-    """Test."""
+    """Ensures the local player is visually identified with a '(YOU)' suffix."""
     mock_game_logic.state = ClientState.TEAM_SELECTION
     mock_game_logic.my_player_id = 'Me'
     mock_game_logic.team_selections = {'Me': {'team': 'left', 'confirmed': True}}
 
     lobby_screen.draw(pygame.Surface((1200, 800)))
 
-    called_texts = [call[0][0] for call in mock_fonts['player'].render.call_args_list]
+    called_texts = [call.args[0] for call in mock_fonts['player'].render.call_args_list]
     assert any('Me (YOU)' in t for t in called_texts)
 
 
 def test_ready_button_click_fails_without_team(
     lobby_screen: LobbyScreen, mock_game_logic: MagicMock
 ) -> None:
-    """Test."""
+    """Prevents ready-state submission if no team has been selected."""
     mock_game_logic.my_team = None
 
     lobby_screen.handle_click(lobby_screen.ready_button.center)
@@ -209,7 +209,7 @@ def test_ready_button_click_fails_without_team(
 def test_ready_count_calculation(
     lobby_screen: LobbyScreen, mock_game_logic: MagicMock, mock_fonts: dict[str, MagicMock]
 ) -> None:
-    """Test."""
+    """Checks if the ratio of ready players to total slots is displayed correctly."""
     mock_game_logic.state = ClientState.TEAM_SELECTION
     mock_game_logic.team_selections = {
         'p1': {'team': 'left', 'confirmed': True},
@@ -219,5 +219,6 @@ def test_ready_count_calculation(
 
     lobby_screen.draw(pygame.Surface((1200, 800)))
 
-    label_calls = [call[0][0] for call in mock_fonts['label'].render.call_args_list]
+    label_calls = [call.args[0] for call in mock_fonts['label'].render.call_args_list]
+    # maximum 4 players
     assert '2 / 4' in label_calls

@@ -231,7 +231,18 @@ def test_car_heading(game_instance: PlayingGame) -> None:
 
 def test_number_of_entities(game_instance: PlayingGame) -> None:
     """Verifies that all game entities are initialized with the correct counts."""
-    assert len(game_instance.walls) == 12
+    expected_outer_walls = 2
+    expected_side_walls = 4
+    expected_goal_back_walls = 2
+    expected_corner_blocks = 4
+
+    expected_total_walls = (
+        expected_outer_walls
+        + expected_side_walls
+        + expected_goal_back_walls
+        + expected_corner_blocks
+    )
+    assert len(game_instance.walls) == expected_total_walls
     assert len(game_instance.goals) == 2
     assert isinstance(game_instance.ball, BallSprite)
 
