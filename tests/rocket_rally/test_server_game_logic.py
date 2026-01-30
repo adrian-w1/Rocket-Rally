@@ -16,12 +16,13 @@ import pytest
 
 from rocket_rally.game_session import GameSession
 from rocket_rally.server import Server
-from rocket_rally.server_game_logic import ServerGameLogic
 from rocket_rally.server_state import SessionState
 
 if TYPE_CHECKING:
     import asyncio
     from collections.abc import Generator
+
+    from rocket_rally.server_game_logic import ServerGameLogic
 
 
 def _create_mock_cars() -> list[MagicMock]:
