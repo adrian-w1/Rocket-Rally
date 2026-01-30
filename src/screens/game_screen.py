@@ -138,13 +138,15 @@ class GameScreen(BaseScreen):
             self._draw_countdown(screen, gamestate.countdown)
 
     def _draw_countdown(self, screen: pygame.Surface, current_countdown: int) -> None:
+        tick_rate = self.game_logic.gamestate.tick_rate
         if current_countdown > 0:
-            seconds = (current_countdown - 1) // 60 + 1
+            seconds = (current_countdown - 1) // tick_rate + 1
             text = str(seconds)
 
-            self.go_timer = 100
+            # 1.67 makes it so the displaytime of GO! is good
+            self.go_timer = tick_rate * 1.67
 
-            if current_countdown % 60 < 30:
+            if current_countdown % tick_rate < (tick_rate // 2):
                 return
 
         else:
