@@ -68,27 +68,17 @@ def ball() -> BallSprite:
 
 
 @pytest.fixture
-def boost_image() -> pygame.Surface:
-    """Provides a surface used for boost sprite creation."""
-    return pygame.Surface((20, 20))
-
-
-@pytest.fixture
-def boost(boost_image: pygame.Surface) -> BoostSprite:
+def boost() -> BoostSprite:
     """Provides a boost sprite instance."""
-    return BoostSprite(x=100, y=100, image=boost_image, respawn_time=5.0)
+    img = pygame.Surface((10, 10))
+    return BoostSprite(x=100, y=100, image=img, respawn_time=5.0)
 
 
 @pytest.fixture
-def car(car_image: pygame.Surface) -> CarSprite:
+def car() -> CarSprite:
     """Provides a car sprite instance."""
-    return CarSprite(x=100.0, y=100.0, car_image=car_image)
-
-
-@pytest.fixture
-def car_image() -> pygame.Surface:
-    """Provides a surface used for car sprite creation."""
-    return pygame.Surface((20, 40))
+    img = pygame.Surface((20, 40))
+    return CarSprite(x=100.0, y=100.0, car_image=img)
 
 
 class TestBoost:
@@ -247,6 +237,70 @@ class TestBall:
 
 class Testcar:
     """Test car functionality."""
+
+    @pytest.fixture
+    def car_mult_images(self) -> CarSprite:
+        """Creates a car with 3 images for testing image indexing."""
+        img0 = pygame.Surface((10, 10))
+        img1 = pygame.Surface((20, 20))
+        img2 = pygame.Surface((30, 30))
+
+        car = CarSprite(100, 100, img0)
+        car.rot_img = [img0, img1, img2]
+        car.rot_masks = [MagicMock(spec=pygame.mask.Mask) for _ in range(3)]
+
+        car.min_angle = 1.0
+        car.image = img0
+        car.mask = car.rot_masks[0]
+
+        car.rect = car.image.get_rect(center=(100, 100))
+
+        return car
+
+    def test_choose_correct_image(
+        self,
+        car_mult_images: CarSprite,
+    ) -> None:
+        """Check if the correct image for the updated index is chosen.
+
+        Car center should always stay at the same position.
+        """
+        car = car_mult_images
+        # heading/min_angle -> index 1
+        car.heading = 1.1
+        car.choose_correct_image()
+
+        assert car.image is car.rot_img[1]
+        assert car.mask is car.rot_masks[1]
+
+        car.heading = 0.9
+        car.choose_correct_image()
+
+        assert car.image is car.rot_img[0]
+        assert car.mask is car.rot_masks[0]
+
+    def test_image_select_no_center_change(self, car_mult_images: CarSprite) -> None:
+        """When choosing an image the rect center shouldnt move."""
+        car = car_mult_images
+        car.heading = 1.1
+        original_center = car.rect.center
+        car.choose_correct_image()
+
+        assert car.rect.center == original_center
+
+    def test_no_turning_stationary(self, car: CarSprite) -> None:
+        """Car shouldnt be able to turn at low speeds."""
+        car.heading = 4
+        car.speed = 0.049
+        car.turn(4)
+
+        assert car.heading == 4
+
+        car.heading = 4
+        car.speed = 0.05
+        car.turn(4)
+
+        assert car.heading != 4
 
     def test_vel_transfer_car_ball(
         self, ball: BallSprite, car: CarSprite, monkeypatch: pytest.MonkeyPatch
