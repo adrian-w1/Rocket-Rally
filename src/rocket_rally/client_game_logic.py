@@ -89,8 +89,8 @@ class GameLogic:
         # Interpolation queues and state
         self.gamestate_from_server: deque[Gamestate] = deque(maxlen=10)
         self.rendered_gamestate_queue: deque[Gamestate] = deque(maxlen=30)
-        self.previous_server_state: Gamestate | None = None
-        self.current_server_state: Gamestate | None = None
+        self.prev_server_gamestate: Gamestate | None = None
+        self.current_server_gamestate: Gamestate | None = None
         self.initial_buffer_size = 3
         self.interpolation_started = False
 
@@ -119,8 +119,6 @@ class GameLogic:
         """
         msg_type = msg.get('type')
         # if one player disconnects, we will reset EVERYONE to the menu
-        # NOTE: we can change this later to only reset the disconnected player
-        # NOTE: this is only for the MVP
         if msg_type == 'disconnected':
             self.reset_to_menu()
             return
@@ -141,6 +139,11 @@ class GameLogic:
                 # Ignore messages in GAME_OVER state, waiting for user input
                 pass
 
+    def _transition_to_playing(self) -> None:
+        """Transition to PLAYING state and initialize game window."""
+        self.state = ClientState.PLAYING
+        self.playing_game.init_window()
+
     def reset_to_menu(self) -> None:
         """Reset client state to menu.
 
@@ -160,12 +163,11 @@ class GameLogic:
         # Reset interpolation queues
         self.gamestate_from_server.clear()
         self.rendered_gamestate_queue.clear()
-        self.previous_server_state = None
-        self.current_server_state = None
+        self.prev_server_gamestate = None
+        self.current_server_gamestate = None
         self.interpolation_started = False
 
-    @staticmethod
-    def _interpolate_angle(start: float, end: float, alpha: float) -> float:
+    def _interpolate_angle(self, start: float, end: float, alpha: float) -> float:
         """Interpolate between two angles, taking the shortest path.
 
         Args:
@@ -177,13 +179,11 @@ class GameLogic:
             Interpolated angle in radians.
         """
         # Calculate the shortest angular difference
-        diff = end - start
-        # Normalize to [-pi, pi]
-        diff = (diff + math.pi) % (2 * math.pi) - math.pi
+        # modified from: https://stackoverflow.com/questions/61479191/convert-any-angle-to-the-interval-pi-pi
+        diff = math.remainder(end - start, math.tau)
         return start + diff * alpha
 
-    @staticmethod
-    def _interpolate_floatvec(start: FloatVec, end: FloatVec, alpha: float) -> FloatVec:
+    def _interpolate_floatvec(self, start: FloatVec, end: FloatVec, alpha: float) -> FloatVec:
         """Linearly interpolate between two FloatVec values.
 
         Args:
@@ -199,8 +199,7 @@ class GameLogic:
             y=start.y + (end.y - start.y) * alpha,
         )
 
-    @staticmethod
-    def _interpolate_player(start: Player, end: Player, alpha: float) -> Player:
+    def _interpolate_player(self, start: Player, end: Player, alpha: float) -> Player:
         """Linearly interpolate between two Player states.
 
         Args:
@@ -214,15 +213,14 @@ class GameLogic:
         return Player(
             id=start.id,
             fri=start.fri + (end.fri - start.fri) * alpha,
-            hea=GameLogic._interpolate_angle(start.hea, end.hea, alpha),
+            hea=self._interpolate_angle(start.hea, end.hea, alpha),
             spe=start.spe + (end.spe - start.spe) * alpha,
-            pos=GameLogic._interpolate_floatvec(start.pos, end.pos, alpha),
-            vel=GameLogic._interpolate_floatvec(start.vel, end.vel, alpha),
+            pos=self._interpolate_floatvec(start.pos, end.pos, alpha),
+            vel=self._interpolate_floatvec(start.vel, end.vel, alpha),
             boo=start.boo + (end.boo - start.boo) * alpha,
         )
 
-    @staticmethod
-    def _interpolate_ball(start: SimpleBall, end: SimpleBall, alpha: float) -> SimpleBall:
+    def _interpolate_ball(self, start: SimpleBall, end: SimpleBall, alpha: float) -> SimpleBall:
         """Linearly interpolate between two SimpleBall states.
 
         Args:
@@ -235,12 +233,14 @@ class GameLogic:
         """
         return SimpleBall(
             fri=start.fri + (end.fri - start.fri) * alpha,
-            pos=GameLogic._interpolate_floatvec(start.pos, end.pos, alpha),
-            vel=GameLogic._interpolate_floatvec(start.vel, end.vel, alpha),
+            pos=self._interpolate_floatvec(start.pos, end.pos, alpha),
+            vel=self._interpolate_floatvec(start.vel, end.vel, alpha),
         )
 
     def _interpolate_gamestate(self, start: Gamestate, end: Gamestate, alpha: float) -> Gamestate:
         """Interpolate between two full game states.
+
+        Boost, score, tick and countdown are not interpolated.
 
         Args:
             start: Starting gamestate.
@@ -256,45 +256,48 @@ class GameLogic:
             )
             for player_id in start.players
         }
-        interpolated_ball = self._interpolate_ball(start.ball, end.ball, alpha)
         return Gamestate(
             players=interpolated_players,
-            ball=interpolated_ball,
+            ball=self._interpolate_ball(start.ball, end.ball, alpha),
             score=end.score,
             tick=end.tick,
             tick_rate=end.tick_rate,
             boosts_alive=end.boosts_alive,
-            countdown=end.countdown,
+            countdown=start.countdown,
         )
 
     def process_interpolation(self) -> None:
-        """Process server gamestates and generate interpolated frames.
+        """Process server gamestates and generate 1, 2, 3 or 6 interpolated frames.
 
         This method takes gamestates from the server queue and generates
         interpolated frames to fill the rendered_gamestate_queue. The number
-        of interpolated frames depends on the server's tick rate to ensure
-        smooth 60 FPS rendering on the client.
+        of interpolated frames depends on the server's tick rate. We interpolate
+        at least 1 frame at all times
         """
+        # we know that server only runs at 60, 30, 20, 10 FPS
+        server_fps_to_interpolation = {60: 1, 30: 2, 20: 3, 10: 6}
         while len(self.gamestate_from_server) > 0:
             new_state = self.gamestate_from_server.popleft()
 
-            if self.current_server_state is None:
-                self.current_server_state = new_state
+            # for the first frame we just append it
+            if self.current_server_gamestate is None:
+                self.current_server_gamestate = new_state
                 self.rendered_gamestate_queue.append(new_state)
                 continue
 
-            self.previous_server_state = self.current_server_state
-            self.current_server_state = new_state
+            self.prev_server_gamestate = self.current_server_gamestate
+            self.current_server_gamestate = new_state
 
-            server_fps = new_state.tick_rate
-            client_fps = 60
-            num_interpolated_frames = max(1, client_fps // server_fps)
+            # using dict is much faster than computing each time like we had before
+            num_interpolated_frames = server_fps_to_interpolation.get(new_state.tick_rate, 1)
 
+            # generate number of interpolated frames (depending on server fps) and append to queue
             for i in range(num_interpolated_frames):
+                # alpha counts up from 1/frames to 1.0
                 alpha = (i + 1) / num_interpolated_frames
                 interpolated_state = self._interpolate_gamestate(
-                    self.previous_server_state,
-                    self.current_server_state,
+                    self.prev_server_gamestate,
+                    self.current_server_gamestate,
                     alpha,
                 )
                 self.rendered_gamestate_queue.append(interpolated_state)
@@ -319,7 +322,7 @@ class GameLogic:
             case 'game_start':
                 # 4th player joins and game starts immediately
                 self._handle_game_start(msg)
-                self.state = ClientState.PLAYING
+                self._transition_to_playing()
             case _:
                 # Fail-safe: ignore unexpected messages
                 print(f'Ignoring unexpected message in CONNECTING state: {msg_type}')
@@ -342,7 +345,7 @@ class GameLogic:
                 self.state = ClientState.TEAM_SELECTION
             case 'game_start':
                 self._handle_game_start(msg)
-                self.state = ClientState.PLAYING
+                self._transition_to_playing()
             case 'game_over':
                 self.reset_to_menu()
                 self.client.signal_disconnect()
@@ -376,7 +379,7 @@ class GameLogic:
                 self._handle_team_selection_message(msg)
             case 'game_start':
                 self._handle_game_start(msg)
-                self.state = ClientState.PLAYING
+                self._transition_to_playing()
             case 'game_over':
                 self.reset_to_menu()
                 self.client.signal_disconnect()
@@ -425,7 +428,7 @@ class GameLogic:
             if event.type == pygame.QUIT:
                 self.client.stop_event.set()
                 return
-        # the only states where we process input are Playing, Menu and Team Selection
+        # we do not need the case _ here because all enum members are explicitly handled
         match self.state:
             case ClientState.PLAYING:
                 self._process_game_input(events)
@@ -563,22 +566,15 @@ class GameLogic:
                 self.process_messages()
                 self.process_input()
 
-                if (
-                    self._previous_state != ClientState.PLAYING
-                ) and self.state == ClientState.PLAYING:
-                    self.playing_game.init_window()
-
-                self._previous_state = self.state
-
                 # Process interpolation for smooth rendering
                 if self.state == ClientState.PLAYING:
                     self.process_interpolation()
 
-                    # During initial buffering, peek at the latest frame for display
+                    # During initial buffering, peek at the first frame for display
                     if not self.interpolation_started:
                         if len(self.rendered_gamestate_queue) > 0:
-                            # Display the most recent frame without consuming
-                            self.gamestate = self.rendered_gamestate_queue[-1]
+                            # Display the oldest frame without consuming
+                            self.gamestate = self.rendered_gamestate_queue[0]
                         if len(self.rendered_gamestate_queue) >= self.initial_buffer_size:
                             self.interpolation_started = True
 
