@@ -302,6 +302,68 @@ class Testcar:
 
         assert car.heading != 4
 
+    def test_speed_limit(self, monkeypatch: pytest.MonkeyPatch, car: CarSprite) -> None:
+        """Set the speed limit and check if accelerating overshoots it."""
+        monkeypatch.setattr(car, '_current_max_speed', lambda: (5.5, 3.5))
+
+        car.speed = 5.4
+        car.accelerate(100.0)
+
+        assert car.speed == 5.5
+
+    def test_speed_limit_reverse(self, monkeypatch: pytest.MonkeyPatch, car: CarSprite) -> None:
+        """Set the speed limit and check if accelerating overshoots it."""
+        monkeypatch.setattr(car, '_current_max_speed', lambda: (5.5, 3.5))
+
+        car.speed = -3.4
+        car.accelerate(-100.0)
+
+        assert car.speed == -3.5
+
+    def test_speed_limit_after_boost(self, car: CarSprite) -> None:
+        """Ensure the car speed gets capped again if boosting ends.
+
+        Checks different paths of what the max speed could be depending on
+        moving direction and boosting. Accelerate method needs to be called to cap speed,
+        so if nothing is pressed the car just rolls out as intendet.
+        """
+        car.base_max_speed = 5.5
+        car.boost_speed_bonus = 3
+        car.boost_in_use = True
+        car.boost_amount = 1
+
+        car.base_reverse_speed = 3.5
+        car.boost_speed_bonus_rev = 2
+
+        car.accelerate(100.0)
+        assert car.speed == 8.5
+
+        car.speed = 0
+        car.accelerate(-100)
+        assert car.speed == -5.5
+
+        car.boost_in_use = False
+        car.accelerate(0.0)
+        assert car.speed == -3.5
+
+    def test_car_boosting_stationary(self, car: CarSprite, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Checks in the boosting direction is correct at low speeds.
+
+        When absolut speed < 0.05 car should always boost forward no matter what the last input was.
+        """
+        monkeypatch.setattr(car, '_current_max_speed', lambda: (5.5, 5.5))
+        car.speed = 0.04
+        car.boost_amount = 1
+        car.input_direction = 1
+        car.use_boost(60)
+        assert car.speed == car.base_max_speed
+
+        car.speed = -0.04
+        car.boost_amount = 1
+        car.input_direction = -1
+        car.use_boost(60)
+        assert car.speed == car.base_max_speed
+
     def test_vel_transfer_car_ball(
         self, ball: BallSprite, car: CarSprite, monkeypatch: pytest.MonkeyPatch
     ) -> None:

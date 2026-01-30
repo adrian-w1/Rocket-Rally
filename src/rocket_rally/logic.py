@@ -445,11 +445,11 @@ class CarSprite(pygame.sprite.Sprite):
         # Physics parameters
         self.base_max_speed: float = 5.5
         self.boost_speed_bonus: float = 3
-        self.max_reverse_speed: float = 4.5
+        self.base_reverse_speed: float = 4.5
         self.boost_speed_bonus_rev: float = 1.5
         self.heading: float = 0.0
         self.speed: float = 0.0
-        self.input_direction: int
+        self.input_direction: int = 0
         self.velocity: pygame.math.Vector2 = pygame.math.Vector2(0.0, 0.0)
         self.position: pygame.math.Vector2 = pygame.math.Vector2(x, y)
         self.friction: float = 0.99
@@ -499,12 +499,9 @@ class CarSprite(pygame.sprite.Sprite):
         """
         self.speed += amount
 
-        max_speed = self._current_max_speed()
-
-        if self.speed > max_speed:
-            self.speed = max_speed
-        elif self.speed < -self.max_reverse_speed:
-            self.speed = -self.max_reverse_speed
+        max_speed, max_speed_reverse = self._current_max_speed()
+        self.speed = min(self.speed, max_speed)
+        self.speed = max(self.speed, -max_speed_reverse)
 
     def update(self) -> None:
         """Update car position and velocity and apply friction."""
@@ -637,20 +634,25 @@ class CarSprite(pygame.sprite.Sprite):
             0.0,
             self.boost_amount - self.boost_consumption * dt,
         )
-        boost_dir = (
-            1 if abs(self.speed) == 0 and self.input_direction == 0 else self.input_direction
-        )
+        # when car is standing still and no input is given boost direction should always be forward
+        if abs(self.speed) < 0.05:
+            boost_dir = 1
+            self.input_direction = 1
+        else:
+            boost_dir = self.input_direction
+
         self.accelerate(self.boost_acc * dt * boost_dir)
 
-    def _current_max_speed(self) -> float:
+    def _current_max_speed(self) -> tuple[float, float]:
         """Get current max speed.
 
         Return:
             Base max speed or increased max speed while boosting.
         """
-        if self.boost_in_use and self.boost_amount > 0:
-            return self.base_max_speed + self.boost_speed_bonus
-        return self.base_max_speed
+        boosting = self.boost_in_use and self.boost_amount > 0
+        forward = self.base_max_speed + (self.boost_speed_bonus if boosting else 0.0)
+        reverse = self.base_reverse_speed + (self.boost_speed_bonus_rev if boosting else 0.0)
+        return forward, reverse
 
 
 def apply_boost_to_car(car_group: pygame.sprite.Group[CarSprite], tick_rate: int) -> None:
