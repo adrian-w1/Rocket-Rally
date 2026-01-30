@@ -32,13 +32,13 @@ class GameSession:
     """A game session that hosts up to 4 players.
 
     Attributes:
-        session_id: Unique identifier for this session.
-        state: Current session state.
-        client_to_player: Mapping of client IDs to player IDs (p1, p2, etc.).
-        gamestate: Current game state for this session.
-        physics: PlayingGame instance for physics simulation.
-        player_teams: Mapping of player IDs to team assignments ('left' or 'right').
-        team_selections: Mapping of player IDs to team selection data.
+        session_id(int): Unique identifier for this session.
+        state(SessionState): Current session state.
+        client_to_player(dict[str, str]): Mapping of client IDs to player IDs (p1, p2, etc.).
+        gamestate(Gamestate): Current game state for this session.
+        physics(PlayingGame): PlayingGame instance for physics simulation.
+        player_teams(dict[str, TeamType]): Mapping player IDs to team assignments ('left'/'right').
+        team_selections(dict[str, PlayerTeamSelection]): Mapping player IDs to team selection data.
     """
 
     def __init__(self, session_id: int) -> None:
@@ -49,17 +49,17 @@ class GameSession:
         """
         self.session_id = session_id
         self.state = SessionState.WAITING_FOR_PLAYERS
-        self.client_to_player: dict[str, str] = {}  # client_id -> player_id (p1, p2, etc.)
+        self.client_to_player: dict[str, str] = {}
         self.gamestate = Gamestate({}, SimpleBall(0, FloatVec(600, 400)), Score(), 0)
         self.physics = PlayingGame()
-        self.player_teams: dict[str, TeamType] = {}  # Team assignments: player_id -> 'left'/'right'
-        self.team_selections: dict[str, PlayerTeamSelection] = {}  # player_id -> team selection
+        self.player_teams: dict[str, TeamType] = {}
+        self.team_selections: dict[str, PlayerTeamSelection] = {}
 
     def add_player(self, client_id: str) -> str:
         """Add a player to the session.
 
         Args:
-            client_id: The unique identifier of the client to add.
+            client_id (str): The unique identifier of the client to add.
 
         Returns:
             The assigned player ID (p1, p2, p3, or p4).
@@ -94,7 +94,7 @@ class GameSession:
         """Remove a player from the session.
 
         Args:
-            client_id: The unique identifier of the client to remove.
+            client_id (str): The unique identifier of the client to remove.
 
         Raises:
             ValueError: If the client is not in the session.
@@ -146,8 +146,8 @@ class GameSession:
         """Update a player's team choice if not yet confirmed.
 
         Args:
-            player_id: The player ID to update.
-            team: The team to assign ('left' or 'right').
+            player_id (str): The player ID to update.
+            team (TeamType): The team to assign ('left' or 'right').
 
         Returns:
             True if the update was successful, False if player is already confirmed.
@@ -163,7 +163,7 @@ class GameSession:
         """Confirm a player's team choice.
 
         Args:
-            player_id: The player ID to confirm.
+            player_id (str): The player ID to confirm.
 
         Returns:
             True if confirmation was successful, False if no team selected.

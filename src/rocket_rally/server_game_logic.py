@@ -44,25 +44,108 @@ class ServerGameLogic:
     updates game physics, and broadcasts state to connected clients.
 
     Attributes:
-        server: Reference to the Server instance for network communication.
-        sessions: Set of all active game sessions.
-        client_to_session: Mapping of client IDs to their current session.
-        next_session_id: Counter for generating unique session IDs.
+        server (Server): Reference to the Server instance for network communication.
+        sessions (set[GameSession]): Set of all active game sessions.
+        client_to_session (dict[str, GameSession]): Mapping of client IDs to their current session.
+        next_session_id (int): Counter for generating unique session IDs.
+        tick_rate (int): Ticks per second
+        tick_interval (float): Time interval between ticks in seconds
     """
 
-    def __init__(self, server: Server) -> None:
+    def __init__(self, server: Server, tick_rate: int = 60) -> None:
         """Initialize the server game logic.
 
         Args:
             server: The Server instance for network communication.
+            tick_rate: The tick rate in FPS (10, 20, 30, or 60).
         """
         self.server = server
         self.sessions: set[GameSession] = set()  # all active sessions
         self.client_to_session: dict[str, GameSession] = {}  # client_id -> session directly
         self.next_session_id = 1  # we start at 1
-        self.tick_rate = 60  # ticks per second (match client FPS)
-        self.tick_interval = 1.0 / self.tick_rate  # important to make it float
+        self.tick_rate = tick_rate  # ticks per second (match client FPS)
+        self.tick_interval = 1 / self.tick_rate  # float since python 3
 
+    async def run_logic_loop(self) -> None:
+        """Run the game logic loop at a fixed tick rate.
+
+        Runs at 60 ticks per second to match client frame rate. Each tick
+        processes updates and yields control to the asyncio event loop.
+        """
+        try:
+            while not self.server.stop_event.is_set():
+                self.process_updates()
+                # Give control back to the event loop for broadcasting usw
+                await asyncio.sleep(self.tick_interval)  # ~16.67ms per tick at 60 TPS
+        except asyncio.CancelledError:
+            pass
+
+    # No way to make this function simpler -> ignore
+    def process_updates(self) -> None:  # noqa: C901
+        """Process game updates.
+
+        Called at the end of each game loop iteration. Drains the receive queue
+        and processes all pending messages, then broadcasts the game state to
+        all playing sessions.
+
+        Fail-safe: Unknown message types are logged and ignored.
+        """
+        # Process all pending messages
+        try:
+            while True:
+                client_id, msg = self.server.receive_queue.get_nowait()
+                msg_type = cast('str', msg.get('type'))
+                match msg_type:
+                    case 'join':
+                        self._handle_join(client_id)
+                    case 'leave':
+                        self._handle_leave(client_id)
+                    case 'team_select':
+                        self._handle_team_select(client_id, cast('TeamSelectMessage', msg))
+                    case 'team_confirm':
+                        self._handle_team_confirm(client_id)
+                    case 'input':
+                        self._handle_input(client_id, cast('InputMessage', msg))
+                    case _:
+                        # Fail-safe: log unknown message types but don't crash the server
+                        print(f'Warning: ignoring unknown message type: {msg_type}')
+        except asyncio.QueueEmpty:
+            pass
+
+        # Broadcast state to all playing sessions (copy to avoid modification during iteration)
+        for session in list(self.sessions):
+            if session.state == SessionState.PLAYING:
+                self.update_session(session)
+                # Check if session was ended during update
+                if session.state != SessionState.PLAYING:
+                    continue
+                self._send_gamestate_to_session(session)
+
+    def update_session(self, session: GameSession) -> None:
+        """Update physics of a session and sync to gamestate.
+
+        Args:
+            session (GameSession): The game session to update.
+        """
+        if session.gamestate.countdown > 0:
+            session.gamestate.countdown -= 1
+
+        if session.gamestate.countdown == 0:
+            for _ in range(int(60 / session.gamestate.tick_rate)):
+                self._update_physics(session)
+
+        self._sync_cars_to_gamestate(session)
+        self._sync_ball_to_gamestate(session)
+
+        if session.gamestate.countdown == 0:
+            self._update_boosts_and_score(session)
+
+    def shutdown(self) -> None:
+        """End all active sessions gracefully."""
+        for session in list(self.sessions):
+            self._end_session(session, 'server_shutdown')
+
+    # ----- SESSION HANDLING ----- #
     def _find_or_create_waiting_session(self) -> GameSession:
         """Find an existing waiting session or create a new one.
 
@@ -81,6 +164,16 @@ class ServerGameLogic:
         self.sessions.add(session)
         return session
 
+    def _send_to_client(self, client_id: str, msg: ServerToClientMessage) -> None:
+        """Send a message to a specific client.
+
+        Args:
+            client_id: The unique identifier of the client.
+            msg: The message to send.
+        """
+        msg_bytes = (json.dumps(msg) + '\n').encode()
+        self.server.send_queue.put_nowait(([client_id], msg_bytes))
+
     def _send_to_session(self, session: GameSession, msg: ServerToClientMessage) -> None:
         """Send a message to all clients in a session.
 
@@ -92,17 +185,33 @@ class ServerGameLogic:
         msg_bytes = (json.dumps(msg) + '\n').encode()
         self.server.send_queue.put_nowait((list(session.client_to_player.keys()), msg_bytes))
 
-    def _send_to_client(self, client_id: str, msg: ServerToClientMessage) -> None:
-        """Send a message to a specific client.
+    def _send_gamestate_to_session(self, session: GameSession) -> None:
+        """Send the current gamestate to all clients in a session.
 
         Args:
-            client_id: The unique identifier of the target client.
-            msg: The message to send.
+            session: The game session whose clients should receive the gamestate.
         """
-        # As defined in Issue #22, we mark the end of the message with a newline
-        msg_bytes = (json.dumps(msg) + '\n').encode()
-        self.server.send_queue.put_nowait(([client_id], msg_bytes))
+        state_msg = gamestate_to_json(session.gamestate)
+        self.server.send_queue.put_nowait(
+            (list(session.client_to_player.keys()), state_msg.encode())
+        )
 
+    def _broadcast_team_selection_state(self, session: GameSession) -> None:
+        """Broadcast team selection state to all clients in session.
+
+        Args:
+            session (GameSession): The game session to broadcast to.
+        """
+        # Not using the send to session function here because seperate messages per client
+        for client_id, player_id in session.client_to_player.items():
+            msg: TeamSelectionStateMessage = {
+                'type': 'team_selection',
+                'teams': session.team_selections,
+                'your_player_id': player_id,
+            }
+            self._send_to_client(client_id, msg)
+
+    # ----- STATE ACTION HANDLERS ----- #
     def _handle_join(self, client_id: str) -> None:
         """Handle a client joining.
 
@@ -189,19 +298,13 @@ class ServerGameLogic:
                 session.remove_player(client_id)
                 self._end_session(session, 'player_left')
 
-    def _broadcast_team_selection_state(self, session: GameSession) -> None:
-        """Broadcast team selection state to all clients in session."""
-        # Not using the send to session function here because seperate messages per client
-        for client_id, player_id in session.client_to_player.items():
-            msg: TeamSelectionStateMessage = {
-                'type': 'team_selection',
-                'teams': session.team_selections,
-                'your_player_id': player_id,
-            }
-            self._send_to_client(client_id, msg)
-
     def _handle_team_select(self, client_id: str, msg: TeamSelectMessage) -> None:
-        """Handle a player selecting a team."""
+        """Handle a player selecting a team.
+
+        Args:
+            client_id (str): The unique identifier of the client.
+            msg (TeamSelectMessage): The team selection message.
+        """
         session = self.client_to_session.get(client_id)
         # fail safe - ignore if not in team selection
         if session is None or session.state != SessionState.TEAM_SELECTION:
@@ -218,7 +321,11 @@ class ServerGameLogic:
             self._broadcast_team_selection_state(session)
 
     def _handle_team_confirm(self, client_id: str) -> None:
-        """Handle a player confirming their team selection."""
+        """Handle a player confirming their team selection.
+
+        Args:
+            client_id (str): The unique identifier of the client.
+        """
         session = self.client_to_session.get(client_id)
         # fail safe - ignore if not in team selection
         if session is None or session.state != SessionState.TEAM_SELECTION:
@@ -237,23 +344,51 @@ class ServerGameLogic:
                 session.reset_confirmations()
             self._broadcast_team_selection_state(session)
 
-    def _end_session(self, session: GameSession, reason: str) -> None:
-        """End a session and notify all clients."""
-        session.state = SessionState.GAME_OVER
-        game_over_msg: GameOverMessage = {'type': 'game_over', 'reason': reason}
-        self._send_to_session(session, game_over_msg)
-        for client_id in list(session.client_to_player.keys()):
-            self.client_to_session.pop(client_id, None)
-        session.remove_all_players()
-        self.sessions.discard(session)
+    def _handle_input(self, client_id: str, msg: InputMessage) -> None:  # noqa: C901
+        """Handle player input.
 
-    def shutdown(self) -> None:
-        """End all active sessions gracefully."""
-        for session in list(self.sessions):
-            self._end_session(session, 'server_shutdown')
+        Applies movement input to the player's car. Only processes input if
+        the client is in a playing session and the countdown is complete.
+
+        Args:
+            client_id: The unique identifier of the client sending input.
+            msg: The input message containing dx and dy values.
+        """
+        session = self.client_to_session.get(client_id)
+        if session is None or session.state != SessionState.PLAYING:
+            return
+
+        # Ignore input during countdown
+        if session.gamestate.countdown > 0:
+            return
+
+        player_id = session.client_to_player.get(client_id)
+        if player_id is None or player_id not in session.gamestate.players:
+            return
+        cars = list(session.physics.car_group.sprites())
+
+        # Apply movement
+        if 'dx' in msg and isinstance(msg['dx'], (int, float)):
+            if msg['dy'] == -1:
+                cars[PlayerID[player_id].value].accelerate(0.1)
+                cars[PlayerID[player_id].value].input_direction = 1
+            if msg['dy'] == 1:
+                cars[PlayerID[player_id].value].accelerate(-0.05)
+                cars[PlayerID[player_id].value].input_direction = -1
+        if 'dy' in msg and isinstance(msg['dy'], (int, float)):
+            if msg['dx'] == -1:
+                cars[PlayerID[player_id].value].turn(-4.0)
+            if msg['dx'] == 1:
+                cars[PlayerID[player_id].value].turn(4.0)
+        if 'b' in msg and isinstance(msg['b'], (int, float)) and msg['b'] == 1:
+            cars[PlayerID[player_id].value].boost_in_use = True
 
     def _start_game(self, session: GameSession) -> None:
-        """Store final team assignments and start game."""
+        """Store final team assignments and start game.
+
+        Args:
+            session (GameSession): The game session to start.
+        """
         # Finalize team assignments and clear selection data
         session.finalize_teams()
 
@@ -298,97 +433,28 @@ class ServerGameLogic:
         self._send_to_session(session, game_start_msg)
         print(f'Session {session.session_id} started with teams: {session.player_teams}')
 
-    def _handle_input(self, client_id: str, msg: InputMessage) -> None:  # noqa: C901
-        """Handle player input.
-
-        Applies movement input to the player's car. Only processes input if
-        the client is in a playing session and the countdown is complete.
+    def _end_session(self, session: GameSession, reason: str) -> None:
+        """End a session and notify all clients.
 
         Args:
-            client_id: The unique identifier of the client sending input.
-            msg: The input message containing dx and dy values.
+            session (GameSession): The game session to end.
+            reason (str): The reason for ending the session.
         """
-        session = self.client_to_session.get(client_id)
-        if session is None or session.state != SessionState.PLAYING:
-            return
+        session.state = SessionState.GAME_OVER
+        game_over_msg: GameOverMessage = {'type': 'game_over', 'reason': reason}
+        self._send_to_session(session, game_over_msg)
+        for client_id in list(session.client_to_player.keys()):
+            self.client_to_session.pop(client_id, None)
+        session.remove_all_players()
+        self.sessions.discard(session)
 
-        # Ignore input during countdown
-        if session.gamestate.countdown > 0:
-            return
-
-        player_id = session.client_to_player.get(client_id)
-        if player_id is None or player_id not in session.gamestate.players:
-            return
-        cars = list(session.physics.car_group.sprites())
-
-        # Apply movement
-        if 'dx' in msg and isinstance(msg['dx'], (int, float)):
-            if msg['dy'] == -1:
-                cars[PlayerID[player_id].value].accelerate(0.1)
-                cars[PlayerID[player_id].value].input_direction = 1
-            if msg['dy'] == 1:
-                cars[PlayerID[player_id].value].accelerate(-0.05)
-                cars[PlayerID[player_id].value].input_direction = -1
-        if 'dy' in msg and isinstance(msg['dy'], (int, float)):
-            if msg['dx'] == -1:
-                cars[PlayerID[player_id].value].turn(-4.0)
-            if msg['dx'] == 1:
-                cars[PlayerID[player_id].value].turn(4.0)
-        if 'b' in msg and isinstance(msg['b'], (int, float)) and msg['b'] == 1:
-            cars[PlayerID[player_id].value].boost_in_use = True
-
-    # No way to make this function simpler -> ignore
-    def process_updates(self) -> None:  # noqa: C901
-        """Process game updates.
-
-        Called at the end of each game loop iteration. Drains the receive queue
-        and processes all pending messages, then broadcasts the game state to
-        all playing sessions.
-
-        Fail-safe: Unknown message types are logged and ignored.
-        """
-        # Process all pending messages
-        try:
-            while True:
-                client_id, msg = self.server.receive_queue.get_nowait()
-                msg_type = cast('str', msg.get('type'))
-                match msg_type:
-                    case 'join':
-                        self._handle_join(client_id)
-                    case 'leave':
-                        self._handle_leave(client_id)
-                    case 'team_select':
-                        self._handle_team_select(client_id, cast('TeamSelectMessage', msg))
-                    case 'team_confirm':
-                        self._handle_team_confirm(client_id)
-                    case 'input':
-                        self._handle_input(client_id, cast('InputMessage', msg))
-                    case _:
-                        # Fail-safe: log unknown message types but don't crash the server
-                        print(f'Warning: ignoring unknown message type: {msg_type}')
-        except asyncio.QueueEmpty:
-            pass
-
-        # Broadcast state to all playing sessions (copy to avoid modification during iteration)
-        for session in list(self.sessions):
-            if session.state == SessionState.PLAYING:
-                self.update_session(session)
-                # Check if session was ended during update
-                if session.state != SessionState.PLAYING:
-                    continue
-                # using our helper function to convert the game state to a json string
-                state_msg = gamestate_to_json(session.gamestate)
-                # we can put one item as tuple in the send queue at once
-                # here for all clients get the same message at once
-                self.server.send_queue.put_nowait(
-                    (
-                        list(session.client_to_player.keys()),
-                        state_msg.encode(),
-                    )
-                )
-
+    # ----- GAMESTATE HELPERS ----- #
     def _sync_cars_to_gamestate(self, session: GameSession) -> None:
-        """Sync car physics state to gamestate players."""
+        """Sync car physics state to gamestate players.
+
+        Args:
+            session (GameSession): The game session to sync.
+        """
         for i, car in enumerate(session.physics.car_group, start=1):
             pid = f'p{i}'
             if pid in session.gamestate.players:
@@ -399,14 +465,25 @@ class ServerGameLogic:
                 player.boo = car.boost_amount
 
     def _sync_ball_to_gamestate(self, session: GameSession) -> None:
-        """Sync ball physics state to gamestate."""
+        """Sync ball physics state to gamestate.
+
+        Args:
+            session (GameSession): The game session to sync.
+        """
         game_ball = session.physics.ball
         state_ball = session.gamestate.ball
         state_ball.pos.x, state_ball.pos.y = game_ball.pos.x, game_ball.pos.y
         state_ball.vel.x, state_ball.vel.y = game_ball.vel.x, game_ball.vel.y
 
     def _check_goals(self, session: GameSession) -> bool:
-        """Check for goals and reset if scored. Returns True if goal scored."""
+        """Check for goals and reset if scored.
+
+        Args:
+            session (GameSession): The game session to check.
+
+        Returns:
+            bool: True if a goal was scored, False otherwise.
+        """
         scoring_side = {0: 'right', 1: 'left'}
         for i, goals in enumerate(session.physics.goals):
             if any(g.check_for_goal(session.physics.ball) for g in goals):
@@ -423,7 +500,11 @@ class ServerGameLogic:
         return False
 
     def _update_physics(self, session: GameSession) -> None:
-        """Run one physics tick: ball, cars, collisions."""
+        """Run one physics tick: ball, cars, collisions.
+
+        Args:
+            session (GameSession): The game session to update.
+        """
         session.physics.ball.update()
         if self._check_goals(session):
             return
@@ -437,7 +518,11 @@ class ServerGameLogic:
         handle_all_car_collisions(session.physics.car_group)
 
     def _update_boosts_and_score(self, session: GameSession) -> None:
-        """Update boost respawns, score, and check game end."""
+        """Update boost respawns, score, and check game end.
+
+        Args:
+            session (GameSession): The game session to update.
+        """
         for i, boost in enumerate(session.physics.boosts):
             if boost.check_respawn():
                 boost.respawn()
@@ -447,32 +532,3 @@ class ServerGameLogic:
         session.gamestate.score.right = session.physics.score['right']
         if session.gamestate.tick >= 300 * session.gamestate.tick_rate:
             self._end_session(session, 'time_ended')
-
-    def update_session(self, session: GameSession) -> None:
-        """Update physics of a session and sync to gamestate."""
-        if session.gamestate.countdown > 0:
-            session.gamestate.countdown -= 1
-
-        if session.gamestate.countdown == 0:
-            for _ in range(int(60 / session.gamestate.tick_rate)):
-                self._update_physics(session)
-
-        self._sync_cars_to_gamestate(session)
-        self._sync_ball_to_gamestate(session)
-
-        if session.gamestate.countdown == 0:
-            self._update_boosts_and_score(session)
-
-    async def run_logic_loop(self) -> None:
-        """Run the game logic loop at a fixed tick rate.
-
-        Runs at 60 ticks per second to match client frame rate. Each tick
-        processes updates and yields control to the asyncio event loop.
-        """
-        try:
-            while not self.server.stop_event.is_set():
-                self.process_updates()
-                # Give control back to the event loop for broadcasting usw
-                await asyncio.sleep(self.tick_interval)  # ~16.67ms per tick at 60 TPS
-        except asyncio.CancelledError:
-            pass

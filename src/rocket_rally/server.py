@@ -35,15 +35,15 @@ class Server:
     concurrently. Communicates with ServerGameLogic via queues.
 
     Attributes:
-        clients: Mapping of stream writers to client IDs.
-        client_id_to_writer: Mapping of client IDs to stream writers.
-        receive_queue: Queue for messages received from clients.
-        send_queue: Queue for messages to send to clients.
-        stop_event: Asyncio event for shutdown coordination.
-        game_logic: The ServerGameLogic instance.
+        clients (dict[asyncio.StreamWriter, str]): Mapping stream writers to client IDs.
+        client_id_to_writer (dict[str, asyncio.StreamWriter]): Mapping client IDs to stream writers.
+        receive_queue (asyncio.Queue[tuple[str, ClientToServerMessage]]): Queue for messages received from clients.
+        send_queue (asyncio.Queue[tuple[list[str], bytes]]): Queue for messages to send to clients.
+        stop_event (asyncio.Event): Asyncio event for shutdown coordination.
+        game_logic (ServerGameLogic): The ServerGameLogic instance.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, tick_rate: int = 60) -> None:
         """Initialize the server.
 
         Sets up queues for communication with game logic and creates the
@@ -56,7 +56,7 @@ class Server:
         # Send queue now contains (client_ids, message) tuples for targeted sending
         self.send_queue: asyncio.Queue[tuple[list[str], bytes]] = asyncio.Queue()
         self.stop_event = asyncio.Event()
-        self.game_logic = ServerGameLogic(self)
+        self.game_logic = ServerGameLogic(self, tick_rate=tick_rate)
 
     async def run_logic(self) -> None:
         """Run server logic.
@@ -74,8 +74,8 @@ class Server:
         Sends a leave message when the client disconnects.
 
         Args:
-            reader: The asyncio stream reader for the client.
-            writer: The asyncio stream writer for the client.
+            reader(asyncio.StreamReader): The asyncio stream reader for the client.
+            writer(asyncio.StreamWriter): The asyncio stream writer for the client.
         """
         addr = writer.get_extra_info('peername')
         client_id = f'{addr[0]}:{addr[1]}'
@@ -210,11 +210,9 @@ async def main(tick_rate: int = 60) -> None:
     Creates and runs the Server instance.
 
     Args:
-        tick_rate: The tick rate in FPS (10, 20, 30, or 60).
+        tick_rate (int): The tick rate in FPS (10, 20, 30, or 60).
     """
-    server = Server()
-    server.game_logic.tick_rate = tick_rate
-    server.game_logic.tick_interval = 1.0 / tick_rate
+    server = Server(tick_rate=tick_rate)
     await server.run()
 
 
