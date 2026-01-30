@@ -499,7 +499,7 @@ class CarSprite(pygame.sprite.Sprite):
         """
         self.speed += amount
 
-        max_speed = self.current_max_speed()
+        max_speed = self._current_max_speed()
 
         if self.speed > max_speed:
             self.speed = max_speed
@@ -517,16 +517,6 @@ class CarSprite(pygame.sprite.Sprite):
         """Resync cars center to current position."""
         self.choose_correct_image()
         self.rect = self.image.get_rect(center=(round(self.position.x), round(self.position.y)))
-
-    def current_max_speed(self) -> float:
-        """Get current max speed.
-
-        Return:
-            Base max speed or increased max speed while boosting.
-        """
-        if self.boost_in_use and self.boost_amount > 0:
-            return self.base_max_speed + self.boost_speed_bonus
-        return self.base_max_speed
 
     def handle_car_wall_collision(self, walls: Group[WallSprite]) -> None:
         """Check and resolve collisions between a car and the walls using their pixel masks.
@@ -576,6 +566,7 @@ class CarSprite(pygame.sprite.Sprite):
         Calculates point of impact using pixel masks to determine a
         collision normal. This normal is used to reflect ball's velocity and
         apply an impulse based on car's current momentum.
+        LLM suggested using normals and helped implementing them.
 
         Args:
             ball: Sprite ball object.
@@ -614,7 +605,7 @@ class CarSprite(pygame.sprite.Sprite):
         self,
         boosts: Group[BoostSprite],
     ) -> None:
-        """Check for boost collision and update boost amount.
+        """Check for boost collision and update boost amount and deactivate boost.
 
         Args:
             boosts: The 4 boost fields in each corner.
@@ -651,12 +642,37 @@ class CarSprite(pygame.sprite.Sprite):
         )
         self.accelerate(self.boost_acc * dt * boost_dir)
 
+    def _current_max_speed(self) -> float:
+        """Get current max speed.
+
+        Return:
+            Base max speed or increased max speed while boosting.
+        """
+        if self.boost_in_use and self.boost_amount > 0:
+            return self.base_max_speed + self.boost_speed_bonus
+        return self.base_max_speed
+
+
+def apply_boost_to_car(car_group: pygame.sprite.Group[CarSprite], tick_rate: int) -> None:
+    """Apply boosts to the users car when input is given.
+
+    Args:
+        car_group: Checks all cars if they are boosting.
+        tick_rate: Server tick rate.
+    """
+    cars = list(car_group.sprites())
+
+    for _, car in enumerate(cars):
+        if car.boost_in_use:
+            car.use_boost(1 / tick_rate)
+
 
 def handle_all_car_collisions(car_group: pygame.sprite.Group[CarSprite]) -> None:
     """Check for collisions between all car combinations and resolve.
 
     AI helped with the implementation of the collision resolver:
-    How to use the collision vector to calculate impulse strength
+    How to use the collision vector to calculate impulse strength.
+
     Args:
         car_group: Pygame sprite group containing all cars.
     """
@@ -697,20 +713,6 @@ def handle_all_car_collisions(car_group: pygame.sprite.Group[CarSprite]) -> None
             car_b.update_from_pos()
             car_a.speed = car_a.velocity.length()
             car_b.speed = car_b.velocity.length()
-
-
-def apply_boost_to_car(car_group: pygame.sprite.Group[CarSprite], tick_rate: int) -> None:
-    """Apply boosts to the users car when input is given.
-
-    Args:
-        car_group: Checks all cars if they are boosting.
-        tick_rate: Server tick rate.
-    """
-    cars = list(car_group.sprites())
-
-    for _, car in enumerate(cars):
-        if car.boost_in_use:
-            car.use_boost(1 / tick_rate)
 
 
 def reset_game(
