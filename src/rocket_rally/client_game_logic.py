@@ -92,7 +92,7 @@ class GameLogic:
         self.team_selections: dict[str, PlayerTeamSelection] = {}
         self.my_team: str | None = None
         self.my_confirmed = False
-        self.player_teams: dict[str, TeamType] = {} # final team assignments
+        self.player_teams: dict[str, TeamType] = {}  # final team assignments
 
         # Game
         self.gamestate = Gamestate({}, SimpleBall(), Score(), 0)
@@ -106,12 +106,11 @@ class GameLogic:
 
         # Interpolation queues and gamestates
         self.initial_buffer_size = 8
-        self.gamestate_from_server: deque[Gamestate] = deque(maxlen=10) # >= buffer size
-        self.rendered_gamestate_queue: deque[Gamestate] = deque(maxlen=60) # >= server_queue * 6
+        self.gamestate_from_server: deque[Gamestate] = deque(maxlen=10)  # >= buffer size
+        self.rendered_gamestate_queue: deque[Gamestate] = deque(maxlen=60)  # >= server_queue * 6
         self.prev_server_gamestate: Gamestate | None = None
         self.current_server_gamestate: Gamestate | None = None
         self.interpolation_started = False
-
 
     def run_game_loop(self) -> None:
         """Run the game loop on the main thread.
@@ -159,7 +158,6 @@ class GameLogic:
             pygame.quit()
             self.client.stop_event.set()
 
-
     def process_messages(self) -> None:
         """Process all pending messages from the server.
 
@@ -173,7 +171,6 @@ class GameLogic:
                 self._handle_message(msg)
         except queue.Empty:
             pass
-
 
     def process_input(self) -> None:
         """Process input events based on current state.
@@ -201,7 +198,6 @@ class GameLogic:
                 self._process_lobby_input(events)
             case ClientState.GAME_OVER:
                 self._process_endgame_input(events)
-
 
     def process_interpolation(self) -> None:
         """Process server gamestates and generate 1, 2, 3 or 6 interpolated frames.
@@ -239,7 +235,6 @@ class GameLogic:
                 )
                 self.rendered_gamestate_queue.append(interpolated_state)
 
-
     def draw(self, screen: pygame.Surface) -> None:
         """Draw based on current state.
 
@@ -264,7 +259,6 @@ class GameLogic:
                 self.endgame_screen.draw(screen)
         pygame.display.flip()
 
-
     def reset_to_menu(self) -> None:
         """Reset client state to menu.
 
@@ -287,7 +281,6 @@ class GameLogic:
         self.prev_server_gamestate = None
         self.current_server_gamestate = None
         self.interpolation_started = False
-
 
     # ----- STATE MESSAGE HANDLING ----- #
     def _handle_message(self, msg: ServerToClientMessage) -> None:
@@ -337,7 +330,6 @@ class GameLogic:
                 # Fail-safe: ignore unexpected messages
                 print(f'Ignoring unexpected message in CONNECTING state: {msg_type}')
 
-
     def _handle_waiting_state(self, msg_type: str | None, msg: ServerToClientMessage) -> None:
         """Handle messages in WAITING_FOR_PLAYERS state. Expected msg: 'waiting', 'team_selection'.
 
@@ -357,7 +349,6 @@ class GameLogic:
             case _:
                 # Fail-safe: ignore unexpected messages
                 print(f'Ignoring unexpected message in WAITING state: {msg_type}')
-
 
     def _handle_team_selection_state(
         self, msg_type: str | None, msg: ServerToClientMessage
@@ -380,7 +371,6 @@ class GameLogic:
                 self.client.signal_disconnect()
             case _:
                 print(f'Ignoring unexpected message in TEAM_SELECTION state: {msg_type}')
-
 
     def _handle_playing_state(self, msg_type: str | None, msg: ServerToClientMessage) -> None:
         """Handle messages in PLAYING state. Expected msg: 'state', 'game_over'.
@@ -409,7 +399,6 @@ class GameLogic:
                 # Fail-safe: ignore unexpected messages
                 print(f'Ignoring unexpected message in PLAYING state: {msg_type}')
 
-
     # ----- SPECIFIC STATE ACTION HANDLERS ----- #
     def _handle_team_selection_message(self, msg: ServerToClientMessage) -> None:
         """Handle team_selection message and update local state.
@@ -437,8 +426,6 @@ class GameLogic:
             self.player_teams = player_teams
             # Update car images based on team assignments (left=blue, right=orange)
             self.playing_game.update_car_colors(self.player_teams)
-
-
 
     # ----- INPUT HANDLERS ----- #
     def _process_menu_input(self, events: list[pygame.event.Event]) -> None:
@@ -521,9 +508,7 @@ class GameLogic:
             elif event.type == pygame.KEYDOWN and event.key == pygame.K_RETURN:
                 self.reset_to_menu()
 
-
-
-    # ----- INTERPOLATION ----- #
+    # ----- INTERPOLATION HELPER FUNCTIONS ----- #
     def _interpolate_angle(self, start: float, end: float, alpha: float) -> float:
         """Interpolate between two angles, taking the shortest path.
 
@@ -622,4 +607,3 @@ class GameLogic:
             boosts_alive=end.boosts_alive,
             countdown=start.countdown,
         )
-
