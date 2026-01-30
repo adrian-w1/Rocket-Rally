@@ -167,3 +167,55 @@ def test_quit_button_not_clickable_when_not_paused(
     # Verify reset_to_menu was not called
     mock_game_logic.reset_to_menu.assert_not_called()
     mock_game_logic.client.signal_disconnect.assert_not_called()
+
+
+def test_draw_countdown_logic(game_screen: GameScreen) -> None:
+    """Test that the countdown number '2' is rendered correctly.
+
+    Ticks = 46 at 30Hz results in (46-1)//30 + 1 = 2 seconds.
+    46 % 30 = 16, which is > 15 (half of tick_rate), so it's visible.
+    """
+    # LLM told me to test at countdown_value 46 rest is coded on my own
+    screen = pygame.Surface((800, 600))
+
+    game_screen.font = MagicMock()
+    game_screen.font.render.return_value = pygame.Surface((10, 10))
+    antialias = True
+
+    game_screen.game_logic.gamestate.tick_rate = 30
+    countdown_value = 46
+
+    game_screen.draw_countdown(screen, countdown_value)
+
+    game_screen.font.render.assert_called_with('2', antialias, (255, 255, 255))
+
+
+def test_draw_countdown_blinking(game_screen: GameScreen) -> None:
+    """Test that the countdown number is hidden during the first half of a second."""
+    mock_screen = MagicMock()
+    game_screen.font = MagicMock()
+
+    game_screen.game_logic.gamestate.tick_rate = 30
+
+    # A tick value that triggers the blink-out phase (e.g., 10, since 10 < 30 // 2)
+    game_screen.draw_countdown(mock_screen, 10)
+
+    game_screen.font.render.assert_not_called()
+    mock_screen.blit.assert_not_called()
+
+
+def test_draw_countdown_go_signal(game_screen: GameScreen) -> None:
+    """Test the 'GO!' signal display and the decrementing of the go_timer."""
+    screen = pygame.Surface((800, 600))
+
+    game_screen.font = MagicMock()
+    game_screen.font.render.return_value = pygame.Surface((10, 10))
+    antialias = True
+
+    game_screen.go_timer = 100
+
+    game_screen.draw_countdown(screen, 0)
+
+    game_screen.font.render.assert_called_with('GO!', antialias, (255, 255, 255))
+
+    assert game_screen.go_timer == 98

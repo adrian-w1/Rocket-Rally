@@ -135,9 +135,13 @@ class GameScreen(BaseScreen):
             self._draw_pause_menu(screen)
 
         if gamestate.countdown > 0 or self.go_timer > 0:
-            self._draw_countdown(screen, gamestate.countdown)
+            self.draw_countdown(screen, gamestate.countdown)
 
-    def _draw_countdown(self, screen: pygame.Surface, current_countdown: int) -> None:
+    # make this function non private so draw() doesn't have
+    # to be called with heavy mocking in the test
+
+    def draw_countdown(self, screen: pygame.Surface, current_countdown: int) -> None:
+        """Renders the match start countdown and 'GO!' signal onto the screen."""
         tick_rate = self.game_logic.gamestate.tick_rate
         if current_countdown > 0:
             seconds = (current_countdown - 1) // tick_rate + 1
@@ -150,6 +154,8 @@ class GameScreen(BaseScreen):
                 return
 
         else:
+            if self.go_timer <= 0:
+                return
             text = 'GO!'
             self.go_timer -= 2
 
