@@ -40,7 +40,7 @@ def _create_mock_cars() -> list[MagicMock]:
 @pytest.fixture
 def server() -> Generator[Server, None, None]:
     """Create a fresh Server instance with mocked PlayingGame."""
-    with patch('rocket_rally.server_game_logic.PlayingGame') as mock_pg:
+    with patch('rocket_rally.game_session.PlayingGame') as mock_pg:
         mock_pg.return_value.car_group.sprites.return_value = _create_mock_cars()
         yield Server()
 
@@ -54,7 +54,7 @@ def logic(server: Server) -> ServerGameLogic:
 @pytest.fixture
 def session() -> Generator[GameSession, None, None]:
     """Create a GameSession with mocked PlayingGame."""
-    with patch('rocket_rally.server_game_logic.PlayingGame') as mock_pg:
+    with patch('rocket_rally.game_session.PlayingGame') as mock_pg:
         mock_pg.return_value.car_group.sprites.return_value = _create_mock_cars()
         yield GameSession(session_id=1)
 

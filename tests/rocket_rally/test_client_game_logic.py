@@ -131,7 +131,7 @@ def test_state_machine_connecting_to_team_selection(logic: GameLogic) -> None:
 
 
 def test_state_machine_connecting_to_playing(logic: GameLogic) -> None:
-    """CONNECTING -> PLAYING on 'game_start' message (4th player joins)."""
+    """CONNECTING ignores 'game_start' message (should transition via TEAM_SELECTION)."""
     logic.state = ClientState.CONNECTING
     put_message(
         logic,
@@ -142,7 +142,7 @@ def test_state_machine_connecting_to_playing(logic: GameLogic) -> None:
     )
     logic.process_messages()
 
-    assert logic.state == ClientState.PLAYING
+    assert logic.state == ClientState.CONNECTING
 
 
 def test_state_machine_waiting_updates_player_count(logic: GameLogic) -> None:
