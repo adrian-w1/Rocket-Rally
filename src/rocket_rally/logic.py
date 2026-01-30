@@ -597,7 +597,8 @@ class CarSprite(pygame.sprite.Sprite):
         ball.pos += normal * 5.0
         ball.rect.center = (round(ball.pos.x), round(ball.pos.y))
 
-        # transfer car's forward momentum to the ball
+        # choose the correct velocity part using the normal vector
+        # dot calculation -> vel-x * normal-x + vel-y * normal-y
         car_impact_speed = self.velocity.dot(normal)
 
         # transfer component of car velocity along push direction

@@ -39,6 +39,7 @@ def pygame_init() -> Generator[None, None, None]:
     """Initialize pygame once for the test session.
 
     Logic tests only require pygame modules (Surface, mask, time). Window not created.
+    Written with help of LLM.
     """
     os.environ.setdefault('SDL_VIDEODRIVER', 'dummy')
     pygame.init()
@@ -46,7 +47,7 @@ def pygame_init() -> Generator[None, None, None]:
     pygame.quit()
 
 
-# --fixtures for game objects--
+# --- fixtures for game objects ---
 @pytest.fixture
 def wall() -> WallSprite:
     """Provides a rectangular pygame sprite wall."""
@@ -95,7 +96,10 @@ class TestBoost:
 
     @pytest.fixture(autouse=True)
     def mock_time(self) -> Generator[None, None, None]:
-        """Mocks the time passed until boost is reactivated."""
+        """Mocks the time passed until boost is reactivated.
+
+        Written with help of LLM.
+        """
         with patch('pygame.time.get_ticks', return_value=1000):
             yield
 
@@ -107,8 +111,7 @@ class TestBoost:
 
     def test_boost_deactivate_and_respawn_time(self, boost: BoostSprite) -> None:
         """Check if boost is deactivated correctly for the set timer."""
-        with patch('pygame.time.get_ticks', return_value=1000):
-            boost.deactivate()
+        boost.deactivate()
 
         assert boost.active is False
 
@@ -119,8 +122,7 @@ class TestBoost:
 
     def test_boost_respawn_resets_state(self, boost: BoostSprite) -> None:
         """After respawn boost should be active and no timer set."""
-        with patch('pygame.time.get_ticks', return_value=1000):
-            boost.deactivate()
+        boost.deactivate()
 
         boost.respawn()
 
@@ -229,8 +231,6 @@ class TestBall:
 
         Velocity x should be reversed and scaled by bounce factor, y remain unchanged.
         """
-        ball.pos.update(100.0, 100.0)
-        ball.rect.center = (100, 100)
         ball.vel = pygame.Vector2(10.0, 5.0)
 
         wall = WallSprite(x=104, y=90, width=20, height=20)
@@ -243,3 +243,68 @@ class TestBall:
 
         assert ball.pos.x == pytest.approx(99.0)
         assert ball.rect.centerx == 99
+
+
+class Testcar:
+    """Test car functionality."""
+
+    def test_vel_transfer_car_ball(
+        self, ball: BallSprite, car: CarSprite, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Ensure ball gains velocity from car.
+
+        First branch of the method -> Car transfers velocity to ball.
+        """
+        # normal is (1, 0).
+        fake_mask = MagicMock()
+        fake_mask.overlap.return_value = (0, 0)
+        monkeypatch.setattr(car, 'mask', fake_mask)
+
+        car.rect.topleft = (0, 0)
+        car.position.update(0.0, 0.0)
+        car.velocity = pygame.Vector2(10.0, 5.0)
+        car.speed = car.velocity.length()
+
+        ball.pos.update(10.0, 0.0)
+        ball.rect.center = (10, 0)
+        ball.vel.update(0.0, 0.0)
+
+        car.handle_car_ball_collision(ball)
+
+        # how I get to 18: see logic file for calculations:
+        # car_impact_speed = 10*1 + 5*0 = 10 (with .dot)
+        # 1) ball_vel = normal * car_impact_speed * 0.4 = (4, 0)
+        # 2) kick_strenght = car_impact_speed * 1.4 = 14 with normal (14, 0)
+        # 3) All togehter (4, 0) + (14, 0) = (18, 0)
+        assert ball.vel.x == pytest.approx(18.0)
+        assert ball.vel.y == pytest.approx(0.0)
+
+    def test_ball_reflects_when_car_moving_away_from_ball(
+        self, ball: BallSprite, car: CarSprite, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Check correct vel transfer if the ball hits back of car.
+
+        Tests the second possible branch of the car/ball collision method,
+        when the car is moving away from the ball and the ball hits the back of the car.
+        Ball should not take vel from car but reflect.
+        """
+        fake_mask = MagicMock()
+        fake_mask.overlap.return_value = (0, 0)
+        monkeypatch.setattr(car, 'mask', fake_mask)
+
+        car.rect.topleft = (0, 0)
+        car.position.update(0.0, 0.0)
+        car.velocity = pygame.Vector2(1.0, 0.0)
+        car.speed = car.velocity.length()
+
+        ball.pos.update(-10.0, 0.0)
+        ball.rect.center = (-10, 0)
+        ball.vel.update(10.0, 0.0)
+
+        car.handle_car_ball_collision(ball)
+
+        # normal is (-1,0).
+        # 1) reflected vel: (10,0) -> (-10,0) -> *0.6 = (-6,0)
+        # 2) plus normal*(speed*0.2) = (-1,0)*(0.2) = (-0.2,0)
+        assert ball.vel.x == pytest.approx(-6.2)
+        assert ball.vel.y == pytest.approx(0.0)
