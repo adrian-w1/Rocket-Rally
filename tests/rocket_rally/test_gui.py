@@ -6,7 +6,6 @@ import os
 from collections.abc import Generator
 from importlib.resources import as_file, files
 from pathlib import Path
-from typing import cast
 from unittest.mock import MagicMock, patch
 
 import pygame
@@ -117,8 +116,9 @@ def test_init_loads_correct_assets(mock_load: MagicMock) -> None:
     mock_load.return_value = fake_surface
 
     PlayingGame()
-    # LLM often suggested using call_args_list. This time it was copypasted
-    called_paths = {str(call[0][0]) for call in mock_load.call_args_list}
+    # LLM often suggested using call_args_list. This time it was copypasted.
+    # LLM suggested exchanging every call[0][0] to call.args[0] for better readability
+    called_paths = {str(call.args[0]) for call in mock_load.call_args_list}
 
     expected_assets = [
         'ball.png',
@@ -271,7 +271,7 @@ def test_draw_order_field_before_ball(game_instance: PlayingGame) -> None:
     game_instance.draw_game()
 
     # this time own idea to use call_args_list
-    blit_objects = [call[0][0] for call in game_instance.screen.blit.call_args_list]
+    blit_objects = [call.args[0] for call in game_instance.screen.blit.call_args_list]
 
     assert game_instance.field_image in blit_objects
     assert game_instance.ball.image in blit_objects
@@ -302,10 +302,9 @@ def test_draw_game_hud_logic(hud_mocks: PlayingGame) -> None:
 
     antialias = True
 
-    # LLM suggested to use mock to avoid mypy conflict
-    mock_render = cast('MagicMock', game.score_font.render)
-    mock_render.assert_any_call('03:30', antialias, (255, 255, 255))
-    mock_render.assert_any_call('2', antialias, (25, 220, 255))
+    # LLM suggestion to use cast was 'ugly', found solution
+    game.score_font.render.assert_any_call('03:30', antialias, (255, 255, 255))
+    game.score_font.render.assert_any_call('2', antialias, (25, 220, 255))
 
-    blit_objects = [call[0][0] for call in game.screen.blit.call_args_list]
+    blit_objects = [call.args[0] for call in game.screen.blit.call_args_list]
     assert game.boost_image in blit_objects
