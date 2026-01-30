@@ -28,7 +28,6 @@ if TYPE_CHECKING:
         ServerToClientMessage,
         TeamSelectionStateMessage,
         TeamSelectMessage,
-        TeamType,
         WaitingMessage,
     )
     from rocket_rally.server import Server
@@ -77,9 +76,9 @@ class ServerGameLogic:
 
         # Otherwise, create new session
         session = GameSession(self.next_session_id)
+        self.next_session_id += 1
         session.gamestate.tick_rate = self.tick_rate
         self.sessions.add(session)
-        self.next_session_id += 1
         return session
 
     def _send_to_session(self, session: GameSession, msg: ServerToClientMessage) -> None:
@@ -139,9 +138,7 @@ class ServerGameLogic:
         if session.is_full():
             # Transition to team selection
             session.state = SessionState.TEAM_SELECTION
-            # Initialize team selections for all players
-            for pid in session.client_to_player.values():
-                session.team_selections[pid] = {'team': None, 'confirmed': False}
+            session.initialize_team_selections()
             self._broadcast_team_selection_state(session)
             print(f'Session {session.session_id} entering team selection!')
         else:
@@ -210,15 +207,15 @@ class ServerGameLogic:
         if session is None or session.state != SessionState.TEAM_SELECTION:
             return
         player_id = session.client_to_player.get(client_id)
-        if player_id is None or session.team_selections[player_id]['confirmed']:
+        if player_id is None:
             return
         team = msg.get('team')
         # check if team is valid
         if team not in ('left', 'right'):
             return
-        # set the team ad broadcast the state
-        session.team_selections[player_id]['team'] = team
-        self._broadcast_team_selection_state(session)
+        # Update team selection and broadcast if successful
+        if session.update_team_selection(player_id, team):
+            self._broadcast_team_selection_state(session)
 
     def _handle_team_confirm(self, client_id: str) -> None:
         """Handle a player confirming their team selection."""
@@ -227,35 +224,18 @@ class ServerGameLogic:
         if session is None or session.state != SessionState.TEAM_SELECTION:
             return
         player_id = session.client_to_player.get(client_id)
-        if player_id is None or session.team_selections[player_id]['team'] is None:
+        if player_id is None:
             return
-        session.team_selections[player_id]['confirmed'] = True
-        self._broadcast_team_selection_state(session)
-        if self._is_team_selection_complete(session):
-            self._start_game(session)
-
-    def _are_teams_valid(self, session: GameSession) -> bool:
-        """Check if teams are valid (2 players per team)."""
-        # according to this: https://stackoverflow.com/questions/48371856/count-the-number-of-occurrences-of-a-certain-value-in-a-dictionary-in-python
-        # apparently this is the most efficient way for our case
-        left_count = sum(1 for s in session.team_selections.values() if s['team'] == 'left')
-        right_count = sum(1 for s in session.team_selections.values() if s['team'] == 'right')
-        return left_count == 2 and right_count == 2
-
-    def _is_team_selection_complete(self, session: GameSession) -> bool:
-        """Check if team selection is complete and start game if valid."""
-        # https://www.geeksforgeeks.org/python/python-test-if-all-values-are-same-in-dictionary/
-        # using adapted method 6 as stated in article above
-        all_confirmed = all(selects['confirmed'] for selects in session.team_selections.values())
-        if not all_confirmed:
-            return False
-        if not self._are_teams_valid(session):
-            # Invalid teams - reset confirmations
-            for selections in session.team_selections.values():
-                selections['confirmed'] = False
+        # Confirm selection and broadcast
+        if session.confirm_team_selection(player_id):
+            if session.selection_complete_and_valid():
+                # Selection is complete and valid - start game
+                self._start_game(session)
+                return
+            if session.is_selection_complete():
+                # All confirmed but teams invalid - reset confirmations
+                session.reset_confirmations()
             self._broadcast_team_selection_state(session)
-            return False
-        return True
 
     def _end_session(self, session: GameSession, reason: str) -> None:
         """End a session and notify all clients."""
@@ -274,9 +254,8 @@ class ServerGameLogic:
 
     def _start_game(self, session: GameSession) -> None:
         """Store final team assignments and start game."""
-        # Store team assignments
-        for player_id, selections in session.team_selections.items():
-            session.player_teams[player_id] = cast('TeamType', selections['team'])
+        # Finalize team assignments and clear selection data
+        session.finalize_teams()
 
         # Build positions and angles based on team assignments
         cars = list(session.physics.car_group.sprites())

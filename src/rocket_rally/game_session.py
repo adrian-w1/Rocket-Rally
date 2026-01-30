@@ -134,3 +134,88 @@ class GameSession:
             The number of players currently in the session.
         """
         return len(self.client_to_player)
+
+    def initialize_team_selections(self) -> None:
+        """Initialize team selections for all players in the session."""
+        self.team_selections = {
+            player_id: {'team': None, 'confirmed': False}
+            for player_id in self.client_to_player.values()
+        }
+
+    def update_team_selection(self, player_id: str, team: TeamType) -> bool:
+        """Update a player's team choice if not yet confirmed.
+
+        Args:
+            player_id: The player ID to update.
+            team: The team to assign ('left' or 'right').
+
+        Returns:
+            True if the update was successful, False if player is already confirmed.
+        """
+        if player_id not in self.team_selections:
+            return False
+        if self.team_selections[player_id]['confirmed']:
+            return False
+        self.team_selections[player_id]['team'] = team
+        return True
+
+    def confirm_team_selection(self, player_id: str) -> bool:
+        """Confirm a player's team choice.
+
+        Args:
+            player_id: The player ID to confirm.
+
+        Returns:
+            True if confirmation was successful, False if no team selected.
+        """
+        if player_id not in self.team_selections:
+            return False
+        if self.team_selections[player_id]['team'] is None:
+            return False
+        self.team_selections[player_id]['confirmed'] = True
+        return True
+
+    def are_teams_valid(self) -> bool:
+        """Check if teams are valid (2 players per team).
+
+        Returns:
+            True if both teams have exactly 2 players, False otherwise.
+        """
+        # according to this: https://stackoverflow.com/questions/48371856/count-the-number-of-occurrences-of-a-certain-value-in-a-dictionary-in-python
+        # apparently this is the most efficient way for our case
+        left_count = sum(1 for s in self.team_selections.values() if s['team'] == 'left')
+        right_count = sum(1 for s in self.team_selections.values() if s['team'] == 'right')
+        return left_count == 2 and right_count == 2
+
+    def is_selection_complete(self) -> bool:
+        """Check if all players confirmed their teams.
+
+        Returns:
+            True if selection is complete and valid, False otherwise.
+        """
+        # https://www.geeksforgeeks.org/python/python-test-if-all-values-are-same-in-dictionary/
+        # using adapted method 6 as stated in article above
+        return all(s['confirmed'] for s in self.team_selections.values())
+
+    def selection_complete_and_valid(self) -> bool:
+        """Check if selection is complete and valid.
+
+        Returns:
+            True if selection is complete and valid, False otherwise.
+        """
+        return self.is_selection_complete() and self.are_teams_valid()
+
+    def reset_confirmations(self) -> None:
+        """Reset all player confirmations (used when teams are invalid)."""
+        for selections in self.team_selections.values():
+            selections['confirmed'] = False
+
+    def finalize_teams(self) -> None:
+        """Convert team selections to final team assignments and clear selection data."""
+        # Extract confirmed teams
+        for player_id, selections in self.team_selections.items():
+            team = selections['team']
+            if team is not None:
+                self.player_teams[player_id] = team
+        # Clear team selections to free memory
+        self.team_selections.clear()
