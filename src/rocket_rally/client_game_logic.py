@@ -51,33 +51,51 @@ class GameLogic:
     handles user input, and renders the appropriate screen based on the current state.
 
     Attributes:
-        client: Reference to the GameClient for network communication.
-        gamestate: Current game state received from the server.
-        state: Current client FSM state.
-        player_count: Number of players in the current lobby.
-        game_playing: PlayingGame instance for rendering the game.
+        client (GameClient): Reference to the GameClient for network communication.
+        state (ClientState): Current client FSM state.
+        player_count (int): Number of players in the current lobby.
+        timer (tuple[int, int]): Tuple of (minutes, seconds) for the remaining game time.
+        my_player_id (str | None): Player id assigned by the server (used in team selection).
+        team_selections (dict[str, PlayerTeamSelection]): Current team picks/confirmations.
+        my_team (str | None): Currently selected team for this client.
+        my_confirmed (bool): Whether this client confirmed their team selection.
+        player_teams (dict[str, TeamType]): Final team assignments received at game start.
+        gamestate (Gamestate): Current game state received from the server.
+        playing_game (PlayingGame): Shared rendering/asset manager for the playing view.
+        menu_screen (MenuScreen): Screen controller for the menu state.
+        lobby_screen (LobbyScreen): Screen controller for lobby/waiting/team selection states.
+        game_screen (GameScreen): Screen controller for the playing state.
+        endgame_screen (EndgameScreen): Screen controller for the end-game state.
+        gamestate_from_server (deque[Gamestate]): Queue of raw gamestates received from server.
+        rendered_gamestate_queue (deque[Gamestate]): Queue of interpolated frames for rendering.
+        prev_server_gamestate (Gamestate | None): Previous server gamestate used for interpolation.
+        current_server_gamestate (Gamestate | None): Most recent server gamestate.
+        initial_buffer_size (int): Frames to buffer before starting playback.
+        interpolation_started (bool): Whether the client has started consuming frames.
     """
 
     def __init__(self, client: GameClient) -> None:
         """Initialize the game logic.
 
         Args:
-            client: The GameClient instance for network communication and events.
+            client (GameClient): The GameClient instance for network communication and events.
         """
+        # General Setup
         self.client = client  # this is important for the stop event
-        self.gamestate = Gamestate({}, SimpleBall(), Score(), 0)
         self.state = ClientState.MENU
-        self.player_count = 0  # Current number of players in lobby, initialized to 0
         self._previous_state = self.state
+        self.player_count = 0
         self.timer = (0, 0)
+
         # Team selection state
         self.my_player_id: str | None = None
         self.team_selections: dict[str, PlayerTeamSelection] = {}
         self.my_team: str | None = None
         self.my_confirmed = False
-        # Final team assignments (player_id -> 'left' or 'right')
-        self.player_teams: dict[str, TeamType] = {}
+        self.player_teams: dict[str, TeamType] = {} # final team assignments
 
+        # Game
+        self.gamestate = Gamestate({}, SimpleBall(), Score(), 0)
         self.playing_game = PlayingGame()
 
         # Screen instances
@@ -86,13 +104,61 @@ class GameLogic:
         self.game_screen = GameScreen(self, self.playing_game)
         self.endgame_screen = EndgameScreen(self, self.playing_game)
 
-        # Interpolation queues and state
-        self.gamestate_from_server: deque[Gamestate] = deque(maxlen=10)
-        self.rendered_gamestate_queue: deque[Gamestate] = deque(maxlen=30)
+        # Interpolation queues and gamestates
+        self.initial_buffer_size = 8
+        self.gamestate_from_server: deque[Gamestate] = deque(maxlen=10) # >= buffer size
+        self.rendered_gamestate_queue: deque[Gamestate] = deque(maxlen=60) # >= server_queue * 6
         self.prev_server_gamestate: Gamestate | None = None
         self.current_server_gamestate: Gamestate | None = None
-        self.initial_buffer_size = 3
         self.interpolation_started = False
+
+
+    def run_game_loop(self) -> None:
+        """Run the game loop on the main thread.
+
+        Initializes pygame, creates the display, and runs the main game loop
+        at 60 FPS. The loop processes messages, handles input, and draws the
+        current state until the stop event is set.
+        """
+        pygame.init()
+        pygame.display.set_icon(self.playing_game.game_icon)
+        screen = pygame.display.set_mode((1200, 800))
+        pygame.display.set_caption('Rocket Rally Client')
+        clock = pygame.time.Clock()
+
+        try:
+            while not self.client.stop_event.is_set():
+                # Process messages and input
+                self.process_messages()
+                self.process_input()
+
+                # Process interpolation for smooth rendering
+                if self.state == ClientState.PLAYING:
+                    self.process_interpolation()
+
+                    # During initial buffering, peek at the first frame for display
+                    if not self.interpolation_started:
+                        if len(self.rendered_gamestate_queue) > 0:
+                            # Display the oldest frame without consuming
+                            self.gamestate = self.rendered_gamestate_queue[0]
+                        if len(self.rendered_gamestate_queue) >= self.initial_buffer_size:
+                            self.interpolation_started = True
+
+                    # Once started, always consume next frame if available
+                    if self.interpolation_started and len(self.rendered_gamestate_queue) > 0:
+                        self.gamestate = self.rendered_gamestate_queue.popleft()
+                    # Fallback: if queue is empty, keep rendering last known gamestate
+                    # (self.gamestate already contains the last frame)
+
+                # Draw current state
+                self.draw(screen)
+
+                # Maintain 60 FPS
+                clock.tick(60)
+        finally:
+            pygame.quit()
+            self.client.stop_event.set()
+
 
     def process_messages(self) -> None:
         """Process all pending messages from the server.
@@ -108,163 +174,34 @@ class GameLogic:
         except queue.Empty:
             pass
 
-    def _handle_message(self, msg: ServerToClientMessage) -> None:
-        """Handle a single message based on current state.
 
-        Routes the message to the appropriate state handler. The 'disconnected'
-        message is handled globally and resets the client to the menu state.
+    def process_input(self) -> None:
+        """Process input events based on current state.
 
-        Args:
-            msg: The server message to handle.
+        Handles pygame events such as QUIT and keyboard input. Routes input
+        to the appropriate handler based on the current client state.
         """
-        msg_type = msg.get('type')
-        # if one player disconnects, we will reset EVERYONE to the menu
-        if msg_type == 'disconnected':
-            self.reset_to_menu()
-            return
-        # Otherwise do different things depending on state
+        # first check if there was an exit event
+        events = pygame.event.get()
+        for event in events:
+            if event.type == pygame.QUIT:
+                self.client.stop_event.set()
+                return
+        # we do not need the case _ here because all enum members are explicitly handled
         match self.state:
-            case ClientState.MENU:
-                # Fail-safe: ignore any server messages while in menu
-                print(f'Ignoring message in MENU state: {msg_type}')
-            case ClientState.CONNECTING:
-                self._handle_connecting_state(msg_type, msg)
-            case ClientState.WAITING_FOR_PLAYERS:
-                self._handle_waiting_state(msg_type, msg)
-            case ClientState.TEAM_SELECTION:
-                self._handle_team_selection_state(msg_type, msg)
             case ClientState.PLAYING:
-                self._handle_playing_state(msg_type, msg)
+                self._process_game_input(events)
+            case ClientState.MENU:
+                self._process_menu_input(events)
+            case (
+                ClientState.WAITING_FOR_PLAYERS
+                | ClientState.CONNECTING
+                | ClientState.TEAM_SELECTION
+            ):
+                self._process_lobby_input(events)
             case ClientState.GAME_OVER:
-                # Ignore messages in GAME_OVER state, waiting for user input
-                pass
+                self._process_endgame_input(events)
 
-    def _transition_to_playing(self) -> None:
-        """Transition to PLAYING state and initialize game window."""
-        self.state = ClientState.PLAYING
-        self.playing_game.init_window()
-
-    def reset_to_menu(self) -> None:
-        """Reset client state to menu.
-
-        Clears the player count and game state, returning the client to the
-        initial menu state.
-        """
-        self.state = ClientState.MENU
-        self.player_count = 0
-        # NOTE: it is important that we reset this here, we have seen otherwise weird behavior
-        self.gamestate = Gamestate({}, SimpleBall(), Score(), 0)
-        # Reset team selection state
-        self.my_player_id = None
-        self.team_selections = {}
-        self.my_team = None
-        self.my_confirmed = False
-        self.player_teams = {}
-        # Reset interpolation queues
-        self.gamestate_from_server.clear()
-        self.rendered_gamestate_queue.clear()
-        self.prev_server_gamestate = None
-        self.current_server_gamestate = None
-        self.interpolation_started = False
-
-    def _interpolate_angle(self, start: float, end: float, alpha: float) -> float:
-        """Interpolate between two angles, taking the shortest path.
-
-        Args:
-            start: Starting angle in radians.
-            end: Ending angle in radians.
-            alpha: Interpolation factor (0.0 = start, 1.0 = end).
-
-        Returns:
-            Interpolated angle in radians.
-        """
-        # Calculate the shortest angular difference
-        # modified from: https://stackoverflow.com/questions/61479191/convert-any-angle-to-the-interval-pi-pi
-        diff = math.remainder(end - start, math.tau)
-        return start + diff * alpha
-
-    def _interpolate_floatvec(self, start: FloatVec, end: FloatVec, alpha: float) -> FloatVec:
-        """Linearly interpolate between two FloatVec values.
-
-        Args:
-            start: Starting vector.
-            end: Ending vector.
-            alpha: Interpolation factor (0.0 = start, 1.0 = end).
-
-        Returns:
-            Interpolated FloatVec.
-        """
-        return FloatVec(
-            x=start.x + (end.x - start.x) * alpha,
-            y=start.y + (end.y - start.y) * alpha,
-        )
-
-    def _interpolate_player(self, start: Player, end: Player, alpha: float) -> Player:
-        """Linearly interpolate between two Player states.
-
-        Args:
-            start: Starting player state.
-            end: Ending player state.
-            alpha: Interpolation factor (0.0 = start, 1.0 = end).
-
-        Returns:
-            Interpolated Player.
-        """
-        return Player(
-            id=start.id,
-            fri=start.fri + (end.fri - start.fri) * alpha,
-            hea=self._interpolate_angle(start.hea, end.hea, alpha),
-            spe=start.spe + (end.spe - start.spe) * alpha,
-            pos=self._interpolate_floatvec(start.pos, end.pos, alpha),
-            vel=self._interpolate_floatvec(start.vel, end.vel, alpha),
-            boo=start.boo + (end.boo - start.boo) * alpha,
-        )
-
-    def _interpolate_ball(self, start: SimpleBall, end: SimpleBall, alpha: float) -> SimpleBall:
-        """Linearly interpolate between two SimpleBall states.
-
-        Args:
-            start: Starting ball state.
-            end: Ending ball state.
-            alpha: Interpolation factor (0.0 = start, 1.0 = end).
-
-        Returns:
-            Interpolated SimpleBall.
-        """
-        return SimpleBall(
-            fri=start.fri + (end.fri - start.fri) * alpha,
-            pos=self._interpolate_floatvec(start.pos, end.pos, alpha),
-            vel=self._interpolate_floatvec(start.vel, end.vel, alpha),
-        )
-
-    def _interpolate_gamestate(self, start: Gamestate, end: Gamestate, alpha: float) -> Gamestate:
-        """Interpolate between two full game states.
-
-        Boost, score, tick and countdown are not interpolated.
-
-        Args:
-            start: Starting gamestate.
-            end: Ending gamestate.
-            alpha: Interpolation factor (0.0 = start, 1.0 = end).
-
-        Returns:
-            Interpolated Gamestate.
-        """
-        interpolated_players = {
-            player_id: self._interpolate_player(
-                start.players[player_id], end.players[player_id], alpha
-            )
-            for player_id in start.players
-        }
-        return Gamestate(
-            players=interpolated_players,
-            ball=self._interpolate_ball(start.ball, end.ball, alpha),
-            score=end.score,
-            tick=end.tick,
-            tick_rate=end.tick_rate,
-            boosts_alive=end.boosts_alive,
-            countdown=start.countdown,
-        )
 
     def process_interpolation(self) -> None:
         """Process server gamestates and generate 1, 2, 3 or 6 interpolated frames.
@@ -302,15 +239,92 @@ class GameLogic:
                 )
                 self.rendered_gamestate_queue.append(interpolated_state)
 
-    def _handle_connecting_state(self, msg_type: object, msg: ServerToClientMessage) -> None:
-        """Handle messages in CONNECTING state.
 
-        Expected messages: 'waiting', 'game_start'.
-        Fail-safe: Other messages are ignored.
+    def draw(self, screen: pygame.Surface) -> None:
+        """Draw based on current state.
+
+        Renders the appropriate screen based on the current client state and
+        flips the display buffer.
 
         Args:
-            msg_type: The type of the message (e.g., 'waiting', 'game_start').
-            msg: The full server message.
+            screen: The pygame surface to draw on.
+        """
+        match self.state:
+            case ClientState.MENU:
+                self.menu_screen.draw(screen)
+            case (
+                ClientState.CONNECTING
+                | ClientState.WAITING_FOR_PLAYERS
+                | ClientState.TEAM_SELECTION
+            ):
+                self.lobby_screen.draw(screen)
+            case ClientState.PLAYING:
+                self.game_screen.draw(screen)
+            case ClientState.GAME_OVER:
+                self.endgame_screen.draw(screen)
+        pygame.display.flip()
+
+
+    def reset_to_menu(self) -> None:
+        """Reset client state to menu.
+
+        Clears the player count and game state, returning the client to the
+        initial menu state.
+        """
+        self.state = ClientState.MENU
+        self.player_count = 0
+        # Reset Gamestate
+        self.gamestate = Gamestate({}, SimpleBall(), Score(), 0)
+        # Reset team selection state
+        self.my_player_id = None
+        self.team_selections = {}
+        self.my_team = None
+        self.my_confirmed = False
+        self.player_teams = {}
+        # Reset interpolation queues
+        self.gamestate_from_server.clear()
+        self.rendered_gamestate_queue.clear()
+        self.prev_server_gamestate = None
+        self.current_server_gamestate = None
+        self.interpolation_started = False
+
+
+    # ----- STATE MESSAGE HANDLING ----- #
+    def _handle_message(self, msg: ServerToClientMessage) -> None:
+        """Handle a single message based on current state.
+
+        Routes the message to the appropriate state handler. The 'disconnected'
+        message is handled globally and resets the client to the menu state.
+
+        Args:
+            msg (ServerToClientMessage): The server message to handle.
+        """
+        msg_type = msg.get('type')
+        # if one player disconnects, we will reset EVERYONE to the menu regardless of state
+        if msg_type == 'disconnected':
+            self.reset_to_menu()
+            return
+        # we ignore messages in the Menu and in Game Over State, waiting for user input
+        match self.state:
+            case ClientState.MENU:
+                pass
+            case ClientState.CONNECTING:
+                self._handle_connecting_state(msg_type, msg)
+            case ClientState.WAITING_FOR_PLAYERS:
+                self._handle_waiting_state(msg_type, msg)
+            case ClientState.TEAM_SELECTION:
+                self._handle_team_selection_state(msg_type, msg)
+            case ClientState.PLAYING:
+                self._handle_playing_state(msg_type, msg)
+            case ClientState.GAME_OVER:
+                pass
+
+    def _handle_connecting_state(self, msg_type: object, msg: ServerToClientMessage) -> None:
+        """Handle messages in CONNECTING state. Expected msg: 'waiting', 'team_selection'.
+
+        Args:
+            msg_type (object): The type of the message (e.g., 'waiting', 'team_selection').
+            msg (ServerToClientMessage): The full server message.
         """
         match msg_type:
             case 'waiting':
@@ -319,19 +333,13 @@ class GameLogic:
             case 'team_selection':
                 self._handle_team_selection_message(msg)
                 self.state = ClientState.TEAM_SELECTION
-            case 'game_start':
-                # 4th player joins and game starts immediately
-                self._handle_game_start(msg)
-                self._transition_to_playing()
             case _:
                 # Fail-safe: ignore unexpected messages
                 print(f'Ignoring unexpected message in CONNECTING state: {msg_type}')
 
-    def _handle_waiting_state(self, msg_type: object, msg: ServerToClientMessage) -> None:
-        """Handle messages in WAITING_FOR_PLAYERS state.
 
-        Expected messages: 'waiting', 'game_start', 'game_over'.
-        Fail-safe: Other messages are ignored.
+    def _handle_waiting_state(self, msg_type: object, msg: ServerToClientMessage) -> None:
+        """Handle messages in WAITING_FOR_PLAYERS state. Expected msg: 'waiting', 'team_selection'.
 
         Args:
             msg_type: The type of the message.
@@ -343,9 +351,6 @@ class GameLogic:
             case 'team_selection':
                 self._handle_team_selection_message(msg)
                 self.state = ClientState.TEAM_SELECTION
-            case 'game_start':
-                self._handle_game_start(msg)
-                self._transition_to_playing()
             case 'game_over':
                 self.reset_to_menu()
                 self.client.signal_disconnect()
@@ -353,44 +358,30 @@ class GameLogic:
                 # Fail-safe: ignore unexpected messages
                 print(f'Ignoring unexpected message in WAITING state: {msg_type}')
 
-    def _handle_team_selection_message(self, msg: ServerToClientMessage) -> None:
-        """Handle team_selection message and update local state."""
-        team_msg = cast('TeamSelectionStateMessage', msg)
-        self.team_selections = team_msg['teams']
-        self.my_player_id = team_msg['your_player_id']
-        if self.my_player_id in self.team_selections:
-            my_sel = self.team_selections[self.my_player_id]
-            self.my_team = my_sel['team']
-            self.my_confirmed = my_sel['confirmed']
-
-    def _handle_game_start(self, msg: ServerToClientMessage) -> None:
-        """Handle game_start message and store team assignments."""
-        game_start_msg = cast('GameStartMessage', msg)
-        player_teams = game_start_msg.get('player_teams')
-        if player_teams:
-            self.player_teams = player_teams
-            # Update car images based on team assignments (left=blue, right=orange)
-            self.playing_game.update_car_colors(self.player_teams)
 
     def _handle_team_selection_state(self, msg_type: object, msg: ServerToClientMessage) -> None:
-        """Handle messages in TEAM_SELECTION state."""
+        """Handle messages in TEAM_SELECTION state. Expected msg: 'team_selection', 'game_start'.
+
+        Args:
+            msg_type: The type of the message.
+            msg: The full server message.
+        """
         match msg_type:
             case 'team_selection':
                 self._handle_team_selection_message(msg)
             case 'game_start':
                 self._handle_game_start(msg)
-                self._transition_to_playing()
+                self.state = ClientState.PLAYING
+                self.playing_game.init_window()
             case 'game_over':
                 self.reset_to_menu()
                 self.client.signal_disconnect()
             case _:
                 print(f'Ignoring unexpected message in TEAM_SELECTION state: {msg_type}')
 
-    def _handle_playing_state(self, msg_type: object, msg: ServerToClientMessage) -> None:
-        """Handle messages in PLAYING state.
 
-        Expected messages: 'state', 'game_over'.
-        Fail-safe: Other messages are ignored.
+    def _handle_playing_state(self, msg_type: object, msg: ServerToClientMessage) -> None:
+        """Handle messages in PLAYING state. Expected msg: 'state', 'game_over'.
 
         Args:
             msg_type: The type of the message.
@@ -416,33 +407,30 @@ class GameLogic:
                 # Fail-safe: ignore unexpected messages
                 print(f'Ignoring unexpected message in PLAYING state: {msg_type}')
 
-    def process_input(self) -> None:
-        """Process input events based on current state.
 
-        Handles pygame events such as QUIT and keyboard input. Routes input
-        to the appropriate handler based on the current client state.
-        """
-        # first check if there was an exit event
-        events = pygame.event.get()
-        for event in events:
-            if event.type == pygame.QUIT:
-                self.client.stop_event.set()
-                return
-        # we do not need the case _ here because all enum members are explicitly handled
-        match self.state:
-            case ClientState.PLAYING:
-                self._process_game_input(events)
-            case ClientState.MENU:
-                self._process_menu_input(events)
-            case (
-                ClientState.WAITING_FOR_PLAYERS
-                | ClientState.CONNECTING
-                | ClientState.TEAM_SELECTION
-            ):
-                self._process_lobby_input(events)
-            case ClientState.GAME_OVER:
-                self._process_endgame_input(events)
+    # ----- SPECIFIC STATE ACTION HANDLERS ----- #
+    def _handle_team_selection_message(self, msg: ServerToClientMessage) -> None:
+        """Handle team_selection message and update local state."""
+        team_msg = cast('TeamSelectionStateMessage', msg)
+        self.team_selections = team_msg['teams']
+        self.my_player_id = team_msg['your_player_id']
+        if self.my_player_id in self.team_selections:
+            my_sel = self.team_selections[self.my_player_id]
+            self.my_team = my_sel['team']
+            self.my_confirmed = my_sel['confirmed']
 
+    def _handle_game_start(self, msg: ServerToClientMessage) -> None:
+        """Handle game_start message and store team assignments."""
+        game_start_msg = cast('GameStartMessage', msg)
+        player_teams = game_start_msg.get('player_teams')
+        if player_teams:
+            self.player_teams = player_teams
+            # Update car images based on team assignments (left=blue, right=orange)
+            self.playing_game.update_car_colors(self.player_teams)
+
+
+
+    # ----- INPUT HANDLERS ----- #
     def _process_menu_input(self, events: list[pygame.event.Event]) -> None:
         """Process menu input.
 
@@ -523,104 +511,105 @@ class GameLogic:
             elif event.type == pygame.KEYDOWN and event.key == pygame.K_RETURN:
                 self.reset_to_menu()
 
-    def draw(self, screen: pygame.Surface) -> None:
-        """Draw based on current state.
 
-        Renders the appropriate screen based on the current client state and
-        flips the display buffer.
+
+    # ----- INTERPOLATION ----- #
+    def _interpolate_angle(self, start: float, end: float, alpha: float) -> float:
+        """Interpolate between two angles, taking the shortest path.
 
         Args:
-            screen: The pygame surface to draw on.
+            start (float): Starting angle in radians.
+            end (float): Ending angle in radians.
+            alpha (float): Interpolation factor (1/num_i_frames = start, 1.0 = end).
+
+        Returns:
+            Interpolated angle in radians.
         """
-        match self.state:
-            case ClientState.MENU:
-                self.menu_screen.draw(screen)
-            case (
-                ClientState.CONNECTING
-                | ClientState.WAITING_FOR_PLAYERS
-                | ClientState.TEAM_SELECTION
-            ):
-                self.lobby_screen.draw(screen)
-            case ClientState.PLAYING:
-                self.game_screen.draw(screen)
-            case ClientState.GAME_OVER:
-                self.endgame_screen.draw(screen)
-        pygame.display.flip()
+        # Calculate the shortest angular difference
+        # modified from: https://stackoverflow.com/questions/61479191/convert-any-angle-to-the-interval-pi-pi
+        diff = math.remainder(end - start, math.tau)
+        return start + diff * alpha
 
-    def run_game_loop(self) -> None:
-        """Run the game loop on the main thread.
+    def _interpolate_floatvec(self, start: FloatVec, end: FloatVec, alpha: float) -> FloatVec:
+        """Linearly interpolate between two FloatVec values.
 
-        Initializes pygame, creates the display, and runs the main game loop
-        at 60 FPS. The loop processes messages, handles input, and draws the
-        current state until the stop event is set.
+        Args:
+            start (FloatVec): Starting vector.
+            end (FloatVec): Ending vector.
+            alpha (float): Interpolation factor (1/num_i_frames = start, 1.0 = end).
+
+        Returns:
+            Interpolated FloatVec.
         """
-        pygame.init()
-        pygame.display.set_icon(self.playing_game.game_icon)
-        screen = pygame.display.set_mode((1200, 800))
-        pygame.display.set_caption('Rocket Rally Client')
-        clock = pygame.time.Clock()
+        return FloatVec(
+            x=start.x + (end.x - start.x) * alpha,
+            y=start.y + (end.y - start.y) * alpha,
+        )
 
-        try:
-            while not self.client.stop_event.is_set():
-                # Process messages and input
-                self.process_messages()
-                self.process_input()
+    def _interpolate_player(self, start: Player, end: Player, alpha: float) -> Player:
+        """Linearly interpolate between two Player states.
 
-                # Process interpolation for smooth rendering
-                if self.state == ClientState.PLAYING:
-                    self.process_interpolation()
+        Args:
+            start (Player): Starting player state.
+            end (Player): Ending player state.
+            alpha (float): Interpolation factor (1/num_i_frames = start, 1.0 = end).
 
-                    # During initial buffering, peek at the first frame for display
-                    if not self.interpolation_started:
-                        if len(self.rendered_gamestate_queue) > 0:
-                            # Display the oldest frame without consuming
-                            self.gamestate = self.rendered_gamestate_queue[0]
-                        if len(self.rendered_gamestate_queue) >= self.initial_buffer_size:
-                            self.interpolation_started = True
+        Returns:
+            Interpolated Player.
+        """
+        return Player(
+            id=start.id,
+            fri=start.fri + (end.fri - start.fri) * alpha,
+            hea=self._interpolate_angle(start.hea, end.hea, alpha),
+            spe=start.spe + (end.spe - start.spe) * alpha,
+            pos=self._interpolate_floatvec(start.pos, end.pos, alpha),
+            vel=self._interpolate_floatvec(start.vel, end.vel, alpha),
+            boo=start.boo + (end.boo - start.boo) * alpha,
+        )
 
-                    # Once started, always consume next frame if available
-                    if self.interpolation_started and len(self.rendered_gamestate_queue) > 0:
-                        self.gamestate = self.rendered_gamestate_queue.popleft()
-                    # Fallback: if queue is empty, keep rendering last known gamestate
-                    # (self.gamestate already contains the last frame)
+    def _interpolate_ball(self, start: SimpleBall, end: SimpleBall, alpha: float) -> SimpleBall:
+        """Linearly interpolate between two SimpleBall states.
 
-                # Draw current state
-                self.draw(screen)
+        Args:
+            start (SimpleBall): Starting ball state.
+            end (SimpleBall): Ending ball state.
+            alpha (float): Interpolation factor (1/num_i_frames = start, 1.0 = end).
 
-                # Maintain 60 FPS
-                clock.tick(60)
-        finally:
-            pygame.quit()
-            self.client.stop_event.set()
+        Returns:
+            Interpolated SimpleBall.
+        """
+        return SimpleBall(
+            fri=start.fri + (end.fri - start.fri) * alpha,
+            pos=self._interpolate_floatvec(start.pos, end.pos, alpha),
+            vel=self._interpolate_floatvec(start.vel, end.vel, alpha),
+        )
 
+    def _interpolate_gamestate(self, start: Gamestate, end: Gamestate, alpha: float) -> Gamestate:
+        """Interpolate between two full game states.
 
-"""
-    # mock for testing end screen
+        Boost, score, tick and countdown are not interpolated.
 
-    def run_game_loop(self) -> None:
-        pygame.init()
-        pygame.display.set_icon(self.game_playing.game_icon)
-        screen = pygame.display.set_mode((1200, 800))
-        pygame.display.set_caption('Rocket Rally Client - TEST MODE')
-        clock = pygame.time.Clock()
+        Args:
+            start (Gamestate): Starting gamestate.
+            end (Gamestate): Ending gamestate.
+            alpha (float): Interpolation factor (1/num_i_frames = start, 1.0 = end).
 
-        from unittest.mock import MagicMock
+        Returns:
+            Interpolated Gamestate.
+        """
+        interpolated_players = {
+            player_id: self._interpolate_player(
+                start.players[player_id], end.players[player_id], alpha
+            )
+            for player_id in start.players
+        }
+        return Gamestate(
+            players=interpolated_players,
+            ball=self._interpolate_ball(start.ball, end.ball, alpha),
+            score=end.score,
+            tick=end.tick,
+            tick_rate=end.tick_rate,
+            boosts_alive=end.boosts_alive,
+            countdown=start.countdown,
+        )
 
-        self.state = ClientState.GAME_OVER
-        self.gamestate = MagicMock()
-        self.gamestate.score.left = 3
-        self.gamestate.score.right = 2
-
-        try:
-            while not self.client.stop_event.is_set():
-                self.process_input()
-
-                self.state = ClientState.GAME_OVER
-
-                self.draw(screen)
-
-                clock.tick(60)
-        finally:
-            pygame.quit()
-            self.client.stop_event.set()
-"""
