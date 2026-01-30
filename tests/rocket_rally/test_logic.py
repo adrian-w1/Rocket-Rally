@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import os
 from typing import TYPE_CHECKING
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pygame
 import pytest
@@ -18,6 +18,7 @@ from rocket_rally.logic import (
     GoalSprite,
     WallSprite,
     create_screen_walls,
+    detect_goal_side,
 )
 
 if TYPE_CHECKING:
@@ -54,8 +55,8 @@ def wall() -> WallSprite:
 
 @pytest.fixture
 def goal() -> GoalSprite:
-    """Provides a rectangular pygame sprite goal."""
-    return GoalSprite(x=10, y=40, width=20, height=100)
+    """Provides a goal."""
+    return GoalSprite(x=20, y=20, width=20, height=60)
 
 
 @pytest.fixture
@@ -182,20 +183,37 @@ class TestGoals:
 
         assert goal.check_for_goal(ball) is False
 
+    @pytest.mark.parametrize(
+        ('left', 'right', 'expected'),
+        [
+            (True, False, 'left'),
+            (False, False, None),
+            (True, True, 'left'),  # left should be checked first
+        ],
+    )
+    def test_detect_goal_side(self, *, left: bool, right: bool, expected: str | None) -> None:
+        """Correct scoring side should be returned for sequence of goal collisions."""
+        ball = MagicMock()
+
+        left_goal = MagicMock()
+        left_goal.check_for_goal.return_value = left
+
+        right_goal = MagicMock()
+        right_goal.check_for_goal.return_value = right
+
+        assert detect_goal_side(ball, left_goal, right_goal) == expected
+
 
 class TestBall:
     """Test ball functionality."""
 
-    def test_ball_friction(self) -> None:
+    def test_ball_friction(self, ball: BallSprite) -> None:
         """Verifies that velocity friction is applied after position updates.
 
         This test ensures that the physics engine follows a specific order of
         operations: first moving the ball by its current velocity, then
         multiplying the velocity by the friction coefficient for the next frame.
         """
-        img = pygame.Surface((10, 10))
-        ball = BallSprite(x=100.0, y=100.0, image=img)
-
         ball.vel = pygame.Vector2(10.0, 0)
         initial_friction = ball.friction
 
@@ -205,3 +223,23 @@ class TestBall:
         assert ball.vel.x == pytest.approx(10.0 * initial_friction)
         assert ball.pos.x == pytest.approx(110.0)
         assert ball.rect.centerx == 110
+
+    def test_rebound_on_wall(self, ball: BallSprite) -> None:
+        """Ensure ball rebounds on wall with correct velocity change.
+
+        Velocity x should be reversed and scaled by bounce factor, y remain unchanged.
+        """
+        ball.pos.update(100.0, 100.0)
+        ball.rect.center = (100, 100)
+        ball.vel = pygame.Vector2(10.0, 5.0)
+
+        wall = WallSprite(x=104, y=90, width=20, height=20)
+        walls = pygame.sprite.Group(wall)
+
+        ball.handle_ball_wall_collisions(walls)
+
+        assert ball.vel.x == pytest.approx(-10.0 * ball.bounce)
+        assert ball.vel.y == pytest.approx(5.0)
+
+        assert ball.pos.x == pytest.approx(99.0)
+        assert ball.rect.centerx == 99
