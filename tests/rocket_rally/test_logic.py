@@ -51,7 +51,7 @@ def pygame_init() -> Generator[None, None, None]:
 @pytest.fixture
 def wall() -> WallSprite:
     """Provides a rectangular pygame sprite wall."""
-    return WallSprite(x=10, y=40, width=20, height=100)
+    return WallSprite(x=10, y=10, width=20, height=100)
 
 
 @pytest.fixture
@@ -148,7 +148,7 @@ class TestWalls:
 
     def test_wall_sprite_correct_position(self, wall: WallSprite) -> None:
         """Ensure wall is initialized at correct position."""
-        assert wall.rect.topleft == (10, 40)
+        assert wall.rect.topleft == (10, 10)
         assert wall.rect.size == (20, 100)
 
     def test_mask_and_image_creation(self, wall: WallSprite) -> None:
@@ -211,33 +211,66 @@ class TestBall:
 
         ball.update()
 
-        # appoint for float inaccuracy
-        assert ball.vel.x == pytest.approx(10.0 * initial_friction)
-        assert ball.pos.x == pytest.approx(110.0)
+        assert ball.vel.x == (10.0 * initial_friction)
+        assert ball.pos.x == (110.0)
         assert ball.rect.centerx == 110
 
-    def test_rebound_on_wall(self, ball: BallSprite) -> None:
+    def test_rebound_on_wall_x(self, ball: BallSprite, wall: WallSprite) -> None:
         """Ensure ball rebounds on wall with correct velocity change.
 
         Velocity x should be reversed and scaled by bounce factor, y remain unchanged.
         """
         ball.vel = pygame.Vector2(10.0, 5.0)
 
-        wall = WallSprite(x=104, y=90, width=20, height=20)
+        wall.rect.topleft = (100, 90)
         walls = pygame.sprite.Group(wall)
 
         ball.handle_ball_wall_collisions(walls)
 
-        assert ball.vel.x == pytest.approx(-10.0 * ball.bounce)
-        assert ball.vel.y == pytest.approx(5.0)
+        assert ball.vel.x == (-10.0 * ball.bounce)
+        assert ball.vel.y == (5.0)
 
-        assert ball.pos.x == pytest.approx(99.0)
-        assert ball.rect.centerx == 99
+        assert ball.pos.x == (95.0)
+        assert ball.rect.centerx == 95
+
+    def test_rebound_on_wall_y(self, ball: BallSprite, wall: WallSprite) -> None:
+        """Ensure ball rebounds on wall with correct velocity change.
+
+        Velocity y should be reversed and scaled by bounce factor, x remain unchanged.
+        """
+        ball.vel = pygame.Vector2(5.0, 10.0)
+
+        wall.rect.topleft = (90, 100)
+        walls = pygame.sprite.Group(wall)
+
+        ball.handle_ball_wall_collisions(walls)
+
+        assert ball.vel.x == (5.0)
+        assert ball.vel.y == (-10.0 * ball.bounce)
+
+        assert ball.pos.y == (95.0)
+        assert ball.rect.centery == 95
+
+    def test_equal_overlap(self, ball: BallSprite, wall: WallSprite) -> None:
+        """Check if ball wall collision is resolved correctly with equal overlap on each axis.
+
+        Ball should be resolved along y-axis only.
+        """
+        ball.pos.update(8, 8)
+        ball.rect.center = (8, 8)
+        ball.vel.update(1.0, 1.0)
+
+        walls = pygame.sprite.Group(wall)
+        ball.handle_ball_wall_collisions(walls)
+
+        assert ball.vel.x == (1.0)
+        assert ball.vel.y == (-1.0 * ball.bounce)
 
 
 class Testcar:
     """Test car functionality."""
 
+    # --- image selection ---
     @pytest.fixture
     def car_mult_images(self) -> CarSprite:
         """Creates a car with 3 images for testing image indexing."""
@@ -288,6 +321,7 @@ class Testcar:
 
         assert car.rect.center == original_center
 
+    # --- turning ---
     def test_no_turning_stationary(self, car: CarSprite) -> None:
         """Car shouldnt be able to turn at low speeds."""
         car.heading = 4
@@ -302,6 +336,7 @@ class Testcar:
 
         assert car.heading != 4
 
+    # --- speed limits ---
     def test_speed_limit(self, monkeypatch: pytest.MonkeyPatch, car: CarSprite) -> None:
         """Set the speed limit and check if accelerating overshoots it."""
         monkeypatch.setattr(car, '_current_max_speed', lambda: (5.5, 3.5))
@@ -346,6 +381,7 @@ class Testcar:
         car.accelerate(0.0)
         assert car.speed == -3.5
 
+    # --- boosting ---
     def test_car_boosting_stationary(self, car: CarSprite, monkeypatch: pytest.MonkeyPatch) -> None:
         """Checks in the boosting direction is correct at low speeds.
 
@@ -364,6 +400,7 @@ class Testcar:
         car.use_boost(60)
         assert car.speed == car.base_max_speed
 
+    # --- car ball collisions ---
     def test_vel_transfer_car_ball(
         self, ball: BallSprite, car: CarSprite, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -387,13 +424,13 @@ class Testcar:
 
         car.handle_car_ball_collision(ball)
 
-        # how I get to 18: see logic file for calculations:
+        # see logic file for calculations:
         # car_impact_speed = 10*1 + 5*0 = 10 (with .dot)
         # 1) ball_vel = normal * car_impact_speed * 0.4 = (4, 0)
         # 2) kick_strenght = car_impact_speed * 1.4 = 14 with normal (14, 0)
         # 3) All togehter (4, 0) + (14, 0) = (18, 0)
-        assert ball.vel.x == pytest.approx(18.0)
-        assert ball.vel.y == pytest.approx(0.0)
+        assert ball.vel.x == (18.0)
+        assert ball.vel.y == (0.0)
 
     def test_ball_reflects_when_car_moving_away_from_ball(
         self, ball: BallSprite, car: CarSprite, monkeypatch: pytest.MonkeyPatch
@@ -422,5 +459,30 @@ class Testcar:
         # normal is (-1,0).
         # 1) reflected vel: (10,0) -> (-10,0) -> *0.6 = (-6,0)
         # 2) plus normal*(speed*0.2) = (-1,0)*(0.2) = (-0.2,0)
-        assert ball.vel.x == pytest.approx(-6.2)
-        assert ball.vel.y == pytest.approx(0.0)
+        assert ball.vel.x == (-6.2)
+        assert ball.vel.y == (0.0)
+
+    # --- car wall collisions ---
+
+    def test_car_wall_collision_syncs_correctly(
+        self, car: CarSprite, wall: WallSprite, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Collision resolution should sync rect and speed."""
+        walls = pygame.sprite.Group(wall)
+
+        car.position.update(5.0, 10.0)
+        car.update_from_pos()
+        car.velocity = pygame.Vector2(10.0, 0.0)
+
+        original_update = car.update_from_pos
+        # LLM suggested this implementation to count the amount of times update was called
+        update_spy = MagicMock(side_effect=original_update)
+        monkeypatch.setattr(car, 'update_from_pos', update_spy)
+
+        car.handle_car_wall_collision(walls)
+
+        update_spy.assert_called_once()
+        assert car.speed == car.velocity.length()
+        assert car.rect.center == (round(car.position.x), round(car.position.y))
+
+    # def test_high_speed_car_wall_collision() -> None:
