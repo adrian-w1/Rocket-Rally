@@ -139,7 +139,6 @@ class GameScreen(BaseScreen):
 
     # make this function non private so draw() doesn't have
     # to be called with heavy mocking in the test
-
     def draw_countdown(self, screen: pygame.Surface, current_countdown: int) -> None:
         """Renders the match start countdown and 'GO!' signal onto the screen."""
         tick_rate = self.game_logic.gamestate.tick_rate

@@ -251,7 +251,6 @@ class LobbyScreen(BaseScreen):
 
         is_me = player_id == self.game_logic.my_player_id
         confirmed = selection.get('confirmed', False)
-        is_me = player_id == self.game_logic.my_player_id
 
         img.set_alpha(255 if confirmed else 150)
         screen.blit(img, pos)

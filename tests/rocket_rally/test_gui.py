@@ -242,17 +242,24 @@ def test_number_of_entities(game_instance: PlayingGame) -> None:
         + expected_goal_back_walls
         + expected_corner_blocks
     )
+
+    expected_goals_count = 2
+    players_per_team = 2
+    teams_count = 2
+    expected_total_cars = players_per_team * teams_count
+    expected_boosts = 4
+
     assert len(game_instance.walls) == expected_total_walls
-    assert len(game_instance.goals) == 2
+    assert len(game_instance.goals) == expected_goals_count
     assert isinstance(game_instance.ball, BallSprite)
 
     cars = game_instance.car_group.sprites()
-    assert len(cars) == 4
+    assert len(cars) == expected_total_cars
 
-    assert len(game_instance.boosts) == 4
+    assert len(game_instance.boosts) == expected_boosts
 
     unique_positions = {car.rect.center for car in cars}
-    assert len(unique_positions) == 4
+    assert len(unique_positions) == expected_total_cars
 
 
 def test_update_car_colors_logic(game_instance: PlayingGame) -> None:

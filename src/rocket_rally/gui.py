@@ -263,6 +263,7 @@ class PlayingGame:
 
     def _invert_count_down(self, server_minutes: int, server_seconds: int) -> tuple[int, int]:
         """Calculates remaining time from elapsed server time (5 min total)."""
+        # implemented LLM's idea how to invert displayed time
         elapsed_seconds = server_minutes * 60 + server_seconds
         total_duration = 5 * 60
         remaining_total = max(0, total_duration - elapsed_seconds)

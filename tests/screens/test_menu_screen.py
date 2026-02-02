@@ -96,3 +96,23 @@ def test_draw_menu_screen(menu_screen: MenuScreen) -> None:
 
     # Should not raise any exceptions
     menu_screen.draw(screen)
+
+
+def test_draw_video_fallback(menu_screen: MenuScreen) -> None:
+    """Verify that the fallback background is drawn when video is missing or fails."""
+    screen = pygame.Surface((1200, 800))
+
+    menu_screen.playing_game.menu_video = None
+
+    menu_screen.draw(screen)
+
+    mock_video = MagicMock()
+
+    # this line is from an LLM, rest self coded
+    mock_video.get_frame.side_effect = RuntimeError('Video broken')
+    menu_screen.playing_game.menu_video = mock_video
+    menu_screen.playing_game.video_duration = 10.0
+
+    menu_screen.draw(screen)
+
+    assert mock_video.get_frame.called
