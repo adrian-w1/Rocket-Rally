@@ -111,7 +111,7 @@ def test_draw_video_fallback(menu_screen: MenuScreen) -> None:
     # this line is from an LLM, rest self coded
     mock_video.get_frame.side_effect = RuntimeError('Video broken')
     menu_screen.playing_game.menu_video = mock_video
-    menu_screen.playing_game.video_duration = 10.0
+    menu_screen.playing_game.video_duration = 10
 
     menu_screen.draw(screen)
 
