@@ -125,7 +125,6 @@ def test_init_loads_correct_assets(mock_load: MagicMock) -> None:
         'boost.png',
         'blue.png',
         'orange.png',
-        'blue.png',
         'score_template.png',
         'loading_screen.png',
     ]
@@ -263,23 +262,34 @@ def test_number_of_entities(game_instance: PlayingGame) -> None:
 
 
 def test_update_car_colors_logic(game_instance: PlayingGame) -> None:
-    """Verifies team-based car texture assignment."""
+    """Verifies team-based assignment of pre-rotated car textures and collision masks."""
     game = game_instance
 
-    mock_car_1 = MagicMock()
-    mock_car_2 = MagicMock()
+    car1 = MagicMock()
+    car1.heading = 0.0
+    car1.min_angle = 1.0
+
+    car2 = MagicMock()
+    car2.heading = 0.0
+    car2.min_angle = 1.0
+
     game.car_group = MagicMock()
-    game.car_group.sprites.return_value = [mock_car_1, mock_car_2]
+    game.car_group.sprites.return_value = [car1, car2]
 
-    blue_image = MagicMock()
-    orange_image = MagicMock()
-    game.car_images = [blue_image, orange_image]
+    b_img = MagicMock(spec=pygame.Surface)
+    b_msk = MagicMock(spec=pygame.mask.Mask)
+    o_img = MagicMock(spec=pygame.Surface)
+    o_msk = MagicMock(spec=pygame.mask.Mask)
 
-    with patch('pygame.mask.from_surface', return_value=MagicMock()):
-        game.update_car_colors({'p1': 'left', 'p2': 'right'})
+    game.blue_car_rotations = ([b_img], [b_msk])
+    game.orange_car_rotations = ([o_img], [o_msk])
 
-    assert mock_car_1.image == blue_image
-    assert mock_car_2.image == orange_image
+    game.update_car_colors({'p1': 'left', 'p2': 'right'})
+
+    assert car1.image == b_img
+    assert car1.mask == b_msk
+    assert car2.image == o_img
+    assert car2.mask == o_msk
 
 
 def test_draw_order_field_before_ball(game_instance: PlayingGame) -> None:
