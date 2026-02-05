@@ -8,7 +8,7 @@ input processing, and edge cases. All networking and pygame are mocked.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -20,12 +20,10 @@ from rocket_rally.client_state import ClientState
 if TYPE_CHECKING:
     from collections.abc import Generator
 
-    from rocket_rally.message_format import ServerToClientMessage
+    from rocket_rally.message_format import ServerToClientMessage, StateMessage
 
 
 # --- Fixtures ---
-
-
 @pytest.fixture
 def client() -> GameClient:
     """Create a real GameClient instance."""
@@ -63,6 +61,38 @@ def put_raw_message(logic: GameLogic, msg: dict[str, object]) -> None:
     """Put a raw/invalid message for testing fail-safe behavior."""
     logic.client.receive_queue.put_nowait(msg)  # type: ignore[arg-type]
 
+def create_state_message(
+    tick: int,
+    tick_rate: int,
+    player_pos: tuple[float, float] = (0.0, 0.0),
+    ball_pos: tuple[float, float] = (0.0, 0.0),
+    score: tuple[int, int] = (0, 0),
+    boosts_alive: list[bool] | None = None,
+) -> StateMessage:
+    """Helper to create a state message with less effort."""
+    if boosts_alive is None:
+        boosts_alive = [True, True, True, True]
+
+    return cast('StateMessage', {
+        'type': 'state',
+        'players': {
+            'p1': {
+                'id': 'p1',
+                'fri': 0,
+                'hea': 0,
+                'spe': 0,
+                'pos': {'x': player_pos[0], 'y': player_pos[1]},
+                'vel': {'x': 0, 'y': 0},
+                'boo': 0,
+            },
+        },
+        'ball': {'fri': 0, 'pos': {'x': ball_pos[0], 'y': ball_pos[1]}, 'vel': {'x': 0, 'y': 0}},
+        'score': {'left': score[0], 'right': score[1]},
+        'tick': tick,
+        'tick_rate': tick_rate,
+        'boosts_alive': boosts_alive,
+        'countdown': 0,
+    })
 
 # --- Test Initial State ---
 
@@ -227,26 +257,14 @@ def test_state_machine_playing_updates_gamestate(logic: GameLogic) -> None:
 
     put_message(
         logic,
-        {
-            'type': 'state',
-            'players': {
-                'p1': {
-                    'id': 'p1',
-                    'fri': 0,
-                    'hea': 0,
-                    'spe': 0,
-                    'pos': {'x': 100, 'y': 100},
-                    'vel': {'x': 0, 'y': 0},
-                    'boo': 0,
-                },
-            },
-            'ball': {'fri': 0, 'pos': {'x': 400, 'y': 300}, 'vel': {'x': 0, 'y': 0}},
-            'score': {'left': 1, 'right': 0},
-            'tick': 120,
-            'tick_rate': 60,
-            'boosts_alive': [False, False, False, False],
-            'countdown': 0,
-        },
+        create_state_message(
+            tick=120,
+            tick_rate=60,
+            player_pos=(100.0, 100.0),
+            ball_pos=(400.0, 300.0),
+            score=(1, 0),
+            boosts_alive=[False, False, False, False],
+        ),
     )
     logic.process_messages()
     logic.process_interpolation()
@@ -264,83 +282,68 @@ def test_state_machine_playing_updates_gamestate(logic: GameLogic) -> None:
 # --- Test Interpolation ---
 
 
-def test_interpolation_smooths_movement_between_server_ticks(logic: GameLogic) -> None:
+@pytest.mark.parametrize(
+    ('tick_rate', 'expected_player_x_positions', 'expected_ball_x_positions'),
+    [
+        # 60 TPS: 2 frames (start + end, no interpolation)
+        (60, [0.0, 100.0], [0.0, 200.0]),
+        # 30 TPS: 3 frames (start + 1 interpolated at 50% + end)
+        (30, [0.0, 100 / 2, 100.0], [0.0, 200 / 2, 200.0]),
+        # 20 TPS: 4 frames (start + 2 interpolated at 33.33%, 66.67% + end)
+        (20, [0.0, 100 / 3, 100 / 3 * 2, 100.0], [0.0, 200 / 3, 200 / 3 * 2, 200.0]),
+        # 10 TPS: 7 frames (start + 5 interpolated + end)
+        (
+            10,
+            [0.0, 100 / 6, 100 / 6 * 2, 100 / 6 * 3, 100 / 6 * 4, 100 / 6 * 5, 100.0],
+            [0.0, 200 / 6, 200 / 6 * 2, 200 / 6 * 3, 200 / 6 * 4, 200 / 6 * 5, 200.0],
+        ),
+    ],
+)
+def test_interpolation_smooths_movement_between_server_ticks(
+    logic: GameLogic,
+    tick_rate: int,
+    expected_player_x_positions: list[float],
+    expected_ball_x_positions: list[float],
+) -> None:
     """Interpolation creates smooth intermediate frames between server gamestate updates."""
     logic.state = ClientState.PLAYING
 
     # Send two gamestates showing player movement from (0,0) to (100,100)
     # and ball movement from (0,0) to (200,200)
+    put_message(logic, create_state_message(tick=0, tick_rate=tick_rate, player_pos=(0.0, 0.0)))
     put_message(
         logic,
-        {
-            'type': 'state',
-            'players': {
-                'p1': {
-                    'id': 'p1',
-                    'fri': 0,
-                    'hea': 0,
-                    'spe': 0,
-                    'pos': {'x': 0, 'y': 0},
-                    'vel': {'x': 0, 'y': 0},
-                    'boo': 0,
-                },
-            },
-            'ball': {'fri': 0, 'pos': {'x': 0, 'y': 0}, 'vel': {'x': 0, 'y': 0}},
-            'score': {'left': 0, 'right': 0},
-            'tick': 0,
-            'tick_rate': 30,
-            'boosts_alive': [True, True, True, True],
-            'countdown': 0,
-        },
-    )
-    put_message(
-        logic,
-        {
-            'type': 'state',
-            'players': {
-                'p1': {
-                    'id': 'p1',
-                    'fri': 0,
-                    'hea': 0,
-                    'spe': 0,
-                    'pos': {'x': 100, 'y': 100},
-                    'vel': {'x': 0, 'y': 0},
-                    'boo': 0,
-                },
-            },
-            'ball': {'fri': 0, 'pos': {'x': 200, 'y': 200}, 'vel': {'x': 0, 'y': 0}},
-            'score': {'left': 1, 'right': 0},
-            'tick': 1,
-            'tick_rate': 30,
-            'boosts_alive': [False, True, True, True],
-            'countdown': 0,
-        },
+        create_state_message(
+            tick=1,
+            tick_rate=tick_rate,
+            player_pos=(100.0, 100.0),
+            ball_pos=(200.0, 200.0),
+            score=(1, 0),
+            boosts_alive=[False, True, True, True],
+        ),
     )
     logic.process_messages()
     logic.process_interpolation()
 
-    # At 30 TPS server rate, should generate 3 frames: 2 original + 1 interpolated
-    assert len(logic.rendered_gamestate_queue) == 3
+    # Verify correct number of frames generated
+    assert len(logic.rendered_gamestate_queue) == len(expected_player_x_positions)
 
-    # First frame is the original server state at tick 0
-    frame0 = logic.rendered_gamestate_queue[0]
-    assert frame0.players['p1'].pos.x == 0
-    assert frame0.ball.pos.x == 0
+    # Check each frame has the exact expected interpolated position
+    for i, (expected_player_x, expected_ball_x) in enumerate(
+        zip(expected_player_x_positions, expected_ball_x_positions, strict=True)
+    ):
+        # had the issue of approximating floats. Found these two Stackoverflow solutions:
+        # https://stackoverflow.com/questions/5595425/how-to-compare-floats-for-almost-equality-in-python
+        # https://stackoverflow.com/questions/8560131/pytest-assert-almost-equal
+        frame = logic.rendered_gamestate_queue[i]
+        assert frame.players['p1'].pos.x == pytest.approx(expected_player_x)
+        assert frame.ball.pos.x == pytest.approx(expected_ball_x)
 
-    # Middle frame is interpolated (50% between the two server states)
-    frame1 = logic.rendered_gamestate_queue[1]
-    assert abs(frame1.players['p1'].pos.x - 50.0) < 1.0
-    assert abs(frame1.ball.pos.x - 100.0) < 1.0
-
-    # Final frame is the original server state at tick 1
-    frame2 = logic.rendered_gamestate_queue[2]
-    assert frame2.players['p1'].pos.x == 100
-    assert frame2.ball.pos.x == 200
-
-    # Non-interpolated fields use end state values
-    assert frame2.score.left == 1
-    assert frame2.tick == 1
-    assert frame2.boosts_alive[0] is False
+    # Verify non-interpolated fields in the last frame
+    frame_last = logic.rendered_gamestate_queue[-1]
+    assert frame_last.score.left == 1
+    assert frame_last.tick == 1
+    assert frame_last.boosts_alive[0] is False
 
 
 # --- Test Disconnection Handling ---
