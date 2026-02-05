@@ -266,12 +266,7 @@ def test_update_car_colors_logic(game_instance: PlayingGame) -> None:
     game = game_instance
 
     car1 = MagicMock()
-    car1.heading = 0.0
-    car1.min_angle = 1.0
-
     car2 = MagicMock()
-    car2.heading = 0.0
-    car2.min_angle = 1.0
 
     game.car_group = MagicMock()
     game.car_group.sprites.return_value = [car1, car2]
@@ -286,10 +281,13 @@ def test_update_car_colors_logic(game_instance: PlayingGame) -> None:
 
     game.update_car_colors({'p1': 'left', 'p2': 'right'})
 
-    assert car1.image == b_img
-    assert car1.mask == b_msk
-    assert car2.image == o_img
-    assert car2.mask == o_msk
+    assert car1.rot_img == [b_img]
+    assert car1.rot_masks == [b_msk]
+    car1.choose_correct_image.assert_called_once()
+
+    assert car2.rot_img == [o_img]
+    assert car2.rot_masks == [o_msk]
+    car2.choose_correct_image.assert_called_once()
 
 
 def test_draw_order_field_before_ball(game_instance: PlayingGame) -> None:
