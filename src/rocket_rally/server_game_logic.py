@@ -17,7 +17,6 @@ from rocket_rally.game_session import GameSession, PlayerID
 from rocket_rally.gamestate import (
     gamestate_to_json,
 )
-from rocket_rally.gui import PlayingGame
 from rocket_rally.logic import (
     apply_boost_to_car,
     detect_goal_side,
