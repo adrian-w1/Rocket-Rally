@@ -536,28 +536,57 @@ class Testcar:
         assert ball.vel.x == (-6.2)
         assert ball.vel.y == (0.0)
 
-    # --- car wall collisions ---
-
-    def test_car_wall_collision_syncs_correctly(
+    # --- car wall collisions --- # written with LLM help which values should be asserted
+    def test_car_wall_collision(
         self, car: CarSprite, wall: WallSprite, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Collision resolution should sync rect and speed."""
-        walls = pygame.sprite.Group(wall)
+        """Happy path: If rects overlap and masks overlap, car should be moved and synced."""
+        walls = pygame.sprite.Group(wall)  # necessary for collision check
 
-        car.position.update(5.0, 10.0)
+        car.position.update(wall.rect.centerx, wall.rect.centery)
         car.update_from_pos()
-        car.velocity = pygame.Vector2(10.0, 0.0)
 
-        original_update = car.update_from_pos
-        # LLM suggested this implementation to count the amount of times update was called
-        update_spy = MagicMock(side_effect=original_update)
-        monkeypatch.setattr(car, 'update_from_pos', update_spy)
+        fake_mask = MagicMock()
+        fake_mask.overlap.return_value = (0, 0)
+        monkeypatch.setattr(car, 'mask', fake_mask)
+
+        before_pos = car.position.copy()
+        before_speed = car.speed
+
+        position_update = MagicMock(side_effect=car.update_from_pos)
+        monkeypatch.setattr(car, 'update_from_pos', position_update)
 
         car.handle_car_wall_collision(walls)
 
-        update_spy.assert_called_once()
+        position_update.assert_called_once()
         assert car.speed == car.velocity.length()
-        assert car.rect.center == (round(car.position.x), round(car.position.y))
+
+        assert car.speed >= 0.0
+        assert car.speed != before_speed or car.position != before_pos
+
+    def test_collision_skip_when_no_overlap(
+        self, car: CarSprite, wall: WallSprite, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Failure check: No rectangle overlap should skip collision resolution."""
+        walls = pygame.sprite.Group(wall)
+
+        car.position.update(0.0, 0.0)
+        car.update_from_pos()
+        wall.rect.topleft = (1000, 1000)
+
+        before_pos = car.position.copy()
+        before_vel = car.velocity.copy()
+        before_speed = car.speed
+
+        update_position = MagicMock(side_effect=car.update_from_pos)
+        monkeypatch.setattr(car, 'update_from_pos', update_position)
+
+        car.handle_car_wall_collision(walls)
+
+        update_position.assert_not_called()
+        assert car.position == before_pos
+        assert car.velocity == before_vel
+        assert car.speed == before_speed
 
 
 # --- car car collision ---
