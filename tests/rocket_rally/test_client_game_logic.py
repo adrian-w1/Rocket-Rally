@@ -8,6 +8,7 @@ input processing, and edge cases. All networking and pygame are mocked.
 
 from __future__ import annotations
 
+import math
 from typing import TYPE_CHECKING, cast
 from unittest.mock import MagicMock, patch
 
@@ -67,11 +68,9 @@ def create_state_message(
     player_pos: tuple[float, float] = (0.0, 0.0),
     ball_pos: tuple[float, float] = (0.0, 0.0),
     score: tuple[int, int] = (0, 0),
-    boosts_alive: list[bool] | None = None,
 ) -> StateMessage:
     """Helper to create a state message with less effort."""
-    if boosts_alive is None:
-        boosts_alive = [True, True, True, True]
+    boosts_alive = [True, True, True, True]
 
     return cast('StateMessage', {
         'type': 'state',
@@ -255,17 +254,15 @@ def test_state_machine_playing_updates_gamestate(logic: GameLogic) -> None:
     """PLAYING updates gamestate on 'state' message."""
     logic.state = ClientState.PLAYING
 
-    put_message(
-        logic,
-        create_state_message(
-            tick=120,
-            tick_rate=60,
-            player_pos=(100.0, 100.0),
-            ball_pos=(400.0, 300.0),
-            score=(1, 0),
-            boosts_alive=[False, False, False, False],
-        ),
+    msg = create_state_message(
+        tick=120,
+        tick_rate=60,
+        player_pos=(100.0, 100.0),
+        ball_pos=(400.0, 300.0),
+        score=(1, 0),
     )
+    msg['boosts_alive'] = [False, False, False, False]
+    put_message(logic, msg)
     logic.process_messages()
     logic.process_interpolation()
 
@@ -308,27 +305,31 @@ def test_interpolation_smooths_movement_between_server_ticks(
     """Interpolation creates smooth intermediate frames between server gamestate updates."""
     logic.state = ClientState.PLAYING
 
-    # Send two gamestates showing player movement from (0,0) to (100,100)
-    # and ball movement from (0,0) to (200,200)
-    put_message(logic, create_state_message(tick=0, tick_rate=tick_rate, player_pos=(0.0, 0.0)))
-    put_message(
-        logic,
-        create_state_message(
-            tick=1,
-            tick_rate=tick_rate,
-            player_pos=(100.0, 100.0),
-            ball_pos=(200.0, 200.0),
-            score=(1, 0),
-            boosts_alive=[False, True, True, True],
-        ),
+    # Send two gamestates: player rotates from 0 to π
+    msg1 = create_state_message(tick=0, tick_rate=tick_rate, player_pos=(0.0, 0.0))
+    msg1['players']['p1']['hea'] = 0.0
+    put_message(logic, msg1)
+
+    msg2 = create_state_message(
+        tick=1,
+        tick_rate=tick_rate,
+        player_pos=(100.0, 100.0),
+        ball_pos=(200.0, 200.0),
+        score=(1, 0),
     )
+    msg2['players']['p1']['hea'] = math.pi
+    msg2['players']['p1']['boo'] = 1
+    msg2['boosts_alive'] = [False, True, True, True]
+    put_message(logic, msg2)
     logic.process_messages()
     logic.process_interpolation()
 
     # Verify correct number of frames generated
     assert len(logic.rendered_gamestate_queue) == len(expected_player_x_positions)
 
+    # https://stackoverflow.com/questions/16326853/enumerate-two-python-lists-simultaneously
     # Check each frame has the exact expected interpolated position
+    num_frames = len(expected_player_x_positions)
     for i, (expected_player_x, expected_ball_x) in enumerate(
         zip(expected_player_x_positions, expected_ball_x_positions, strict=True)
     ):
@@ -339,11 +340,20 @@ def test_interpolation_smooths_movement_between_server_ticks(
         assert frame.players['p1'].pos.x == pytest.approx(expected_player_x)
         assert frame.ball.pos.x == pytest.approx(expected_ball_x)
 
-    # Verify non-interpolated fields in the last frame
-    frame_last = logic.rendered_gamestate_queue[-1]
-    assert frame_last.score.left == 1
-    assert frame_last.tick == 1
-    assert frame_last.boosts_alive[0] is False
+        # Verify angle interpolation (linear rotation from 0 to pi)
+        expected_hea = (i / (num_frames - 1)) * math.pi if num_frames > 1 else 0.0
+        assert frame.players['p1'].hea == pytest.approx(expected_hea, abs=0.01)
+
+        if i == 0:
+            # only first frame uses start values for discrete gamestate properties
+            assert frame.score.left == 0
+            assert frame.tick == 0
+            assert frame.boosts_alive[0] is True
+        else:
+            # We Do NOT interpolate the discrete gamestate properties (flipped after)
+            assert frame.score.left == 1
+            assert frame.tick == 1
+            assert frame.boosts_alive[0] is False
 
 
 # --- Test Disconnection Handling ---
