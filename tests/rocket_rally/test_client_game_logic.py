@@ -296,7 +296,7 @@ def test_state_machine_playing_updates_gamestate(logic: GameLogic) -> None:
         ),
     ],
 )
-def test_interpolation_smooths_movement_between_server_ticks(
+def test_interpolation_for_different_tick_rates(
     logic: GameLogic,
     tick_rate: int,
     expected_player_x_positions: list[float],
@@ -354,6 +354,8 @@ def test_interpolation_smooths_movement_between_server_ticks(
             assert frame.score.left == 1
             assert frame.tick == 1
             assert frame.boosts_alive[0] is False
+
+
 
 
 # --- Test Disconnection Handling ---
