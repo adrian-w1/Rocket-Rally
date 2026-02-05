@@ -345,6 +345,7 @@ class BallSprite(pygame.sprite.Sprite):
             if overlap is None:
                 continue
 
+            # LLM helped with writing calculating code for the collision resolver
             # collision depth x axis
             depths_x = min(
                 abs(self.rect.right - wall.rect.left),
@@ -484,7 +485,10 @@ class CarSprite(pygame.sprite.Sprite):
         self.heading %= 2 * math.pi
 
     def choose_correct_image(self) -> None:
-        """Choose the correct image according to the heading index."""
+        """Choose the correct image according to the heading index.
+
+        LLM generated.
+        """
         image_index = int(self.heading / self.min_angle) % len(self.rot_img)
         if (new_image := self.rot_img[image_index]) is not self.image:
             center = self.rect.center
@@ -535,6 +539,7 @@ class CarSprite(pygame.sprite.Sprite):
             if not self.mask.overlap(wall.mask, offset):
                 continue
 
+            # inspired by ball wall collision
             overlap_x = min(
                 self.rect.right - wall.rect.left,
                 wall.rect.right - self.rect.left,
@@ -544,7 +549,7 @@ class CarSprite(pygame.sprite.Sprite):
                 wall.rect.bottom - self.rect.top,
             )
 
-            # resolve collision
+            # resolve collision (LLM help here)
             if overlap_x < overlap_y:
                 direction = -1 if self.rect.centerx < wall.rect.centerx else 1
                 self.position.x += direction * overlap_x * bounce
@@ -689,7 +694,7 @@ def handle_all_car_collisions(car_group: pygame.sprite.Group[CarSprite]) -> None
             if not car_a.mask.overlap(car_b.mask, offset):
                 continue
 
-            # vector from car a to car b
+            # vector from car a to car b (LLM help)
             collision_vec = car_b.position - car_a.position
             if collision_vec.length() == 0:
                 collision_vec = pygame.math.Vector2(0.1, 0)

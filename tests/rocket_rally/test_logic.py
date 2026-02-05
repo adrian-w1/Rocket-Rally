@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import math
 import os
 from typing import TYPE_CHECKING
 from unittest.mock import MagicMock, patch
@@ -180,7 +181,8 @@ class TestGoals:
         [
             (True, False, 'left'),
             (False, False, None),
-            (True, True, 'left'),  # left should be checked first
+            (True, True, 'left'),  # left should be checked first,
+            # shouldnt actually be possible as there is only one ball
         ],
     )
     def test_detect_goal_side(self, *, left: bool, right: bool, expected: str | None) -> None:
@@ -336,6 +338,33 @@ class Testcar:
 
         assert car.heading != 4
 
+    def test_turning_invert(self, car: CarSprite) -> None:
+        """Turning should invert direction when the car is reversing."""
+        car.heading = 0.0
+        car.speed = 1.0
+        car.turn(10.0)
+        forward_heading = car.heading
+        assert forward_heading > 0.0
+
+        car.heading = 0.0
+        car.speed = -1.0
+        car.turn(10.0)
+        reverse_heading = car.heading
+
+        # Reverse turn should go the other way; after modulo it becomes close to 2*pi.
+        assert reverse_heading > forward_heading
+        assert reverse_heading > math.pi
+
+    def test_heading_range(self, car: CarSprite) -> None:
+        """Heading should always stay in the range [0, 2*pi) after turning."""
+        car.base_max_speed = 5.5
+        car.speed = 3.0
+
+        car.heading = (2 * math.pi) - 0.01
+        car.turn(10.0)
+
+        assert 0.0 <= car.heading < 2 * math.pi
+
     # --- speed limits ---
     def test_speed_limit(self, monkeypatch: pytest.MonkeyPatch, car: CarSprite) -> None:
         """Set the speed limit and check if accelerating overshoots it."""
@@ -382,8 +411,8 @@ class Testcar:
         assert car.speed == -3.5
 
     # --- boosting ---
-    def test_car_boosting_stationary(self, car: CarSprite, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Checks in the boosting direction is correct at low speeds.
+    def test_car_boosting_direction(self, car: CarSprite, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Checks if the boosting direction is correct at low speeds.
 
         When absolut speed < 0.05 car should always boost forward no matter what the last input was.
         """
@@ -399,6 +428,9 @@ class Testcar:
         car.input_direction = -1
         car.use_boost(60)
         assert car.speed == car.base_max_speed
+
+    # apply boost in use
+    # use boost
 
     # --- car ball collisions ---
     def test_vel_transfer_car_ball(
@@ -485,4 +517,10 @@ class Testcar:
         assert car.speed == car.velocity.length()
         assert car.rect.center == (round(car.position.x), round(car.position.y))
 
-    # def test_high_speed_car_wall_collision() -> None:
+
+# --- car car collision ---
+
+
+# --- reset game ---
+
+# generate rotations
