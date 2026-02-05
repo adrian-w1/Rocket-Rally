@@ -355,7 +355,64 @@ def test_interpolation_for_different_tick_rates(
             assert frame.tick == 1
             assert frame.boosts_alive[0] is False
 
+@pytest.mark.parametrize(
+    ('tick_rate', 'buffer_size', 'expected_frames_progression'),
+    [
+        # 60 TPS with small buffer
+        (60, 2, [1, 2, 3]),
+        # 30 TPS with medium buffer
+        (30, 5, [1, 3, 5]),
+        # 20 TPS with medium buffer
+        (20, 5, [1, 4, 7]),
+        # 10 TPS with large buffer
+        (10, 10, [1, 7, 13]),
+        # 30 TPS with buffer < frame count (after one message)
+        (30, 3, [1, 3, 5]),
+        # 20 TPS with buffer > frame count (after three messages)
+        (20, 12, [1, 4, 7]),
+    ],
+)
+def test_interpolation_dynamic_buffering(
+    logic: GameLogic,
+    tick_rate: int,
+    buffer_size: int,
+    expected_frames_progression: list[int],
+) -> None:
+    """Test buffering behavior at beginning of interpolation for different tick rates/buffers."""
+    logic.state = ClientState.PLAYING
+    logic.interpolation_started = False
+    logic.initial_buffer_size = buffer_size
 
+    # Progressively send messages (3 in total) and check buffering at each stage
+    for msg_count in range(1, 4):
+        msg = create_state_message(
+            tick=msg_count - 1,
+            tick_rate=tick_rate,
+            player_pos=(msg_count * 100.0, 0.0),
+        )
+        put_message(logic, msg)
+        logic.process_messages()
+        logic.process_interpolation()
+
+        # Verify expected frame count at this stage
+        expected_frames = expected_frames_progression[msg_count - 1]
+        assert len(logic.rendered_gamestate_queue) == expected_frames
+
+        # Verify minimum buffer size behavior
+        if expected_frames < buffer_size:
+            assert logic.interpolation_started is False
+        else:
+            assert len(logic.rendered_gamestate_queue) >= buffer_size
+
+    # Verify first and last frames
+    assert logic.rendered_gamestate_queue[0].players['p1'].pos.x == 100.0
+    assert logic.rendered_gamestate_queue[-1].players['p1'].pos.x == 300.0
+
+    # reset_to_menu clears all state
+    logic.reset_to_menu()
+    assert len(logic.gamestate_from_server) == 0
+    assert len(logic.rendered_gamestate_queue) == 0
+    assert logic.interpolation_started is False
 
 
 # --- Test Disconnection Handling ---
