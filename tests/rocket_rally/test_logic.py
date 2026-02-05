@@ -18,14 +18,12 @@ from rocket_rally.logic import (
     CarSprite,
     GoalSprite,
     WallSprite,
-    create_screen_walls,
+    apply_boost_to_car,
     detect_goal_side,
 )
 
 if TYPE_CHECKING:
     from collections.abc import Generator
-
-    from pygame.sprite import Group
 
 
 # following these tutorials:
@@ -49,6 +47,7 @@ def pygame_init() -> Generator[None, None, None]:
 
 
 # --- fixtures for game objects ---
+# object creation is tested in gui tests
 @pytest.fixture
 def wall() -> WallSprite:
     """Provides a rectangular pygame sprite wall."""
@@ -133,20 +132,6 @@ class TestBoost:
 class TestWalls:
     """Test wall functionality."""
 
-    @pytest.fixture
-    def walls(self) -> Group[WallSprite]:
-        """Create sprite group for testing."""
-        return create_screen_walls(screen_width=1200, screen_height=800)
-
-    def test_create_screen_walls_all_walls_have_masks_and_rects(
-        self, walls: Group[WallSprite]
-    ) -> None:
-        """Ensure all walls have a rect and mask."""
-        for w in walls.sprites():
-            assert hasattr(w, 'rect')
-            assert hasattr(w, 'mask')
-            assert w.mask.get_size() == w.rect.size
-
     def test_wall_sprite_correct_position(self, wall: WallSprite) -> None:
         """Ensure wall is initialized at correct position."""
         assert wall.rect.topleft == (10, 10)
@@ -176,6 +161,7 @@ class TestGoals:
 
         assert goal.check_for_goal(ball) is False
 
+    # written with LLM
     @pytest.mark.parametrize(
         ('left', 'right', 'expected'),
         [
@@ -429,8 +415,64 @@ class Testcar:
         car.use_boost(60)
         assert car.speed == car.base_max_speed
 
-    # apply boost in use
-    # use boost
+    def test_boost_amount_and_accelerate(
+        self, car: CarSprite, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Ensure boost consumation and acceleration.
+
+        Boost amount should derease based on dt, set the boosting flag, and call accelerate.
+        """
+        accelerate = MagicMock()
+        monkeypatch.setattr(
+            car, 'accelerate', accelerate
+        )  # from here: https://www.youtube.com/watch?v=EIV_ixKGPmc
+
+        car.speed = 1.0
+        car.input_direction = 1
+        car.boost_in_use = False
+        car.boost_amount = 1.0
+        car.boost_consumption = 1.0
+        car.boost_acc = 10.0
+
+        car.use_boost(0.5)
+
+        assert car.boost_in_use is True
+        assert car.boost_amount == 0.5
+        accelerate.assert_called_once_with(10.0 * 0.5 * 1)
+
+    def test_empty_boost(self, car: CarSprite, monkeypatch: pytest.MonkeyPatch) -> None:
+        """If boost empty no boost."""
+        accelerate = MagicMock()
+        monkeypatch.setattr(
+            car, 'accelerate', accelerate
+        )  # from here: https://www.youtube.com/watch?v=EIV_ixKGPmc
+
+        car.boost_in_use = True
+        car.boost_amount = 0.0
+
+        car.use_boost(0.1)
+
+        assert car.boost_in_use is False
+        accelerate.assert_not_called()
+
+    def test_boost_applied_to_right_car(self) -> None:
+        """Boost should only be applied to cars with boost input.
+
+        This Test was written with the help of AI.
+        """
+        car = MagicMock(spec=CarSprite)
+        other_car = MagicMock(spec=CarSprite)
+
+        car.boost_in_use = True
+        other_car.boost_in_use = False
+
+        group = MagicMock()
+        group.sprites.return_value = [car, other_car]
+
+        apply_boost_to_car(group, tick_rate=60)
+
+        car.use_boost.assert_called_once_with(1 / 60)
+        other_car.use_boost.assert_not_called()
 
     # --- car ball collisions ---
     def test_vel_transfer_car_ball(
