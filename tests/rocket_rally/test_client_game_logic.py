@@ -14,7 +14,8 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from rocket_rally.client import GameClient
-from rocket_rally.client_game_logic import ClientState, GameLogic  # type: ignore[attr-defined]
+from rocket_rally.client_game_logic import GameLogic
+from rocket_rally.client_state import ClientState
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -258,6 +259,88 @@ def test_state_machine_playing_updates_gamestate(logic: GameLogic) -> None:
     assert logic.gamestate.tick == 120
     assert logic.gamestate.score.left == 1
     assert logic.timer == (0, 2)  # 120 ticks / 60 fps = 2 seconds
+
+
+# --- Test Interpolation ---
+
+
+def test_interpolation_smooths_movement_between_server_ticks(logic: GameLogic) -> None:
+    """Interpolation creates smooth intermediate frames between server gamestate updates."""
+    logic.state = ClientState.PLAYING
+
+    # Send two gamestates showing player movement from (0,0) to (100,100)
+    # and ball movement from (0,0) to (200,200)
+    put_message(
+        logic,
+        {
+            'type': 'state',
+            'players': {
+                'p1': {
+                    'id': 'p1',
+                    'fri': 0,
+                    'hea': 0,
+                    'spe': 0,
+                    'pos': {'x': 0, 'y': 0},
+                    'vel': {'x': 0, 'y': 0},
+                    'boo': 0,
+                },
+            },
+            'ball': {'fri': 0, 'pos': {'x': 0, 'y': 0}, 'vel': {'x': 0, 'y': 0}},
+            'score': {'left': 0, 'right': 0},
+            'tick': 0,
+            'tick_rate': 30,
+            'boosts_alive': [True, True, True, True],
+            'countdown': 0,
+        },
+    )
+    put_message(
+        logic,
+        {
+            'type': 'state',
+            'players': {
+                'p1': {
+                    'id': 'p1',
+                    'fri': 0,
+                    'hea': 0,
+                    'spe': 0,
+                    'pos': {'x': 100, 'y': 100},
+                    'vel': {'x': 0, 'y': 0},
+                    'boo': 0,
+                },
+            },
+            'ball': {'fri': 0, 'pos': {'x': 200, 'y': 200}, 'vel': {'x': 0, 'y': 0}},
+            'score': {'left': 1, 'right': 0},
+            'tick': 1,
+            'tick_rate': 30,
+            'boosts_alive': [False, True, True, True],
+            'countdown': 0,
+        },
+    )
+    logic.process_messages()
+    logic.process_interpolation()
+
+    # At 30 TPS server rate, should generate 3 frames: 2 original + 1 interpolated
+    assert len(logic.rendered_gamestate_queue) == 3
+
+    # First frame is the original server state at tick 0
+    frame0 = logic.rendered_gamestate_queue[0]
+    assert frame0.players['p1'].pos.x == 0
+    assert frame0.ball.pos.x == 0
+
+    # Middle frame is interpolated (50% between the two server states)
+    frame1 = logic.rendered_gamestate_queue[1]
+    assert abs(frame1.players['p1'].pos.x - 50.0) < 1.0
+    assert abs(frame1.ball.pos.x - 100.0) < 1.0
+
+    # Final frame is the original server state at tick 1
+    frame2 = logic.rendered_gamestate_queue[2]
+    assert frame2.players['p1'].pos.x == 100
+    assert frame2.ball.pos.x == 200
+
+    # Non-interpolated fields use end state values
+    assert frame2.score.left == 1
+    assert frame2.tick == 1
+    assert frame2.boosts_alive[0] is False
 
 
 # --- Test Disconnection Handling ---
