@@ -515,8 +515,9 @@ class ServerGameLogic:
             car.handle_car_wall_collision(session.physics.walls)
             car.handle_car_ball_collision(session.physics.ball)
             car.check_for_boost(session.physics.boosts)
-        apply_boost_to_car(session.physics.car_group, session.gamestate.tick_rate)
-        handle_all_car_collisions(session.physics.car_group)
+            apply_boost_to_car(session.physics.car_group, session.gamestate.tick_rate)
+            handle_all_car_collisions(session.physics.car_group)
+            # collisions need to be resolved after every change to a car (4x for 4 cars)
 
     def _update_boosts_and_score(self, session: GameSession) -> None:
         """Update boost respawns, score, and check game end.
