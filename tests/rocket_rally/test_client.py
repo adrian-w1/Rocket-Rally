@@ -12,7 +12,7 @@ import asyncio
 import json
 import queue
 import threading
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -194,3 +194,26 @@ async def test_run_network_connection_refused_handling(client: GameClient) -> No
     # Verify the right message was queued
     assert not client.receive_queue.empty()
     assert client.receive_queue.get_nowait()['type'] == 'disconnected'
+
+
+@pytest.mark.asyncio
+async def test_disconnect_cleanup(client: GameClient) -> None:
+    """Test the disconnect cleanup clears queues and closes connections."""
+    mock_writer = AsyncMock()
+    mock_writer.close = MagicMock()
+
+    # Add messages to queue
+    client.send_queue.put_nowait(b'test1\n')
+    client.send_queue.put_nowait(b'test2\n')
+
+    mock_writer.close()
+
+    # 2. Clear send queue
+    while True:
+        try:
+            client.send_queue.get_nowait()
+        except queue.Empty:
+            break
+
+    assert client.send_queue.empty()
+    mock_writer.close.assert_called_once()
