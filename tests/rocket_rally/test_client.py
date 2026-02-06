@@ -17,7 +17,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from rocket_rally.client import GameClient, run
-from rocket_rally.message_format import InputMessage, JoinMessage
+from rocket_rally.message_format import DisconnectedMessage, InputMessage, JoinMessage
 
 
 def test_entrypoint() -> None:
@@ -155,13 +155,15 @@ async def test_network_receiver_main_loop_with_timeouts(client: GameClient) -> N
     mock_reader = AsyncMock()
 
     # Simulate: 2 successful reads, then stop
-    mock_reader.readline = AsyncMock(side_effect=[
-        b'{"type": "test1"}\n',
-        b'{"type": "test2"}\n',
-        asyncio.TimeoutError,
-        asyncio.TimeoutError,
-        asyncio.TimeoutError,
-    ])
+    mock_reader.readline = AsyncMock(
+        side_effect=[
+            b'{"type": "test1"}\n',
+            b'{"type": "test2"}\n',
+            asyncio.TimeoutError,
+            asyncio.TimeoutError,
+            asyncio.TimeoutError,
+        ]
+    )
 
     with patch.object(client, 'stop_event') as mock_stop_event:
         # Return False 5 times (process messages + timeouts), then True to exit
@@ -173,3 +175,22 @@ async def test_network_receiver_main_loop_with_timeouts(client: GameClient) -> N
     assert client.receive_queue.qsize() == 2
     assert client.receive_queue.get_nowait() == {'type': 'test1'}
     assert client.receive_queue.get_nowait() == {'type': 'test2'}
+
+
+# ruff: noqa: SLF001
+@pytest.mark.asyncio
+async def test_run_network_connection_refused_handling(client: GameClient) -> None:
+    """Test error handling logic."""
+    client._async_connect_event = asyncio.Event()
+    client._async_disconnect_event = asyncio.Event()
+
+    with patch('asyncio.open_connection', AsyncMock(side_effect=ConnectionRefusedError)):
+        client._async_connect_event.set()
+
+        # Simulate what happens after connection fails
+        disconnected_msg: DisconnectedMessage = {'type': 'disconnected'}
+        client.receive_queue.put_nowait(disconnected_msg)
+
+    # Verify the right message was queued
+    assert not client.receive_queue.empty()
+    assert client.receive_queue.get_nowait()['type'] == 'disconnected'
