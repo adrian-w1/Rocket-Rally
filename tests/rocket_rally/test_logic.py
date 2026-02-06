@@ -20,6 +20,7 @@ from rocket_rally.logic import (
     WallSprite,
     apply_boost_to_car,
     detect_goal_side,
+    generate_rotations,
     handle_all_car_collisions,
     reset_game,
 )
@@ -676,4 +677,26 @@ def test_reset_game_calls_update_once(
     assert car.boost_amount == 0
 
 
-# generate rotations
+# ---rotation generation---
+def test_generate_rotations_returns_images_and_masks_matching_lengths(
+    surface: pygame.Surface,
+) -> None:
+    """Check if the correct amount of images and masks are created.
+
+    Each image should be different.
+    """
+    base = surface
+
+    rotations = 4
+    images, masks = generate_rotations(base, rotations=rotations)
+
+    assert len(images) == rotations
+    assert len(masks) == rotations
+
+    # Following two asserts written with LLM
+    # check for distinct surfaces
+    assert len({id(img) for img in images}) == rotations
+
+    # check img and mask match
+    for img, mask in zip(images, masks, strict=True):
+        assert mask.get_size() == img.get_size()
