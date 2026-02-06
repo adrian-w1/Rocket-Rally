@@ -44,6 +44,8 @@ class GameClient:
         send_queue: Queue for messages to send to the server.
         stop_event: Threading event for shutdown coordination.
         asyncio_loop: The asyncio event loop running in the secondary thread.
+        _async_connect_event: Asyncio event for interrupt-based signaling.
+        _async_disconnect_event: Asyncio event for interrupt-based signaling.
     """
 
     def __init__(self, server_ip: str, port: int) -> None:
