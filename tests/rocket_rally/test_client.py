@@ -217,3 +217,26 @@ async def test_disconnect_cleanup(client: GameClient) -> None:
 
     assert client.send_queue.empty()
     mock_writer.close.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    ('signal_method', 'event_name'),
+    [
+        ('signal_connect', '_async_connect_event'),
+        ('signal_disconnect', '_async_disconnect_event'),
+    ],
+)
+def test_signal_methods_thread_safe(
+    client: GameClient, signal_method: str, event_name: str
+) -> None:
+    """Signal methods for thread-safe event signaling."""
+    mock_loop = MagicMock()
+    mock_event = MagicMock()
+
+    client.asyncio_loop = mock_loop
+    setattr(client, event_name, mock_event)
+
+    method = getattr(client, signal_method)
+    method()
+
+    mock_loop.call_soon_threadsafe.assert_called_once_with(mock_event.set)
