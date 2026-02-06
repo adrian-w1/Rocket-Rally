@@ -17,7 +17,7 @@ default_y: float = 200
 # See https://mypy.readthedocs.io/en/stable/typed_dict.html for more information.
 @dataclass
 class FloatVec:
-    """Float Tuple."""
+    """2D float vector."""
 
     x: float = 0
     y: float = 0
@@ -32,7 +32,17 @@ class FloatVecDict(TypedDict):
 
 @dataclass
 class Player:
-    """Player Class."""
+    """Player state container.
+
+    Attributes:
+        id (str): Player identifier.
+        fri (float): Friction.
+        hea (float): Heading.
+        spe (float): Speed.
+        boo (float): Boost amount.
+        pos (FloatVec): Position vector.
+        vel (FloatVec): Velocity vector.
+    """
 
     id: str
     fri: float = 0
@@ -57,7 +67,13 @@ class PlayerDict(TypedDict):
 
 @dataclass
 class SimpleBall:
-    """SimpleBall class."""
+    """Simplified ball state.
+
+    Attributes:
+        fri (float): Friction.
+        pos (FloatVec): Position vector.
+        vel (FloatVec): Velocity vector.
+    """
 
     fri: float = 0
     pos: FloatVec = field(default_factory=FloatVec)
@@ -74,7 +90,12 @@ class SimpleBallDict(TypedDict):
 
 @dataclass
 class Score:
-    """Score class."""
+    """Game score.
+
+    Attributes:
+        left (int): Left team score.
+        right (int): Right team score.
+    """
 
     left: int = 0
     right: int = 0
@@ -89,7 +110,17 @@ class ScoreDict(TypedDict):
 
 @dataclass
 class Gamestate:
-    """Gamestate."""
+    """Full game state snapshot.
+
+    Attributes:
+        players (dict[str, Player]): Mapping of player ids to `Player` objects.
+        ball (SimpleBall): Ball state.
+        score (Score): Current score.
+        tick (int): Current tick count.
+        tick_rate (int): Tick rate (ticks per second).
+        boosts_alive (list[bool]): Boost pad availability.
+        countdown (int): Countdown timer.
+    """
 
     players: dict[str, Player]
     ball: SimpleBall
@@ -113,29 +144,36 @@ class GamestateDict(TypedDict):
 
 
 def player_to_json(p: Player) -> str:
-    """Generates json dump for player."""
+    """Generate a JSON representation of a player."""
     return json.dumps(asdict(p))
 
 
 def gamestate_to_json(g: Gamestate) -> str:
-    """Generates json dump for gamestate."""
+    """Generate a JSON representation of a gamestate."""
     return json.dumps({'type': 'state', **asdict(g)}) + '\n'
 
 
 def floatvec_from_dict(d: FloatVecDict) -> FloatVec:
-    """Turns dict into vec."""
+    """Create a `FloatVec` from a dictionary."""
     return FloatVec(x=d['x'], y=d['y'])
 
 
 def ball_from_dict(d: SimpleBallDict) -> SimpleBall:
-    """Turns dict into ball."""
+    """Create a `SimpleBall` from a dictionary."""
     return SimpleBall(
         fri=(d['fri']), pos=floatvec_from_dict(d['pos']), vel=floatvec_from_dict(d['vel'])
     )
 
 
 def player_from_dict(d: PlayerDict) -> Player:
-    """Turns dict into player."""
+    """Create a `Player` from a dictionary.
+
+    Args:
+        d (PlayerDict): Dictionary with player fields.
+
+    Returns:
+        Player: Constructed player object.
+    """
     return Player(
         fri=(d['fri']),
         id=d['id'],
@@ -148,7 +186,14 @@ def player_from_dict(d: PlayerDict) -> Player:
 
 
 def gamestate_from_dict(d: GamestateDict) -> Gamestate:
-    """Turns dict into gamestate."""
+    """Create a `Gamestate` from a dictionary.
+
+    Args:
+        d (GamestateDict): Dictionary representing a gamestate.
+
+    Returns:
+        Gamestate: Constructed gamestate object.
+    """
     players = {
         player_id: player_from_dict(player_data) for player_id, player_data in d['players'].items()
     }
@@ -169,7 +214,15 @@ def gamestate_from_dict(d: GamestateDict) -> Gamestate:
 
 
 def player_to_car(p: Player, c: CarSprite) -> CarSprite:
-    """Converts player to car."""
+    """Update a `CarSprite` from a `Player`.
+
+    Args:
+        p (Player): Source player state.
+        c (CarSprite): Car sprite to update.
+
+    Returns:
+        CarSprite: The updated car sprite (same instance as `c`).
+    """
     c.position.x = p.pos.x
     c.position.y = p.pos.y
 
@@ -188,7 +241,15 @@ def player_to_car(p: Player, c: CarSprite) -> CarSprite:
 
 
 def simpleball_to_ball(s: SimpleBall, b: BallSprite) -> BallSprite:
-    """Converts simpleball to ball."""
+    """Update a `BallSprite` from a `SimpleBall`.
+
+    Args:
+        s (SimpleBall): Source simple ball state.
+        b (BallSprite): Ball sprite to update.
+
+    Returns:
+        BallSprite: The updated ball sprite (same instance as `b`).
+    """
     b.pos.x = s.pos.x
     b.pos.y = s.pos.y
 
@@ -202,7 +263,16 @@ def simpleball_to_ball(s: SimpleBall, b: BallSprite) -> BallSprite:
 def gamestate_to_lg(
     g: Gamestate, c: list[CarSprite], b: BallSprite
 ) -> tuple[CarSprite, CarSprite, CarSprite, CarSprite, BallSprite]:
-    """Generates list of cars and ball from gamestate."""
+    """Convert a `Gamestate` into game logic sprites.
+
+    Args:
+        g (Gamestate): Source gamestate.
+        c (list[CarSprite]): List of four car sprites to update.
+        b (BallSprite): Ball sprite to update.
+
+    Returns:
+        tuple[CarSprite, CarSprite, CarSprite, CarSprite, BallSprite]: Updated car sprites and ball.
+    """
     return (
         player_to_car(g.players['p1'], c[0]),
         player_to_car(g.players['p2'], c[1]),
