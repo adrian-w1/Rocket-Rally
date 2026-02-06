@@ -62,6 +62,7 @@ def put_raw_message(logic: GameLogic, msg: dict[str, object]) -> None:
     """Put a raw/invalid message for testing fail-safe behavior."""
     logic.client.receive_queue.put_nowait(msg)  # type: ignore[arg-type]
 
+
 def create_state_message(
     tick: int,
     tick_rate: int,
@@ -72,26 +73,34 @@ def create_state_message(
     """Helper to create a state message with less effort."""
     boosts_alive = [True, True, True, True]
 
-    return cast('StateMessage', {
-        'type': 'state',
-        'players': {
-            'p1': {
-                'id': 'p1',
-                'fri': 0,
-                'hea': 0,
-                'spe': 0,
-                'pos': {'x': player_pos[0], 'y': player_pos[1]},
-                'vel': {'x': 0, 'y': 0},
-                'boo': 0,
+    return cast(
+        'StateMessage',
+        {
+            'type': 'state',
+            'players': {
+                'p1': {
+                    'id': 'p1',
+                    'fri': 0,
+                    'hea': 0,
+                    'spe': 0,
+                    'pos': {'x': player_pos[0], 'y': player_pos[1]},
+                    'vel': {'x': 0, 'y': 0},
+                    'boo': 0,
+                },
             },
+            'ball': {
+                'fri': 0,
+                'pos': {'x': ball_pos[0], 'y': ball_pos[1]},
+                'vel': {'x': 0, 'y': 0},
+            },
+            'score': {'left': score[0], 'right': score[1]},
+            'tick': tick,
+            'tick_rate': tick_rate,
+            'boosts_alive': boosts_alive,
+            'countdown': 0,
         },
-        'ball': {'fri': 0, 'pos': {'x': ball_pos[0], 'y': ball_pos[1]}, 'vel': {'x': 0, 'y': 0}},
-        'score': {'left': score[0], 'right': score[1]},
-        'tick': tick,
-        'tick_rate': tick_rate,
-        'boosts_alive': boosts_alive,
-        'countdown': 0,
-    })
+    )
+
 
 # --- Test Initial State ---
 
@@ -354,6 +363,7 @@ def test_interpolation_for_different_tick_rates(
             assert frame.score.left == 1
             assert frame.tick == 1
             assert frame.boosts_alive[0] is False
+
 
 @pytest.mark.parametrize(
     ('tick_rate', 'buffer_size', 'expected_frames_progression'),
