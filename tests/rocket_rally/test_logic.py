@@ -20,6 +20,7 @@ from rocket_rally.logic import (
     WallSprite,
     apply_boost_to_car,
     detect_goal_side,
+    handle_all_car_collisions,
     reset_game,
 )
 
@@ -50,6 +51,12 @@ def pygame_init() -> Generator[None, None, None]:
 # --- fixtures for game objects ---
 # object creation is tested in gui tests
 @pytest.fixture
+def surface() -> pygame.Surface:
+    """Provides a rectangular pygame Surface for object images.."""
+    return pygame.Surface((10, 10))
+
+
+@pytest.fixture
 def wall() -> WallSprite:
     """Provides a rectangular pygame sprite wall."""
     return WallSprite(x=10, y=10, width=20, height=100)
@@ -62,16 +69,16 @@ def goal() -> GoalSprite:
 
 
 @pytest.fixture
-def ball() -> BallSprite:
+def ball(surface: pygame.Surface) -> BallSprite:
     """Provides a pygame sprite ball."""
-    img = pygame.Surface((10, 10))
+    img = surface
     return BallSprite(x=100.0, y=100.0, image=img)
 
 
 @pytest.fixture
-def boost() -> BoostSprite:
+def boost(surface: pygame.Surface) -> BoostSprite:
     """Provides a boost sprite instance."""
-    img = pygame.Surface((10, 10))
+    img = surface
     return BoostSprite(x=100, y=100, image=img, respawn_time=5.0)
 
 
@@ -256,14 +263,14 @@ class TestBall:
         assert ball.vel.y == (-1.0 * ball.bounce)
 
 
-class Testcar:
+class TestCar:
     """Test car functionality."""
 
     # --- image selection ---
     @pytest.fixture
-    def car_mult_images(self) -> CarSprite:
+    def car_mult_images(self, surface: pygame.Surface) -> CarSprite:
         """Creates a car with 3 images for testing image indexing."""
-        img0 = pygame.Surface((10, 10))
+        img0 = surface
         img1 = pygame.Surface((20, 20))
         img2 = pygame.Surface((30, 30))
 
@@ -279,6 +286,22 @@ class Testcar:
 
         car.rect = car.image.get_rect(center=(100, 100))
 
+        return car
+
+    @pytest.fixture
+    def car_fake_mask(self, car: CarSprite) -> CarSprite:
+        """Car with a mocked mask that always gives an overlap."""
+        fake_mask = MagicMock()
+        fake_mask.overlap.return_value = (0, 0)
+        car.mask = fake_mask
+        return car
+
+    @pytest.fixture
+    def car_mask_no_overlap(self, car: CarSprite) -> CarSprite:
+        """Car with a mocked mask that doesnt give an overlap."""
+        fake_mask = MagicMock()
+        fake_mask.overlap.return_value = None
+        car.mask = fake_mask
         return car
 
     def test_choose_correct_image(
@@ -446,9 +469,7 @@ class Testcar:
     def test_empty_boost(self, car: CarSprite, monkeypatch: pytest.MonkeyPatch) -> None:
         """If boost empty no boost."""
         accelerate = MagicMock()
-        monkeypatch.setattr(
-            car, 'accelerate', accelerate
-        )  # from here: https://www.youtube.com/watch?v=EIV_ixKGPmc
+        monkeypatch.setattr(car, 'accelerate', accelerate)
 
         car.boost_in_use = True
         car.boost_amount = 0.0
@@ -479,17 +500,16 @@ class Testcar:
 
     # --- car ball collisions ---
     def test_vel_transfer_car_ball(
-        self, ball: BallSprite, car: CarSprite, monkeypatch: pytest.MonkeyPatch
+        self,
+        ball: BallSprite,
+        car_fake_mask: CarSprite,
     ) -> None:
         """Ensure ball gains velocity from car.
 
         First branch of the method -> Car transfers velocity to ball.
         """
         # normal is (1, 0).
-        fake_mask = MagicMock()
-        fake_mask.overlap.return_value = (0, 0)
-        monkeypatch.setattr(car, 'mask', fake_mask)
-
+        car = car_fake_mask
         car.rect.topleft = (0, 0)
         car.position.update(0.0, 0.0)
         car.velocity = pygame.Vector2(10.0, 5.0)
@@ -510,7 +530,9 @@ class Testcar:
         assert ball.vel.y == (0.0)
 
     def test_ball_reflects_when_car_moving_away_from_ball(
-        self, ball: BallSprite, car: CarSprite, monkeypatch: pytest.MonkeyPatch
+        self,
+        ball: BallSprite,
+        car_fake_mask: CarSprite,
     ) -> None:
         """Check correct vel transfer if the ball hits back of car.
 
@@ -518,10 +540,7 @@ class Testcar:
         when the car is moving away from the ball and the ball hits the back of the car.
         Ball should not take vel from car but reflect.
         """
-        fake_mask = MagicMock()
-        fake_mask.overlap.return_value = (0, 0)
-        monkeypatch.setattr(car, 'mask', fake_mask)
-
+        car = car_fake_mask
         car.rect.topleft = (0, 0)
         car.position.update(0.0, 0.0)
         car.velocity = pygame.Vector2(1.0, 0.0)
@@ -541,17 +560,14 @@ class Testcar:
 
     # --- car wall collisions --- # written with LLM help which values should be asserted
     def test_car_wall_collision(
-        self, car: CarSprite, wall: WallSprite, monkeypatch: pytest.MonkeyPatch
+        self, car_fake_mask: CarSprite, wall: WallSprite, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Happy path: If rects overlap and masks overlap, car should be moved and synced."""
         walls = pygame.sprite.Group(wall)  # necessary for collision check
 
+        car = car_fake_mask
         car.position.update(wall.rect.centerx, wall.rect.centery)
         car.update_from_pos()
-
-        fake_mask = MagicMock()
-        fake_mask.overlap.return_value = (0, 0)
-        monkeypatch.setattr(car, 'mask', fake_mask)
 
         before_pos = car.position.copy()
         before_speed = car.speed
@@ -592,6 +608,46 @@ class Testcar:
         assert car.speed == before_speed
 
     # --- car car collision ---
+    def test_no_mask_overlap(
+        self,
+        car_mask_no_overlap: CarSprite,
+    ) -> None:
+        """If there is a rect collision but no mask overlap the resolver should be skipped."""
+        car_a = car_mask_no_overlap
+        car_b = car_mask_no_overlap.__class__(100, 100, car_a.image, rotations=1)
+
+        before_a = car_a.position.copy()
+        before_b = car_b.position.copy()
+
+        group = pygame.sprite.Group(car_a, car_b)
+        handle_all_car_collisions(group)
+
+        assert car_a.position == before_a
+        assert car_b.position == before_b
+
+    def test_car_car_collision_resolves_and_syncs(
+        self,
+        car_fake_mask: CarSprite,
+    ) -> None:
+        """Check if collison between two cars facing each other is resolved and applied correctly.
+
+        After collision the cars position should also be synced.
+        """
+        car_a = car_fake_mask
+        car_b = car_fake_mask.__class__(100, 100, car_a.image, rotations=1)
+
+        car_a.velocity = pygame.Vector2(5, 0)
+        car_b.velocity = pygame.Vector2(-5, 0)
+        before_dist = (car_b.position - car_a.position).length()
+
+        group = pygame.sprite.Group(car_a, car_b)
+        handle_all_car_collisions(group)
+
+        after_dist = (car_b.position - car_a.position).length()
+
+        assert after_dist > before_dist
+        assert car_a.velocity == pygame.Vector2(4.8, 0)  # Values calculated by LLM
+        assert car_b.velocity == pygame.Vector2(-4.975, 0)
 
 
 # --- reset game ---
