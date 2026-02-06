@@ -8,10 +8,11 @@ signaling, and message serialization. Game logic is tested separately.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import queue
 import threading
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
@@ -146,3 +147,29 @@ def test_keyboard_interrupt_is_suppressed_in_entrypoint() -> None:
 
         # Should not raise - KeyboardInterrupt is suppressed
         run()
+
+
+@pytest.mark.asyncio
+async def test_network_receiver_main_loop_with_timeouts(client: GameClient) -> None:
+    """Test receiver's main loop with periodic stop_event checks via wait_for timeout."""
+    mock_reader = AsyncMock()
+
+    # Simulate: 2 successful reads, then stop
+    mock_reader.readline = AsyncMock(side_effect=[
+        b'{"type": "test1"}\n',
+        b'{"type": "test2"}\n',
+        asyncio.TimeoutError,
+        asyncio.TimeoutError,
+        asyncio.TimeoutError,
+    ])
+
+    with patch.object(client, 'stop_event') as mock_stop_event:
+        # Return False 5 times (process messages + timeouts), then True to exit
+        mock_stop_event.is_set.side_effect = [False, False, False, False, False, True]
+
+        await client.network_receiver(mock_reader)
+
+    # Verify messages were queued
+    assert client.receive_queue.qsize() == 2
+    assert client.receive_queue.get_nowait() == {'type': 'test1'}
+    assert client.receive_queue.get_nowait() == {'type': 'test2'}
