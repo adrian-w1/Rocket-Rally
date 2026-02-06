@@ -240,3 +240,42 @@ def test_signal_methods_thread_safe(
     method()
 
     mock_loop.call_soon_threadsafe.assert_called_once_with(mock_event.set)
+
+
+@pytest.mark.asyncio
+async def test_network_receiver_processes_json_messages(client: GameClient) -> None:
+    """Receiver decodes JSON messages and queues them."""
+    mock_reader = AsyncMock()
+    mock_reader.readline = AsyncMock(
+        side_effect=[
+            b'{"type": "waiting", "player_count": 2}\n',
+            b'{"type": "state", "tick": 42}\n',
+            b'',  # Empty data to exit (triggers disconnected message)
+        ]
+    )
+
+    real_event = asyncio.Event()
+    client._async_disconnect_event = real_event
+
+    with patch.object(client, 'stop_event') as mock_stop_event:
+        mock_stop_event.is_set.side_effect = [False, False, False, True]
+
+        await client.network_receiver(mock_reader)
+
+    assert real_event.is_set()
+
+    assert client.receive_queue.qsize() == 3
+
+    messages = []
+    while not client.receive_queue.empty():
+        messages.append(client.receive_queue.get_nowait())
+
+    # Check we have the 2 valid messages
+    valid_messages = [msg for msg in messages if msg.get('type') != 'disconnected']
+    assert len(valid_messages) == 2
+    assert {'type': 'waiting', 'player_count': 2} in valid_messages
+    assert {'type': 'state', 'tick': 42} in valid_messages
+
+    # Check we have a disconnected message
+    disconnected_messages = [msg for msg in messages if msg.get('type') == 'disconnected']
+    assert len(disconnected_messages) == 1
