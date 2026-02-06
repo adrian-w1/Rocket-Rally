@@ -105,7 +105,9 @@ class GameLogic:
         self.endgame_screen = EndgameScreen(self, self.playing_game)
 
         # Interpolation queues and gamestates
-        self.initial_buffer_size = 8
+        # At Buffer = 7, 60: 6 Ticks, 30: (3+2+2)->3 Ticks, 20: (4+3)-> 2 Ticks, 10: (7)-> 1 Tick
+        # i.e. we get a delay of: 60tps-100ms, 30tps-100ms, 20tps-100ms, 10tps-100ms
+        self.initial_buffer_size = 7
         self.gamestate_from_server: deque[Gamestate] = deque(maxlen=10)  # >= buffer size
         self.rendered_gamestate_queue: deque[Gamestate] = deque(maxlen=60)  # >= server_queue * 6
         self.prev_server_gamestate: Gamestate | None = None
