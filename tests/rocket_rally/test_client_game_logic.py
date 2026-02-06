@@ -63,6 +63,8 @@ def put_raw_message(logic: GameLogic, msg: dict[str, object]) -> None:
     logic.client.receive_queue.put_nowait(msg)  # type: ignore[arg-type]
 
 
+# I wanted to be able to set all the gamestate attributes directly
+# but ruff complained about too many arguments
 def create_state_message(
     tick: int,
     tick_rate: int,
@@ -289,19 +291,43 @@ def test_state_machine_playing_updates_gamestate(logic: GameLogic) -> None:
 
 
 @pytest.mark.parametrize(
-    ('tick_rate', 'expected_player_x_positions', 'expected_ball_x_positions'),
+    (
+        'tick_rate',
+        'expected_player_x_positions',
+        'expected_ball_x_positions',
+        'expected_angles',
+    ),
     [
-        # 60 TPS: 2 frames (start + end, no interpolation)
-        (60, [0.0, 100.0], [0.0, 200.0]),
-        # 30 TPS: 3 frames (start + 1 interpolated at 50% + end)
-        (30, [0.0, 100 / 2, 100.0], [0.0, 200 / 2, 200.0]),
-        # 20 TPS: 4 frames (start + 2 interpolated at 33.33%, 66.67% + end)
-        (20, [0.0, 100 / 3, 100 / 3 * 2, 100.0], [0.0, 200 / 3, 200 / 3 * 2, 200.0]),
-        # 10 TPS: 7 frames (start + 5 interpolated + end)
+        # 60 TPS: 2 frames, rotation from -1 deg to 3 deg (4 deg max rotation)
+        (60, [0.0, 100.0], [0.0, 200.0], [-math.radians(1), math.radians(3)]),
+        # 30 TPS: 3 frames, rotation from -1 deg to 7 deg (8 deg max rotation)
+        (
+            30,
+            [0.0, 100 / 2, 100.0],
+            [0.0, 200 / 2, 200.0],
+            [-math.radians(1), math.radians(3), math.radians(7)],
+        ),
+        # 20 TPS: 4 frames, rotation from -1 deg to 11 deg (12 deg max rotation)
+        (
+            20,
+            [0.0, 100 / 3, 100 / 3 * 2, 100.0],
+            [0.0, 200 / 3, 200 / 3 * 2, 200.0],
+            [-math.radians(1), math.radians(3), math.radians(7), math.radians(11)],
+        ),
+        # 10 TPS: 7 frames, rotation from -1 to 23 deg (24 deg max rotation)
         (
             10,
             [0.0, 100 / 6, 100 / 6 * 2, 100 / 6 * 3, 100 / 6 * 4, 100 / 6 * 5, 100.0],
             [0.0, 200 / 6, 200 / 6 * 2, 200 / 6 * 3, 200 / 6 * 4, 200 / 6 * 5, 200.0],
+            [
+                -math.radians(1),
+                math.radians(3),
+                math.radians(7),
+                math.radians(11),
+                math.radians(15),
+                math.radians(19),
+                math.radians(23),
+            ],
         ),
     ],
 )
@@ -310,13 +336,15 @@ def test_interpolation_for_different_tick_rates(
     tick_rate: int,
     expected_player_x_positions: list[float],
     expected_ball_x_positions: list[float],
+    expected_angles: list[float],
 ) -> None:
     """Interpolation creates smooth intermediate frames between server gamestate updates."""
     logic.state = ClientState.PLAYING
 
-    # Send two gamestates: player rotates from 0 to π
+    # Send two gamestates: player moves from X=0 to X=100 and rotates
+    # Rotation starts at -1 deg and ends at final expected angle to also test shortest path rotation
     msg1 = create_state_message(tick=0, tick_rate=tick_rate, player_pos=(0.0, 0.0))
-    msg1['players']['p1']['hea'] = 0.0
+    msg1['players']['p1']['hea'] = expected_angles[0]
     put_message(logic, msg1)
 
     msg2 = create_state_message(
@@ -326,7 +354,7 @@ def test_interpolation_for_different_tick_rates(
         ball_pos=(200.0, 200.0),
         score=(1, 0),
     )
-    msg2['players']['p1']['hea'] = math.pi
+    msg2['players']['p1']['hea'] = expected_angles[-1]
     msg2['players']['p1']['boo'] = 1
     msg2['boosts_alive'] = [False, True, True, True]
     put_message(logic, msg2)
@@ -335,12 +363,12 @@ def test_interpolation_for_different_tick_rates(
 
     # Verify correct number of frames generated
     assert len(logic.rendered_gamestate_queue) == len(expected_player_x_positions)
+    assert len(logic.rendered_gamestate_queue) == len(expected_angles)
 
     # https://stackoverflow.com/questions/16326853/enumerate-two-python-lists-simultaneously
-    # Check each frame has the exact expected interpolated position
-    num_frames = len(expected_player_x_positions)
-    for i, (expected_player_x, expected_ball_x) in enumerate(
-        zip(expected_player_x_positions, expected_ball_x_positions, strict=True)
+    # Check each frame has the exact expected interpolated position and angle
+    for i, (expected_player_x, expected_ball_x, expected_angle) in enumerate(
+        zip(expected_player_x_positions, expected_ball_x_positions, expected_angles, strict=True)
     ):
         # had the issue of approximating floats. Found these two Stackoverflow solutions:
         # https://stackoverflow.com/questions/5595425/how-to-compare-floats-for-almost-equality-in-python
@@ -348,10 +376,7 @@ def test_interpolation_for_different_tick_rates(
         frame = logic.rendered_gamestate_queue[i]
         assert frame.players['p1'].pos.x == pytest.approx(expected_player_x)
         assert frame.ball.pos.x == pytest.approx(expected_ball_x)
-
-        # Verify angle interpolation (linear rotation from 0 to pi)
-        expected_hea = (i / (num_frames - 1)) * math.pi if num_frames > 1 else 0.0
-        assert frame.players['p1'].hea == pytest.approx(expected_hea, abs=0.01)
+        assert frame.players['p1'].hea == pytest.approx(expected_angle, abs=0.01)
 
         if i == 0:
             # only first frame uses start values for discrete gamestate properties
@@ -359,7 +384,7 @@ def test_interpolation_for_different_tick_rates(
             assert frame.tick == 0
             assert frame.boosts_alive[0] is True
         else:
-            # We Do NOT interpolate the discrete gamestate properties (flipped after)
+            # We Do NOT interpolate the discrete gamestate properties (flipped after 1st frame)
             assert frame.score.left == 1
             assert frame.tick == 1
             assert frame.boosts_alive[0] is False
