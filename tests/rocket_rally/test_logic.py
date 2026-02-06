@@ -20,6 +20,7 @@ from rocket_rally.logic import (
     WallSprite,
     apply_boost_to_car,
     detect_goal_side,
+    reset_game,
 )
 
 if TYPE_CHECKING:
@@ -268,7 +269,9 @@ class Testcar:
 
         car = CarSprite(100, 100, img0)
         car.rot_img = [img0, img1, img2]
-        car.rot_masks = [MagicMock(spec=pygame.mask.Mask) for _ in range(3)]
+        car.rot_masks = [
+            MagicMock(spec=pygame.mask.Mask) for _ in range(3)
+        ]  # LLM help with the Mock
 
         car.min_angle = 1.0
         car.image = img0
@@ -553,12 +556,12 @@ class Testcar:
         before_pos = car.position.copy()
         before_speed = car.speed
 
-        position_update = MagicMock(side_effect=car.update_from_pos)
-        monkeypatch.setattr(car, 'update_from_pos', position_update)
+        fake_position_update = MagicMock(side_effect=car.update_from_pos)
+        monkeypatch.setattr(car, 'update_from_pos', fake_position_update)
 
         car.handle_car_wall_collision(walls)
 
-        position_update.assert_called_once()
+        fake_position_update.assert_called_once()
         assert car.speed == car.velocity.length()
 
         assert car.speed >= 0.0
@@ -588,10 +591,33 @@ class Testcar:
         assert car.velocity == before_vel
         assert car.speed == before_speed
 
-
-# --- car car collision ---
+    # --- car car collision ---
 
 
 # --- reset game ---
+def test_reset_game_calls_update_once(
+    ball: BallSprite,
+    car: CarSprite,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Check if reset functions calls update functions correctly."""
+    car_group = pygame.sprite.Group(car)
+
+    fake_position_update = MagicMock()
+    monkeypatch.setattr(car, 'update_from_pos', fake_position_update)
+
+    reset_game(
+        ball=ball,
+        car_group=car_group,
+        ball_start_position=(100, 200),
+        start_positions=[(10, 10)],
+        start_angles=[0.0],
+    )
+
+    fake_position_update.assert_called_once()
+    assert ball.vel == pygame.Vector2(0.0, 0.0)
+    assert ball.pos == pygame.Vector2(100, 200)
+    assert car.boost_amount == 0
+
 
 # generate rotations
