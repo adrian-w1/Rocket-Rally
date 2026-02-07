@@ -36,6 +36,19 @@ The configuration in ``pyproject.toml`` defines two entrypoints, one for server 
    uv run rocket_rally-server
    uv run rocket_rally-client
 
+
+Starting the game & controls
+----------------------------
+
+Use the entrypoint above to start the server and four clients, one for each player.
+
+Controls: 
+Forward = W-key
+Reverse = S-Key
+Turn left = A-Key
+Turn right = D-Key
+Boost = Space
+
 Run tests
 ---------
 
