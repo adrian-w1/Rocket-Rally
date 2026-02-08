@@ -42,6 +42,16 @@ Starting the game & controls
 
 Use the entrypoint above to start the server and four clients, one for each player.
 
+The server supports configurable tick rates ( 10, 20, 30, and 60 ticks per second). 
+You can specify the tick rate either with the short or long option:
+
+.. code-block:: bash
+
+   uv run rocket_rally-server -t 10
+   uv run rocket_rally-server --tick-rate 30
+
+If no tick rate is provided, the default is 60.
+
 Controls: 
 Forward = W-key
 Reverse = S-Key
